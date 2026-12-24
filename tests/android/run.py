@@ -248,15 +248,15 @@ def background_check(p, title, runs=3, seconds=25):
 
 def files_and_photos(p):
     others('member', 'bea', 'Bea')
-    # The list of files of Android 7 has no texts that came from a computer, but it has photos.
-    name = 'setlist.txt' if p.api >= 26 else 'cello.jpg'
+    # The list of files of Android 7 has no pages that came from a computer, but it has photos.
+    name = 'setlist.html' if p.api >= 26 else 'cello.jpg'
     path = f'{OUT}/{name}'
     with step(p, 'the owner picks a file on the phone and uploads it'):
-        # Large enough to be sent in two parts, and yet so few letters that Android can say later that they are on the screen.
-        some = random.Random(7)
-        with open(f'{OUT}/setlist.txt', 'w') as file:
-            file.write('Opening song: Pizzicato Polka\n' + '\n'.join(''.join(some.choices('♩♪♫♬', k=36)) for _ in range(5000)))
-        p.adb('push', f'{OUT}/setlist.txt', '/sdcard/Download/setlist.txt')
+        # Large enough to be sent in two parts, with few words to see: Android cannot tell what a long text on the screen says.
+        unseen = ''.join(random.Random(7).choices('abcdefghijklmnopqrstuvwxyz', k=600_000))
+        with open(f'{OUT}/setlist.html', 'w') as file:
+            file.write(f'<!doctype html><title>Setlist</title><h1>Opening song: Pizzicato Polka</h1><!-- {unseen} -->')
+        p.adb('push', f'{OUT}/setlist.html', '/sdcard/Download/setlist.html')
         picture(p)
         p.launch()
         p.sign_in('owner')
@@ -352,7 +352,7 @@ def files_and_photos(p):
 
 
 def file_shows(p):
-    """Whether the words of the text are on the screen, or the disc in the middle of the photo."""
+    """Whether the words of the page are on the screen, or the disc in the middle of the photo."""
     if p.api >= 26:
         return p.sees('Pizzicato Polka', None)
     middle = p.ui.screenshot().convert('RGB').getpixel((p.width // 2, p.height // 2))
@@ -685,9 +685,10 @@ def open_from_all_apps(p):
 
 def bad_days(p):
     others('member', 'eve', 'Eve')
-    others('room', 'Studio B')
-    others('asks', 'eve', 'Studio B', 'Recording')
-    with step(p, 'Eve sees her request', needed=True):
+    for room in ('Studio E', 'Studio B'):  # both now: asking from elsewhere later would sign this phone out
+        others('room', room)
+        others('asks', 'eve', room, 'Recording')
+    with step(p, 'Eve sees her requests', needed=True):
         p.launch()
         p.sign_in('eve')
         p.answer('Allow')
@@ -715,7 +716,6 @@ def bad_days(p):
         p.back()
 
     with step(p, 'the server is silent when Android looks for news, and the app asks it again'):
-        others('asks', 'eve', 'Studio B', 'One more song')
         p.home()
         p.end()
         others('approves', 'eve', 'Come in by the side door.')
