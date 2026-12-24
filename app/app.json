@@ -15,8 +15,9 @@
       "package": "com.pizzicato.app",
       "versionCode": 1,
       "allowBackup": false,
+      "icon": "./assets/images/icon-rounded.png",
       "adaptiveIcon": {
-        "backgroundColor": "#5856D6",
+        "backgroundColor": "#11100D",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -40,11 +41,11 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#F2F2F7",
-          "image": "./assets/images/splash-icon.png",
+          "image": "./assets/images/icon-rounded.png",
           "imageWidth": 100,
           "dark": {
             "backgroundColor": "#000000",
-            "image": "./assets/images/splash-icon.png"
+            "image": "./assets/images/icon-rounded.png"
           }
         }
       ],
@@ -71,7 +72,7 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#5856D6"
+          "color": "#8A6A1F"
         }
       ],
       [
@@ -97,7 +98,8 @@
           }
         }
       ],
-      "./plugins/withReleaseSigning"
+      "./plugins/withReleaseSigning",
+      "./plugins/withAppIcons"
     ],
     "experiments": {
       "reactCompiler": true

@@ -202,7 +202,7 @@ export function Segmented<T extends string>({
             accessibilityState={{ selected }}
             style={segStyles.option}
           >
-            <Text variant="footnote" weight={selected ? 'semibold' : 'medium'} numberOfLines={1}>
+            <Text variant="footnote" weight={selected ? 'semibold' : 'medium'} numberOfLines={1} maxFontSizeMultiplier={1.4}>
               {o.label}
             </Text>
           </Pressable>

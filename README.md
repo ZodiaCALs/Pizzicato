@@ -1,4 +1,7 @@
-# Pizzicato
+<h1 align="center">
+  <img src="app/assets/images/icon-rounded.png" width="128" alt=""><br>
+  Pizzicato
+</h1>
 
 Pizzicato is an Android app for a small group that one person, the owner, runs.
 The owner gives out accounts. People with an account (members) can:
@@ -238,6 +241,23 @@ The newest sign-in wins. When an account signs in on another phone, the old phon
 once, and shows that it was signed out the next time it checks: within a minute while it is open,
 or when it is opened again. **Sign Out** in Settings (the gear button) ends the sign-in on that phone.
 
+### App icon
+
+**Settings > App Icon** changes the app's icon on that phone's home screen. There are six designs,
+each in gold on black or black on gold. Everyone starts with the Note in gold on black.
+
+| Face | One Line | Snout |
+| :-: | :-: | :-: |
+| <img src="app/assets/app-icons/face_gold_on_black.webp" width="72" alt="Face, gold on black"> | <img src="app/assets/app-icons/line_gold_on_black.webp" width="72" alt="One Line, gold on black"> | <img src="app/assets/app-icons/snout_gold_on_black.webp" width="72" alt="Snout, gold on black"> |
+| <img src="app/assets/app-icons/face_black_on_gold.webp" width="72" alt="Face, black on gold"> | <img src="app/assets/app-icons/line_black_on_gold.webp" width="72" alt="One Line, black on gold"> | <img src="app/assets/app-icons/snout_black_on_gold.webp" width="72" alt="Snout, black on gold"> |
+| **Note** | **String** | **Pattern** |
+| <img src="app/assets/app-icons/note_gold_on_black.webp" width="72" alt="Note, gold on black"> | <img src="app/assets/app-icons/string_gold_on_black.webp" width="72" alt="String, gold on black"> | <img src="app/assets/app-icons/pattern_gold_on_black.webp" width="72" alt="Pattern, gold on black"> |
+| <img src="app/assets/app-icons/note_black_on_gold.webp" width="72" alt="Note, black on gold"> | <img src="app/assets/app-icons/string_black_on_gold.webp" width="72" alt="String, black on gold"> | <img src="app/assets/app-icons/pattern_black_on_gold.webp" width="72" alt="Pattern, black on gold"> |
+
+The home screen shows the new icon a few seconds after you leave the app. On some phones the app then
+disappears from there. It is still in the list of all apps, and you can drag it back. While the app
+opens, and in Android's own settings, you always see the Note.
+
 ### Notifications
 
 The app checks for news while it is open, which is instant, and in the background about every 15
@@ -265,6 +285,8 @@ Check [supabase.com/pricing](https://supabase.com/pricing) for the current Free 
 | `app/src/lib` | Sign-in and the one-phone rule (`session.tsx`), server calls (`api.ts`), what is kept on the phone (`last-visit.ts`, `photo-cache.ts`), files, notifications |
 | `app/src/ui` | The iOS-style design kit: colors and type, lists, buttons, switches, date and time pickers, alerts, sheets, the tab bar |
 | `app/src/components` | Shared pieces of the screens |
+| `app/modules/app-icon` | The Android code that changes the icon on the home screen, and the icons' images |
+| `design/icons` | The paintings of the icons, as Python scripts. `python3 design/icons/make.py` makes every image again; it needs numpy and Pillow |
 | `supabase/migrations` | The whole database: tables, security rules and functions |
 | `supabase/functions/admin-accounts` | The server function for creating and removing accounts |
 | `tests/e2e` | Backend tests: the security rules and every function, against a local database |

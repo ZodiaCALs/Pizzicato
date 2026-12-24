@@ -41,6 +41,7 @@ example
 # generated native folders
 /ios
 /android
+/modules/*/android/build/
 
 # Server settings (see .env.example)
 .env

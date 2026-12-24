@@ -3,13 +3,17 @@ import * as Application from 'expo-application';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { AppIconImage } from '@/components/AppIconImage';
 import { Avatar } from '@/components/Avatar';
 import { featureText } from '@/lib/account-text';
 import { getAppSettings, keys } from '@/lib/api';
+import { DESIGNS } from '@/lib/app-icons';
 import { SUPABASE_URL } from '@/lib/config';
 import { getDeviceName } from '@/lib/device';
 import { setupNotifications } from '@/lib/notify';
+import { openScreen } from '@/lib/open-screen';
 import { useProfile, useSession } from '@/lib/session';
+import { useAppIcon } from '@/lib/use-app-icon';
 import { confirm, ListRow, ListSection, Screen, Text, toast, useColors } from '@/ui';
 
 export default function SettingsScreen() {
@@ -17,6 +21,7 @@ export default function SettingsScreen() {
   const profile = useProfile();
   const { signOut } = useSession();
   const [signingOut, setSigningOut] = useState(false);
+  const [icon] = useAppIcon();
   const isOwner = profile.role === 'owner';
   const settings = useQuery({ queryKey: keys.settings, queryFn: getAppSettings, enabled: isOwner });
   const server = SUPABASE_URL.replace(/^https?:\/\//, '');
@@ -46,6 +51,13 @@ export default function SettingsScreen() {
         footer="Your account is signed in on this phone only. Signing in on another phone signs you out here."
       >
         <ListRow title="Device" value={getDeviceName()} icon="phone-portrait-outline" iconColor={c.gray} />
+        <ListRow
+          title="App Icon"
+          value={DESIGNS.find((d) => d.value === icon.design)?.label}
+          leading={<AppIconImage icon={icon} size={30} />}
+          accessory="chevron"
+          onPress={() => openScreen('/app-icon')}
+        />
         {Platform.OS !== 'web' ? (
           <ListRow
             title="Check Notifications"

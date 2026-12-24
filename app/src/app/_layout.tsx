@@ -122,6 +122,7 @@ function AppNavigator() {
           <Stack.Screen name="folder/[id]" options={{ title: 'Folder' }} />
           <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+          <Stack.Screen name="app-icon" options={{ title: 'App Icon' }} />
         </Stack.Protected>
       </Stack>
       {/* After the screens, so a tapped notification opens on top of the home screen. */}

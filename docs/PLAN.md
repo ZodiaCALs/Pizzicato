@@ -67,7 +67,7 @@ The app follows Apple's Human Interface Guidelines rather than Android's Materia
 | Alerts and menus | iOS-style alerts with capsule buttons, and action sheets with a separate Cancel |
 | Colors | iOS system colors; indigo as the accent; red, orange and green for status |
 | Dark mode | Follows the phone, using the iOS dark palette (black background, dark gray cards) |
-| App icon | White beamed notes on an indigo gradient; the splash shows the icon on a plain screen |
+| App icon | A piggy that is also a musical note, in thin gold brushstrokes on black. Settings offers 11 more: six designs in all, each in gold on black or black on gold. The splash shows the Note on a plain screen |
 
 Two substitutions are needed on Android:
 
@@ -155,15 +155,15 @@ system keyboard.
 - Tapping a notification opens the request.
 - Times in notifications use your phone's time zone.
 
-## 8. Screens (25)
+## 8. Screens (26)
 
 | Who | Screens |
 |---|---|
 | You, tabs | Requests (To decide / Approved / All), Rooms, Items, Files, Location, People |
 | You, forms | Room, Item, Share a file or folder, Your location, Share your location, New account, Account |
 | Members, tabs | Home (shortcuts and my requests), Rooms, Rent, Files, Location. Tabs for functions they don't have are hidden. |
-| Members, forms | Request a room, Apply to borrow |
-| Everyone | Sign in, Request details, Item, Folder, Notifications, Settings |
+| Members, forms | Request a room. They apply for an item on the item's own screen. |
+| Everyone | Sign in, Request details, Item, Folder, Notifications, Settings, App icon |
 
 ## 9. Data
 
@@ -215,7 +215,7 @@ system keyboard.
 | A list of 12 items with photos | 13 server calls, 936 KB | 2 server calls, 152 KB |
 | One approval, both phones together | 14 server calls | 9 server calls |
 | Five idle minutes | 20 server calls | 10 server calls |
-| App code in the APK | 3.59 MB | 3.30 MB |
+| App code in the APK | 3.59 MB | 3.31 MB |
 
 The times and calls come from the browser version on a computer, slowed down to be roughly like a
 phone on mobile data (processor four times slower, every answer 150 ms late). A real phone will give
@@ -235,10 +235,11 @@ other numbers; that test is part of phase 4.
 
 - [x] Database, security rules, server functions and reminders
 - [x] Server function for managing accounts
-- [x] Android app: 25 screens, notifications, background checks
-- [x] iOS-style design kit, every screen redesigned, new icon and splash, light and dark
+- [x] Android app: 26 screens, notifications, background checks
+- [x] iOS-style design kit, every screen redesigned, light and dark
+- [x] Black and gold piggy icons: the Note as the app's icon, and 12 to choose from in Settings
 - [x] Tuned for Android phones, and made to cope with lost connections (section 11)
-- [x] 33 server tests, 57 app tests, type and lint checks, all passing
+- [x] 33 server tests, 68 app tests, type and lint checks, all passing
 - [x] Browser run-through of every flow with two "phones", including lost connections and a paused
   server, in light and dark mode, all passing
 - [x] Setup guide (`README.md`) and the GitHub workflow that builds the APK
@@ -279,6 +280,7 @@ The times are rough estimates.
   - opening files in other apps
   - notifications while the app is closed
   - the back gesture, dark mode and large text sizes
+  - changing the app icon, and what your phone's home screen does with it
   - how quickly it opens and how smoothly it scrolls
   - the one-phone rule
 

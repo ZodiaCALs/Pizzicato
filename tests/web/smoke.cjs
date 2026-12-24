@@ -54,6 +54,15 @@ async function turnMinuteWheel(page, row) {
   const wheel = page.getByRole('slider', { name: `${row} minute`, exact: true });
   await (await ui.onTop(page, wheel.getByText('02', { exact: true }), 'minute 02')).click();
   await chip.getByText(/:02$/).waitFor({ timeout: 5000 });
+  // The number changes at once and the wheel follows. A browser can lose a turn made before it rests.
+  await wheel.evaluate(async (node) => {
+    const list = [...node.querySelectorAll('*')].find((n) => n.scrollHeight > n.clientHeight + 40);
+    for (let last = -1, still = 0; still < 3; ) {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      still = list.scrollTop === last ? still + 1 : 0;
+      last = list.scrollTop;
+    }
+  });
   await wheel.hover();
   await page.mouse.wheel(0, 3 * 36);
   await chip.getByText(/:05$/).waitFor({ timeout: 5000 });
@@ -387,8 +396,30 @@ async function declineAndSignOut(browser) {
     console.log(`${first} rows at first, all 100 after scrolling`);
     await ui.back(alice);
 
+    step('Alice chooses another app icon');
+    const icon = (name) => alice.locator(`img[src*="app-icons/${name}"]`).filter({ visible: true }).first().waitFor();
+    const chosen = (name) => alice.getByRole('radio', { name, checked: true }).waitFor();
+    await ui.tapTwice(alice, 'Settings');
+    await see(alice, 'Note'); // the default
+    await icon('note_gold_on_black');
+    // Screens underneath stay in the page, so a second one would show here.
+    const opened = await alice.getByRole('button', { name: 'App Icon', includeHidden: true }).count();
+    if (opened !== 1) throw new Error(`a double tap opened Settings ${opened} times`);
+    await tap(alice, 'App Icon');
+    await see(alice, 'The home screen shows the new icon a few seconds after you leave the app.');
+    await chosen('Note');
+    await tap(alice, 'Face');
+    await chosen('Face');
+    await tap(alice, 'Black on Gold');
+    await icon('face_black_on_gold');
+    await chosen('Face');
+    await shot(alice, 'app-icon');
+    await ui.back(alice);
+    await see(alice, 'Face');
+    await icon('face_black_on_gold');
+    await shot(alice, 'settings');
+
     step('Alice signs out; a reload keeps her signed out');
-    await tap(alice, 'Settings');
     await tap(alice, 'Sign Out');
     await see(alice, 'Sign Out?');
     await tapLast(alice, 'Sign Out'); // the button in the confirmation
