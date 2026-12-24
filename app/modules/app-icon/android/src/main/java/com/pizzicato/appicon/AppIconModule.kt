@@ -51,10 +51,11 @@ class AppIconModule : Module() {
 
   // Android counts a screen that the app opens as part of the app's task, on top of the app's own.
   // This has to be asked now: a share sheet is gone again when the app that was picked in it opens.
+  // Where Android cannot say, the app counts as covered, and the change waits for another time.
   private fun onPause(activity: Activity) {
     if (chosen == null || activity !== appContext.currentActivity) return
     val tasks = activity.getSystemService(ActivityManager::class.java)?.appTasks.orEmpty()
-    isCovered = tasks.any { runCatching { it.taskInfo.numActivities > 1 }.getOrDefault(true) }
+    isCovered = tasks.any { task -> (runCatching { task.taskInfo?.numActivities }.getOrNull() ?: 2) > 1 }
   }
 
   private fun onStop(activity: Activity) {
