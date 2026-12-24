@@ -27,6 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:
+      file: ${{ steps.apk.outputs.file }}
       version: ${{ steps.apk.outputs.version }}
       own_key: ${{ steps.apk.outputs.own_key }}
       server: ${{ steps.apk.outputs.server }}
@@ -138,6 +139,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=$apk::$size, server: $server, signed with $SIGNED_WITH, API $min or newer, $abis"
           {
+            echo "file=$apk"
             echo "version=$version"
             [ "$SIGNED_WITH" = "your own key" ] && echo "own_key=yes" || echo "own_key="
             [ -n "$EXPO_PUBLIC_SUPABASE_URL" ] && echo "server=yes" || echo "server="
@@ -161,27 +163,28 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
+          name: ${{ needs.apk.outputs.file }}
           path: apk
-          merge-multiple: true
+          skip-decompress: true # an APK is a zip file itself
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          FILE: ${{ needs.apk.outputs.file }}
           VERSION: ${{ needs.apk.outputs.version }}
           OWN_KEY: ${{ needs.apk.outputs.own_key }}
           SERVER: ${{ needs.apk.outputs.server }}
         run: |
-          cd apk && file=$(ls *.apk)
           {
-            echo "Download **$file** on an Android phone (Android 7 or newer) and open it to install the app."
+            echo "Download **$FILE** on an Android phone (Android 7 or newer) and open it to install the app."
             [ -n "$SERVER" ] || echo $'\nThis build is not connected to a server yet. It installs and opens, but only shows a page that says it is not set up.'
-            [ -n "$OWN_KEY" ] || echo $'\nThis is a test build with the shared test signature. Phones must uninstall it before they can install a build signed with your own key.'
-            echo $'\n<sub>SHA-256: '"$(sha256sum "$file" | cut -d' ' -f1)</sub>"
-          } > ../notes.md
-          kind=--latest
-          [ -n "$SERVER" ] && [ -n "$OWN_KEY" ] || kind=--prerelease
+            [ -n "$OWN_KEY" ] || echo $'\nThis build has a test signature. Before a phone can install a later build with the final signature, this one has to be uninstalled.'
+            echo $'\n<sub>SHA-256: '"$(sha256sum "apk/$FILE" | cut -d' ' -f1)</sub>"
+          } > notes.md
+          title="Pizzicato $VERSION" kind=--latest
+          [ -n "$SERVER" ] && [ -n "$OWN_KEY" ] || { title="$title (test build)"; kind=--prerelease; }
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then # made by hand, together with the tag
-            gh release upload "$GITHUB_REF_NAME" "$file" --clobber
+            gh release upload "$GITHUB_REF_NAME" "apk/$FILE" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "$file" --verify-tag --title "Pizzicato $VERSION" --notes-file ../notes.md $kind
+            gh release create "$GITHUB_REF_NAME" "apk/$FILE" --verify-tag --title "$title" --notes-file notes.md $kind
           fi
