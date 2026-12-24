@@ -12,3 +12,6 @@ supabase/functions/.env
 # Signing keys for the Android app (keep them, but never commit them)
 *.keystore
 *.jks
+
+# What the Android test leaves behind
+/phone-test/

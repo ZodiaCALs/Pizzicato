@@ -1,0 +1,468 @@
+"""Drives an Android phone or emulator like a person would: finds things by the
+words on them, taps only what is really on top, and waits for text to show."""
+import os
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
+
+import uiautomator2
+
+APP = 'com.pizzicato.app'
+OUT = os.environ.get('OUT', 'phone-test')
+os.makedirs(f'{OUT}/screens', exist_ok=True)
+
+
+class Missing(Exception):
+    pass
+
+
+@dataclass
+class Node:
+    text: str
+    desc: str
+    kind: str
+    package: str
+    box: tuple  # left, top, right, bottom
+    order: int
+    end: int  # the order of the last thing inside it
+    flags: dict = field(default_factory=dict)
+
+    @property
+    def middle(self):
+        return (self.box[0] + self.box[2]) // 2, (self.box[1] + self.box[3]) // 2
+
+    @property
+    def size(self):
+        return self.box[2] - self.box[0], self.box[3] - self.box[1]
+
+    def holds(self, x, y):
+        return self.box[0] <= x < self.box[2] and self.box[1] <= y < self.box[3]
+
+    def __str__(self):
+        return f'{self.kind.split(".")[-1]} "{self.text or self.desc}" {self.box}'
+
+
+def named(name):
+    """Matches a text, or a label. A screen reader hears more after a label, as in "Requests, 2 new"."""
+    if isinstance(name, re.Pattern):
+        return lambda n: bool(name.search(n.text) or name.search(n.desc))
+    return lambda n: name in (n.text, n.desc) or n.desc.startswith(f'{name}, ')
+
+
+def containing(words):
+    return lambda n: words in n.text or words in n.desc
+
+
+class Phone:
+    def __init__(self):
+        self.shots = 0
+        self.api = int(self.sh('getprop ro.build.version.sdk'))
+        self.ui = uiautomator2.connect()
+        self.ui.settings['max_depth'] = 200  # React Native's screens are deeper than the usual limit
+        self.width, self.height = self.ui.window_size()
+        self.floor = self.height  # where Android's own buttons start, if there are any
+        self.banner = []  # what Android shows on top of everything, such as a notification that has just come
+        self.dp = int(re.findall(r'(\d+)\s*$', self.sh('wm density').strip())[-1]) / 160
+        self.wake()
+
+    # --- Android itself
+
+    def adb(self, *args, timeout=120, binary=False):
+        done = subprocess.run(['adb', *args], capture_output=True, timeout=timeout)
+        out = done.stdout if binary else done.stdout.decode('utf-8', 'replace')
+        if done.returncode and not binary:
+            out += done.stderr.decode('utf-8', 'replace')
+        return out
+
+    def sh(self, command, timeout=60):
+        return self.adb('shell', command, timeout=timeout).strip()
+
+    def key(self, code):
+        self.sh(f'input keyevent {code}')
+
+    def home(self):
+        self.key(3)
+        time.sleep(1)
+
+    def wake(self):
+        """Turns the screen on, and lets it stay on."""
+        self.sh('svc power stayon true')
+        self.key(224)
+        self.sh('wm dismiss-keyguard')
+
+    def dark(self, on):
+        """Switches dark mode. As Android itself, because Android 10 lets nobody else do it."""
+        self.sh(f'su 0 cmd uimode night {"yes" if on else "no"}')
+
+    def connection(self, on):
+        """Switches the connection on or off. As Android itself too, because Android 8 lets nobody else touch the Wi-Fi."""
+        way = 'enable' if on else 'disable'
+        self.sh(f'svc wifi {way}; su 0 svc wifi {way}; svc data {way}; cmd connectivity airplane-mode {"disable" if on else "enable"}')
+
+    def move_clock(self, minutes):
+        self.sh('settings put global auto_time 0')
+        now = int(self.sh('date +%s')) + minutes * 60
+        self.sh(f'su 0 date -u {time.strftime("%m%d%H%M%Y.%S", time.gmtime(now))}')
+
+    def front(self):
+        """The app and screen in front, such as com.pizzicato.app/.MainActivity."""
+        log = self.sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity:' | head -n 1")
+        found = re.search(r'(\S+/\S+?)[\s}]', log + ' ')
+        return found.group(1) if found else log
+
+    def in_front(self, package=APP, timeout=10):
+        return self.until(lambda: self.front().startswith(package + '/'), timeout)
+
+    def until(self, test, timeout=15, every=0.4):
+        end = time.time() + timeout
+        while True:
+            value = test()
+            if value:
+                return value
+            if time.time() > end:
+                return None
+            time.sleep(every)
+
+    def still(self, look, timeout=15):
+        """What look() finds, once it has stopped moving. A tap on the way would hit something else."""
+        def twice():
+            first = look()
+            time.sleep(0.4 if first else 0)
+            then = first and look()
+            return then if then and then.box == first.box else None
+        return self.until(twice, timeout)
+
+    # --- What is on the screen
+
+    def nodes(self, package=APP):
+        """Everything on the screen, back to front. Another package, or None for all, when given."""
+        found = self.read()
+        if any(n.package == 'android' and re.search('(?<!Pizzicato) (has|keeps) stop', n.text) for n in found):
+            # Another app has crashed, and older versions of Android insist on saying so.
+            for n in found:
+                if n.package == 'android' and n.text in ('Close app', 'OK'):
+                    self.ui.click(*n.middle)
+                    time.sleep(1)
+                    found = self.read()
+                    break
+        return [n for n in found if n.size[0] > 2 and n.size[1] > 2 and (package is None or package in n.package)]
+
+    def read(self):
+        for attempt in range(3):
+            try:
+                root = ET.fromstring(self.ui.dump_hierarchy().encode())
+                break
+            except Exception as problem:  # the screen changed while it was read
+                if attempt == 2:
+                    raise
+                print(f'    (reading the screen again: {type(problem).__name__})', flush=True)
+                time.sleep(1)
+        found = []
+
+        def walk(element):
+            order = len(found)
+            found.append(None)
+            for child in element:
+                walk(child)
+            numbers = re.findall(r'-?\d+', element.get('bounds', ''))
+            box = tuple(map(int, numbers)) if len(numbers) == 4 else (0, 0, 0, 0)
+            flags = {k: element.get(k) == 'true' for k in ('clickable', 'checked', 'selected', 'enabled', 'focused', 'scrollable', 'checkable')}
+            found[order] = Node(element.get('text') or '', element.get('content-desc') or '', element.get('class') or '',
+                                element.get('package') or '', box, order, len(found) - 1, flags)
+
+        walk(root)
+        buttons = [n.box[1] for n in found if 'systemui' in n.package and n.desc in ('Back', 'Home', 'Overview', 'Recents')]
+        self.floor = min((y for y in buttons if y > self.height * 0.85), default=self.height)
+        self.banner = [n for n in found if 'systemui' in n.package and n.flags['clickable'] and n.box[3] < self.height * 0.5]
+        return found
+
+    def covered(self, node, nodes):
+        """Whether a tap in the middle would hit something that lies on top, such as a bar at the bottom."""
+        x, y = node.middle
+        if not (0 <= x < self.width and 0 <= y < self.floor):
+            return True
+        return any(n.order > node.end and n.flags['clickable'] and n.holds(x, y) for n in nodes)
+
+    def page(self, nodes):
+        """The list that fills the screen, if it can be scrolled."""
+        lists = [n for n in nodes if n.flags['scrollable'] and n.size[1] > self.height * 0.3 and n.size[0] > self.width * 0.6]
+        return max(lists, key=lambda n: n.size[0] * n.size[1], default=None)
+
+    def scroll(self, down=True, part=0.45, nodes=None):
+        page = self.page(nodes or self.nodes())
+        if not page:
+            return False
+        x = page.box[0] + 8 * self.dp  # the edge, away from wheels and fields
+        top, bottom = max(page.box[1], 110 * self.dp), min(page.box[3], self.height - 130 * self.dp)
+        far = (bottom - top) * part
+        start, stop = (bottom - 10, bottom - 10 - far) if down else (top + 10, top + 10 + far)
+        self.ui.swipe(int(x), int(start), int(x), int(stop), duration=0.35)
+        time.sleep(0.5)
+        return True
+
+    def to_end(self):
+        """Scrolls to the end of the page."""
+        before = None
+        for _ in range(12):
+            now = [(n.text, n.box) for n in self.nodes() if n.text]
+            if now == before or not self.scroll():
+                return
+            before = now
+
+    def find(self, match, what, timeout=15, last=False, package=APP, scroll=True, any_order=False):
+        """The first (or last) match that a person could tap, scrolling to it if needed."""
+        end, looks, down, before = time.time() + timeout, 0, True, None
+        while True:
+            nodes = self.nodes(package)
+            hits = [n for n in nodes if match(n)]
+            free = [n for n in hits if not self.covered(n, nodes)
+                    and not (package and any(b.holds(*n.middle) for b in self.banner))]
+            if free:
+                hit = free[-1] if last else free[0]
+                again = [n for n in self.nodes(package) if match(n)]
+                if any(n.box == hit.box for n in again):  # it has stopped moving
+                    return hit
+            elif scroll and looks >= 2:
+                now = [(n.text, n.box) for n in nodes if n.text]
+                if now == before:
+                    down = not down
+                before = now
+                self.scroll(down, nodes=nodes)
+            looks += 1
+            if time.time() > end:
+                seen = ' | '.join(dict.fromkeys(n.text or n.desc for n in nodes if n.text or n.desc))
+                raise Missing(f'{what} is not there{" (only covered)" if hits else ""}. On the screen: {seen[:900]}')
+            time.sleep(0.3)
+
+    # --- What a person does
+
+    def tap(self, name, last=False, timeout=15, package=APP, scroll=True, kind=None):
+        match = named(name)
+        test = (lambda n: match(n) and kind in n.kind) if kind else match
+        node = self.find(test, f'"{name}"', timeout, last, package, scroll)
+        self.ui.click(*node.middle)
+        time.sleep(0.4)
+        return node
+
+    def tap_part(self, words, **options):
+        node = self.find(containing(words), f'something with "{words}"', **options)
+        self.ui.click(*node.middle)
+        time.sleep(0.4)
+        return node
+
+    def tap_twice(self, name):
+        node = self.find(named(name), f'"{name}"')
+        self.ui.double_click(*node.middle, duration=0.08)
+        time.sleep(0.4)
+
+    def see(self, words, timeout=15, scroll=True, package=APP):
+        return self.find(lambda n: containing(words)(n), f'"{words}"', timeout, package=package, scroll=scroll)
+
+    def sees(self, words, package=APP):
+        return any(containing(words)(n) for n in self.nodes(package))
+
+    def gone(self, words, timeout=15):
+        if not self.until(lambda: not self.sees(words), timeout):
+            raise Missing(f'"{words}" is still there')
+
+    def tab(self, name):
+        node = self.find(lambda n: re.fullmatch(rf'{re.escape(name)}(, \d+ new)?', n.desc) and n.middle[1] > self.height * 0.85,
+                         f'the tab {name}', scroll=False)
+        self.ui.click(*node.middle)
+        time.sleep(0.6)
+
+    def back(self):
+        self.tap('Back', scroll=False)
+        time.sleep(0.5)
+
+    def keyboard(self):
+        return 'mInputShown=true' in self.sh('dumpsys input_method | grep mInputShown')
+
+    def hide_keyboard(self):
+        if self.keyboard():
+            self.key(4)
+            self.until(lambda: not self.keyboard(), 5)
+            time.sleep(0.4)
+
+    def field(self, label, timeout=15):
+        return self.find(lambda n: 'EditText' in n.kind and named(label)(n), f'the field "{label}"', timeout)
+
+    def fill(self, label, value, hide=True):
+        """Types into a field, on the phone's own keyboard layout, and reads it back."""
+        for attempt in range(3):
+            node = self.field(label)
+            self.ui.click(*node.middle)
+            if not self.until(self.keyboard, 5):
+                print(f'    (no keyboard for "{label}")', flush=True)
+            self.key('KEYCODE_MOVE_END')
+            left = len(node.text) if node.text != label or attempt else 0
+            if left:
+                self.sh('input keyevent ' + ' '.join(['67'] * (left + 2)))
+            self.sh("input text '" + value.replace(' ', '%s').replace("'", "'\\''") + "'")
+            time.sleep(0.3)
+            now = self.field(label).text
+            # A password shows as dots, except for the letter typed last.
+            if len(now) == len(value) and all(a == b or a in '•●*' for a, b in zip(now, value)):
+                break
+            print(f'    (typed "{value}" into "{label}", it shows "{now}")', flush=True)
+        else:
+            raise Missing(f'the field "{label}" shows "{now}" instead of "{value}"')
+        keys = [n.box[1] for n in self.nodes(None) if 'inputmethod' in n.package and n.size[0] > self.width * 0.9]
+        if keys and self.field(label).middle[1] > min(keys):
+            raise Missing(f'the keyboard covers the field "{label}"')
+        if hide:
+            self.hide_keyboard()
+
+    def answer(self, *answers, timeout=8, packages=('permissioncontroller', 'packageinstaller')):
+        """Answers a question of Android itself, if it asks one."""
+        words = [a.lower().replace('’', "'") for a in answers]
+
+        def asked():
+            for n in self.nodes(None):
+                if any(p in n.package for p in packages) and n.text.lower().replace('’', "'") in words:
+                    return n
+
+        button = self.still(asked, timeout)
+        if button:
+            self.shot('android-asks')
+            self.ui.click(*button.middle)
+            self.until(lambda: not asked(), 5)
+            time.sleep(0.6)
+        return button.text if button else None
+
+    def may(self, permission):
+        """Whether Android has written down that the app may do this."""
+        return f'android.permission.{permission}: granted=true' in self.sh(f'dumpsys package {APP}')
+
+    def at_home(self):
+        """Whether one of the app's main screens shows, with the bar of tabs."""
+        return any(re.fullmatch(r'(Requests|Rooms|Files|Location|Items|Rent|People)(, \d+ new)?', n.desc)
+                   and n.middle[1] > self.height * 0.85 for n in self.nodes())
+
+    def recover(self):
+        """Back to one of the main screens, after something went wrong."""
+        for _ in range(5):
+            if not self.front().startswith(APP + '/'):
+                self.launch()
+                time.sleep(2)
+            if self.at_home() or self.sees('Sign in with the account you were given.'):
+                return
+            self.key(4)
+            time.sleep(1.2)
+
+    # --- The app
+
+    def launch(self):
+        """Opens the app through its entry on the home screen."""
+        try:
+            out = self.sh(f'am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {self.entry()}', 40)
+        except subprocess.TimeoutExpired:  # Android 8 waits for ever where the app only comes to the front
+            return {}
+        return dict(re.findall(r'(\w+): (\S+)', out))
+
+    def entry(self):
+        """The app's entry on the home screen: com.pizzicato.app/.icon.main until another icon is chosen."""
+        found = self.sh(f'cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {APP}')
+        entries = [line for line in found.splitlines() if line.startswith(APP + '/')]
+        if not entries:
+            raise Missing(f'the app has no entry on the home screen: {found}')
+        return entries[-1]
+
+    def entries(self):
+        """All entries that are switched on. There must always be exactly one."""
+        found = self.sh('cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER')
+        return [line.strip() for line in found.splitlines() if line.strip().startswith(APP + '/')]
+
+    def running(self):
+        return self.sh(f'pidof {APP}')
+
+    def end(self):
+        """Ends the app in the background, as Android does when it needs the memory."""
+        def ended():
+            if self.running():
+                self.sh(f'su 0 kill -9 {self.running()}')
+                time.sleep(1.5)
+            return not self.running()
+        if not self.until(ended, 20):
+            raise Missing('the app keeps running in the background')
+
+    def cards(self):
+        """How often the app is among the recent apps."""
+        return int(self.sh(f"dumpsys activity recents | grep -c 'Recent #.*{APP}'") or 0)
+
+    def swipe_away(self):
+        """Throws the app out of the list of recent apps, as people do."""
+        self.home()
+        self.key(187)
+        time.sleep(2.5)
+        self.shot('recent-apps')
+        x, y = self.width // 2, int(self.height * 0.55)
+        for _ in range(4):  # a swipe may only close a tip that Android shows
+            if self.api < 28:  # the cards lie on top of each other, and leave to the side
+                self.ui.swipe(x // 2, y, self.width - 5, y, duration=0.15)
+            else:  # one quick flick; a slower swipe lets the card fall back
+                self.sh(f'input swipe {x} {y} {x} 10 200')
+            time.sleep(2)
+            if not self.cards():
+                break
+        self.shot('swiped-away')
+        self.home()
+        if not self.until(lambda: not self.running(), 30):
+            raise Missing('the app is still running after it was swiped away')
+
+    def sign_in(self, username):
+        self.see('Sign in with the account you were given.', 45)
+        self.fill('Username', username)
+        self.fill('Password', f'{username}-password-1')
+        self.tap('Sign In', last=True)
+
+    def sign_out(self):
+        self.tap('Settings')
+        self.tap('Sign Out')
+        self.see('Sign Out?')
+        self.tap('Sign Out', last=True)
+        self.see('Sign in with the account you were given.', 20)
+
+    # --- What is kept of a run
+
+    def shot(self, label):
+        """A picture of the screen, and everything Android says is on it."""
+        self.shots += 1
+        name = f'{self.shots:02d}-{label}'
+        try:
+            self.ui.screenshot().convert('RGB').save(f'{OUT}/{name}.jpg', quality=82)
+            with open(f'{OUT}/screens/{name}.xml', 'w') as file:
+                file.write(self.ui.dump_hierarchy())
+        except Exception as problem:
+            print(f'    (no picture of {label}: {problem})', flush=True)
+        return name
+
+    def open_notifications(self, title):
+        """Opens the notification shade and finds a notification in it."""
+        for attempt in range(3):
+            self.ui.open_notification()
+            try:
+                # On Android 7 the shade shows it as a part of the app, later as a part of the shade.
+                node = self.find(lambda n: n.text == title, f'the notification "{title}"', 8, package=None, scroll=False)
+                time.sleep(1)
+                return node
+            except Missing:  # Android 7 may still describe a shade that is half open
+                if attempt == 2:
+                    raise
+                self.sh('cmd statusbar collapse')
+                time.sleep(1.5)
+
+    def notifications(self):
+        """What the app has put into the notification shade."""
+        found = []
+        for record in re.split(r'(?=NotificationRecord\()', self.sh('dumpsys notification --noredact')):
+            if not record.startswith('NotificationRecord(') or f'pkg={APP}' not in record.split('\n', 1)[0]:
+                continue
+            title = re.search(r'android\.title=(?:String|SpannableString) \((.*)\)', record)
+            text = re.search(r'android\.text=(?:String|SpannableString) \((.*)\)', record)
+            color = re.search(r'color=(0x[0-9a-f]+)', record)
+            if title:
+                found.append({'title': title.group(1), 'text': text.group(1) if text else '', 'color': color.group(1) if color else ''})
+        return found

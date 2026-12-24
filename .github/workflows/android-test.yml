@@ -1,0 +1,187 @@
+# Goes through the app on real Android systems (emulators), each with a server of its own on the
+# same machine. Start it from the Actions tab ("Android test" > Run workflow), for example before
+# you give a new version to people. Most of it takes about half an hour; the last two phones only
+# wait for the check that Android starts by itself, which can take an hour more. What it found is
+# on the run's page, and its pictures are under the run's Artifacts.
+name: Android test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The same app, except that it talks to the local server, for the kind of processor an emulator has.
+  copy:
+    name: Build a test copy
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: http://10.0.2.2:54321 # this machine, as an emulator sees it
+      EXPO_PUBLIC_SUPABASE_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH # every local server has this one
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - id: made
+        uses: actions/cache@v6
+        with:
+          path: test.apk
+          key: test-apk-${{ hashFiles('app/**') }}
+      - if: steps.made.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - if: steps.made.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+          cache-dependency-path: |
+            app/package-lock.json
+            app/app.json
+      - if: steps.made.outputs.cache-hit != 'true'
+        run: npm ci
+      - if: steps.made.outputs.cache-hit != 'true'
+        name: Generate the native Android project, allowed to use plain HTTP
+        run: |
+          node -e '
+            const fs = require("fs"), app = JSON.parse(fs.readFileSync("app.json"));
+            app.expo.plugins.find((p) => p[0] === "expo-build-properties")[1].android.usesCleartextTraffic = true;
+            fs.writeFileSync("app.json", JSON.stringify(app, null, 2));'
+          npx expo prebuild --platform android --no-install
+      - if: steps.made.outputs.cache-hit != 'true'
+        id: gradle
+        name: Build it
+        run: >
+          cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+          "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
+          2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          && cp app/build/outputs/apk/release/app-release.apk ../../test.apk
+      - if: failure() && steps.gradle.outcome == 'failure'
+        name: Explain a failed build
+        run: |
+          text=$(grep -nE '^e: |error: |OutOfMemory|No space left' "$RUNNER_TEMP/gradle.log" | head -n 30; sed -n '/^FAILURE:/,$p' "$RUNNER_TEMP/gradle.log" | head -n 60)
+          text=$(cut -c1-400 <<< "$text"); text="${text//'%'/%25}"
+          echo "::error title=The test copy could not be built::${text//$'\n'/%0A}"
+
+  phone:
+    name: Android API ${{ matrix.api }}, ${{ matrix.parts }}
+    needs: copy
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include: # Android 16, 13, 10, 8 and 7
+          - { api: 36, parts: first_day icons as_released }
+          - { api: 36, parts: files_and_photos big_file location bad_days }
+          - { api: 33, parts: first_day icons files_and_photos location bad_days }
+          - { api: 29, parts: first_day icons files_and_photos location bad_days }
+          - { api: 26, parts: first_day icons files_and_photos location bad_days }
+          - { api: 24, parts: first_day icons files_and_photos location bad_days }
+          - { api: 36, parts: on_its_own }
+          - { api: 24, parts: on_its_own }
+    env:
+      API: ${{ matrix.api }}
+      OUT: ${{ github.workspace }}/phone-test
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+      SUPABASE_TELEMETRY_DISABLED: "1"
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: test.apk
+          key: test-apk-${{ hashFiles('app/**') }}
+          fail-on-cache-miss: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Get the newest release, if there is one
+        if: contains(matrix.parts, 'as_released')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[].tagName')
+          [ -z "$tag" ] || gh release download "$tag" --pattern '*.apk' --dir "$RUNNER_TEMP/released"
+          echo "RELEASED=$(ls "$RUNNER_TEMP"/released/*.apk 2> /dev/null | head -n 1)" | tee -a "$GITHUB_ENV"
+
+      - name: Start the server and the emulator, side by side
+        run: |
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export PATH=$ANDROID_HOME/platform-tools:$PATH
+          mkdir -p "$OUT" "$ANDROID_AVD_HOME"
+          sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=54320-54329 # the server's; a download might use one
+          (npm ci && npm run db:start) > "$OUT/server.log" 2>&1 & server=$!
+          (python3 -m venv "$RUNNER_TEMP/python" && "$RUNNER_TEMP/python/bin/pip" install -q -r tests/android/requirements.txt) > "$OUT/python.log" 2>&1 & python=$!
+
+          # Lets the emulator use the processor's own support for virtual machines.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+          tools=$ANDROID_HOME/cmdline-tools/latest/bin
+          image="system-images;android-$API;google_apis;x86_64"
+          (yes || true) | "$tools/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$tools/sdkmanager" --install emulator platform-tools "$image" > "$OUT/sdk.log" 2>&1 || { tail -n 20 "$OUT/sdk.log"; exit 1; }
+          echo no | "$tools/avdmanager" create avd --force --name phone --package "$image" --device pixel_6
+          # As large as a common phone, with fewer pixels, because this machine draws them all by itself.
+          config=$ANDROID_AVD_HOME/phone.avd/config.ini
+          sed -i -E '/^(hw\.lcd|hw\.ramSize|hw\.keyboard|hw\.gpu|hw\.cpu\.ncore|skin\.|disk\.dataPartition|showDeviceFrame)/d' "$config"
+          printf '%s\n' hw.lcd.width=720 hw.lcd.height=1560 hw.lcd.density=280 hw.ramSize=3072 hw.keyboard=no \
+            hw.gpu.enabled=yes hw.gpu.mode=swiftshader_indirect hw.cpu.ncore="$(nproc)" skin.name=720x1560 \
+            skin.path=720x1560 disk.dataPartition.size=6G showDeviceFrame=no >> "$config"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -camera-back none -camera-front none -accel on > "$OUT/emulator.log" 2>&1 &
+
+          wait $server || { tail -n 40 "$OUT/server.log"; exit 1; }
+          wait $python || { cat "$OUT/python.log"; exit 1; }
+          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
+            || { tail -n 40 "$OUT/emulator.log"; exit 1; }
+
+      - name: Set up the phone
+        run: |
+          adb shell settings put global hide_error_dialogs 1
+          adb shell settings put secure show_ime_with_hard_keyboard 1
+          adb shell settings put secure autofill_service null
+          adb shell settings put secure stylus_handwriting_enabled 0
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell locksettings set-disabled true || true
+          adb install -r test.apk
+          npx supabase status -o json | node -e '
+            let text = ""; process.stdin.on("data", (d) => (text += d)).on("end", () => {
+              const s = JSON.parse(text.slice(text.indexOf("{")));
+              console.log(`SUPABASE_URL=${s.API_URL}\nSUPABASE_PUBLISHABLE_KEY=${s.PUBLISHABLE_KEY}\nSUPABASE_SECRET_KEY=${s.SECRET_KEY}`);
+            });' >> "$GITHUB_ENV"
+
+      - name: Go through the app
+        run: |
+          node --experimental-strip-types --no-warnings tests/android/others.ts owner
+          "$RUNNER_TEMP/python/bin/python" -u tests/android/run.py ${{ matrix.parts }} 2>&1 | tee "$OUT/run.log"
+
+      - name: Say what was found
+        if: always()
+        run: |
+          text=$(cat "$OUT/summary.md" 2>/dev/null || tail -n 60 "$OUT/run.log" 2>/dev/null || tail -n 30 "$OUT"/*.log)
+          echo "$text" >> "$GITHUB_STEP_SUMMARY"
+          text=$(head -c 9000 <<< "$text"); text="${text//'%'/%25}"
+          echo "::notice title=Android API $API::${text//$'\n'/%0A}"
+
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-${{ matrix.api }}-${{ strategy.job-index }}
+          path: phone-test
+          retention-days: 7
