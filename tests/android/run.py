@@ -225,15 +225,18 @@ def planned(p):
     return found
 
 
-def background_check(p, title, runs=3, seconds=25):
-    """Starts the check that Android would start by itself after 15 minutes or so, and waits for its news."""
+def background_check(p, title, seconds=25, silent=0):
+    """Starts the check that Android would start by itself after 15 minutes or so, and waits for its news.
+    The server may be silent at first, for some seconds."""
     early = p.api < 26  # on Android 7 the check keeps to its time, so the time has to come sooner
     if early:
         p.move_clock(16)
     try:
-        for _ in range(runs):  # when an app was swiped away, its first start only plans the check anew
+        for _ in range(3):  # after an app was stopped or swiped away, a start may only plan the check anew
             checks = [job[:2] for job in planned(p)]
             check(checks, f'Android has the check on its list ({len(set(checks))})')
+            if silent:
+                falls_silent(silent)
             for owner, number in dict.fromkeys(checks):
                 space = '-n androidx.work.systemjobscheduler ' if 'systemjobscheduler' in owner else ''  # from Android 14 on
                 print('   ' + p.sh(f'cmd jobscheduler run -f {space}{APP} {number}'), flush=True)
@@ -719,8 +722,8 @@ def bad_days(p):
         p.home()
         p.end()
         others('approves', 'eve', 'Come in by the side door.')
-        falls_silent(22)  # the app waits 15 seconds for an answer
-        check(background_check(p, 'Room request approved', runs=1, seconds=60), 'the notification arrives all the same')
+        # The app waits 15 seconds for an answer.
+        check(background_check(p, 'Room request approved', seconds=60, silent=22), 'the notification arrives all the same')
         p.launch()
         first_page(p)
 
