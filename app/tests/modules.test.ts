@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+
+const app = new URL('../', import.meta.url);
+const read = (path: string) => readFileSync(new URL(path, app), 'utf8');
+
+/** The one class of a module, as its settings name it. */
+const kotlinOf = (module: string) => {
+  const [name] = JSON.parse(read(`modules/${module}/expo-module.config.json`)).android.modules;
+  return read(`modules/${module}/android/src/main/java/${name.replaceAll('.', '/')}.kt`);
+};
+
+describe("the app's own Android code", () => {
+  for (const module of readdirSync(new URL('modules/', app))) {
+    it(`is found under the class and the name that it has: ${module}`, () => {
+      const [, known] = /Name\("(\w+)"\)/.exec(kotlinOf(module))!;
+      const script = `modules/${module}/index.ts`;
+      if (!existsSync(new URL(script, app))) return; // works on its own, without being called
+      assert.match(read(script), new RegExp(`requireOptionalNativeModule<\\w+>\\('${known}'\\)`));
+    });
+  }
+
+  it('plans the background check for Android 7 with the parts of expo-background-task', () => {
+    const kotlin = kotlinOf('background-check');
+    const library = 'node_modules/expo-background-task/android';
+    const scheduler = read(`${library}/src/main/java/expo/modules/backgroundtask/BackgroundTaskScheduler.kt`);
+
+    const [, key] = /\.putString\("(\w+)", appScopeKey\)/.exec(scheduler)!;
+    assert.ok(kotlin.includes(`putString("${key}", context.packageName)`), key);
+    const [, worker, android7] = /PeriodicWorkRequestBuilder<(\w+)>([\s\S]*?)enqueueUniquePeriodicWork/.exec(scheduler)!;
+    assert.ok(kotlin.includes(`Class.forName("expo.modules.backgroundtask.${worker}")`), worker);
+    assert.ok(!android7.includes('setInputData'), 'the library does this itself now, so modules/background-check can go');
+
+    const [, planned] = /WORKER_IDENTIFIER = "(\w+)"/.exec(scheduler)!;
+    const [, ours] = /const val CHECK = "([\w-]+)"/.exec(kotlin)!;
+    assert.notEqual(ours, planned);
+
+    const [, version] = /androidx\.work:work-runtime-ktx:([\d.]+)/.exec(read(`${library}/build.gradle`))!;
+    assert.ok(read('modules/background-check/android/build.gradle').includes(`'androidx.work:work-runtime:${version}'`), version);
+  });
+});

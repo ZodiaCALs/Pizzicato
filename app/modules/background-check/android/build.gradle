@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.pizzicato'
+version = '1.0.0'
+
+android {
+  namespace "com.pizzicato.backgroundcheck"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // The version that expo-background-task uses.
+  implementation 'androidx.work:work-runtime:2.10.5'
+}

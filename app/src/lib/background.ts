@@ -4,9 +4,12 @@
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 
+import android7 from '../../modules/background-check';
+
 import { showNewNotifications } from './notify';
 
 const CHECK_TASK = 'pizzicato-check-updates';
+const EVERY_MINUTES = 15;
 
 TaskManager.defineTask(CHECK_TASK, async () => {
   try {
@@ -22,10 +25,12 @@ export async function startBackgroundChecks(): Promise<void> {
     const status = await BackgroundTask.getStatusAsync();
     if (status !== BackgroundTask.BackgroundTaskStatus.Available) return;
     if (!(await TaskManager.isTaskRegisteredAsync(CHECK_TASK))) {
-      await BackgroundTask.registerTaskAsync(CHECK_TASK, { minimumInterval: 15 });
+      await BackgroundTask.registerTaskAsync(CHECK_TASK, { minimumInterval: EVERY_MINUTES });
     }
-  } catch {
+    android7?.start(EVERY_MINUTES);
+  } catch (error) {
     // Background checks are a convenience; the app works without them.
+    console.warn('The background check could not be planned', error);
   }
 }
 
@@ -34,6 +39,7 @@ export async function stopBackgroundChecks(): Promise<void> {
     if (await TaskManager.isTaskRegisteredAsync(CHECK_TASK)) {
       await BackgroundTask.unregisterTaskAsync(CHECK_TASK);
     }
+    android7?.stop();
   } catch {
     // Nothing to stop.
   }

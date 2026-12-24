@@ -89,16 +89,6 @@ describe('the app’s entries on the home screen', () => {
   });
 });
 
-describe('the Android code that switches the entries', () => {
-  it('is found under the name and the class that it has', () => {
-    const module = new URL('modules/app-icon/', app);
-    const [name] = JSON.parse(readFileSync(new URL('expo-module.config.json', module), 'utf8')).android.modules;
-    const kotlin = readFileSync(new URL(`android/src/main/java/${name.replaceAll('.', '/')}.kt`, module), 'utf8');
-    const [, known] = /Name\("(\w+)"\)/.exec(kotlin)!;
-    assert.match(readFileSync(new URL('index.ts', module), 'utf8'), new RegExp(`requireOptionalNativeModule<\\w+>\\('${known}'\\)`));
-  });
-});
-
 describe('the images of the icons', () => {
   // Every image a file of the module names, such as @drawable/app_icon_note_ink.
   const find = (reference: string) => {
