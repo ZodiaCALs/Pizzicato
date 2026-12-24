@@ -6,12 +6,29 @@ import { AppError } from './errors';
 import { formatAddress, placeLabel, roundCoordinate } from './places.ts';
 import type { Place } from './types';
 
+async function readPosition(): Promise<Location.LocationObject> {
+  const { locationServicesEnabled, networkAvailable } = await Location.getProviderStatusAsync();
+  try {
+    // GPS alone will do, without asking to turn on Google's more accurate location as well.
+    // If location is off altogether, Android offers to turn it on.
+    return await Location.getCurrentPositionAsync(
+      locationServicesEnabled && !networkAvailable
+        ? { accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: false }
+        : { accuracy: Location.Accuracy.Balanced },
+    );
+  } catch {
+    throw (await Location.hasServicesEnabledAsync())
+      ? new AppError('location_unavailable', 'Your position could not be found. Try again near a window, or type the place.')
+      : new AppError('location_off', 'Location is turned off on this phone. Turn it on, then try again.');
+  }
+}
+
 export async function currentPlace(): Promise<Place> {
   const permission = await Location.requestForegroundPermissionsAsync();
   if (!permission.granted) {
     throw new AppError('location_permission', 'Allow location access for Pizzicato to use your current position.');
   }
-  const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+  const position = await readPosition();
   const latitude = roundCoordinate(position.coords.latitude);
   const longitude = roundCoordinate(position.coords.longitude);
   try {
