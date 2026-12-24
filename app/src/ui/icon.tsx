@@ -8,7 +8,7 @@ import { useColors } from './theme';
 
 export type IconName = keyof typeof GLYPHS;
 
-// One text view with one character of the icon font in it.
+// One text view with one character of the icon font in it, which screen readers skip.
 function Glyph({
   name,
   size,
@@ -23,6 +23,7 @@ function Glyph({
   return (
     <Text
       accessible={false}
+      importantForAccessibility="no"
       allowFontScaling={false}
       selectable={false}
       style={[styles.glyph, { fontSize: size, color }, style]}

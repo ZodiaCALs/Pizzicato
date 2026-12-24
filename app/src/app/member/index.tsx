@@ -57,10 +57,10 @@ export default function MemberHome() {
                 <IconTile name={FEATURE_SYMBOL[s.feature]} color={featureColor(c, s.feature)} size={36} />
                 <Icon name="chevron-forward" size={18} color={c.tertiaryLabel} />
               </View>
-              <Text variant="headline" numberOfLines={1}>
+              <Text variant="headline" numberOfLines={2}>
                 {s.label}
               </Text>
-              <Text variant="footnote" color="secondaryLabel" numberOfLines={1}>
+              <Text variant="footnote" color="secondaryLabel" numberOfLines={2}>
                 {s.detail}
               </Text>
             </Pressable>
