@@ -32,9 +32,13 @@ describe("the app's own Android code", () => {
     assert.ok(kotlin.includes(`Class.forName("expo.modules.backgroundtask.${worker}")`), worker);
     assert.ok(!android7.includes('setInputData'), 'the library does this itself now, so modules/background-check can go');
 
-    const [, planned] = /WORKER_IDENTIFIER = "(\w+)"/.exec(scheduler)!;
-    const [, ours] = /const val CHECK = "([\w-]+)"/.exec(kotlin)!;
-    assert.notEqual(ours, planned);
+    // Under the library's name there is only one check, and the library leaves one that is planned alone.
+    const [, name] = /WORKER_IDENTIFIER = "(\w+)"/.exec(scheduler)!;
+    assert.ok(kotlin.includes(`const val CHECK = "${name}"`), name);
+    assert.match(
+      scheduler,
+      /if \(\s*cancelExisting &&\s*\(existingWorkInfo\?\.state == WorkInfo\.State\.ENQUEUED \|\| existingWorkInfo\?\.state == WorkInfo\.State\.RUNNING\)\s*\) \{[^}]*return true\s*\}/,
+    );
 
     const [, version] = /androidx\.work:work-runtime-ktx:([\d.]+)/.exec(read(`${library}/build.gradle`))!;
     assert.ok(read('modules/background-check/android/build.gradle').includes(`'androidx.work:work-runtime:${version}'`), version);

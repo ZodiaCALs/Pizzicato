@@ -18,8 +18,9 @@ import java.util.concurrent.TimeUnit
  * Plans the background check on Android 7.
  *
  * There, expo-background-task 58 plans it without saying which app it is for. That check fails at
- * once, and no other follows. This plans a second one, which says it and runs the same code. It has
- * a name of its own, because the library plans its own check anew every time the app starts.
+ * once, and no other follows. This puts one in its place that says it and runs the same code. Under
+ * the library's own name for it there is only ever one, which the library then leaves alone. Of two
+ * that end at the same moment, WorkManager 2.10 can forget one.
  */
 class BackgroundCheckModule : Module() {
   private val context: Context
@@ -36,14 +37,15 @@ class BackgroundCheckModule : Module() {
   }
 
   private fun start(minutes: Long) {
-    // The names of the class and of the value are the library's (tests/modules.test.ts looks after them).
+    // The names of the class, the check and the value are the library's (tests/modules.test.ts looks after them).
     val worker = Class.forName("expo.modules.backgroundtask.BackgroundTaskWork").asSubclass(ListenableWorker::class.java)
     val check = PeriodicWorkRequest.Builder(worker, minutes, TimeUnit.MINUTES)
       .setInputData(Data.Builder().putString("appScopeKey", context.packageName).build())
       .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+      // Not now: the app is open and looks for news itself.
+      .setInitialDelay(minutes, TimeUnit.MINUTES)
       .build()
-    // One that is planned already stays, so that opening the app does not put the next check off.
-    WorkManager.getInstance(context).enqueueUniquePeriodicWork(CHECK, ExistingPeriodicWorkPolicy.KEEP, check)
+    WorkManager.getInstance(context).enqueueUniquePeriodicWork(CHECK, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, check)
   }
 
   private fun stop() {
@@ -51,6 +53,6 @@ class BackgroundCheckModule : Module() {
   }
 
   private companion object {
-    const val CHECK = "pizzicato-check"
+    const val CHECK = "EXPO_BACKGROUND_WORKER"
   }
 }
