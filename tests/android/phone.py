@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 
 import uiautomator2
+from adbutils.errors import AdbError
 
 APP = 'com.pizzicato.app'
 OUT = os.environ.get('OUT', 'phone-test')
@@ -70,15 +71,28 @@ class Phone:
 
     # --- Android itself
 
-    def adb(self, *args, timeout=120, binary=False):
-        done = subprocess.run(['adb', *args], capture_output=True, timeout=timeout)
+    def adb(self, *args, timeout=120, binary=False, again=True):
+        for attempt in range(3):
+            try:
+                done = subprocess.run(['adb', *args], capture_output=True, timeout=timeout)
+                break
+            except subprocess.TimeoutExpired:
+                if not again or attempt == 2:
+                    raise
+                self.reconnect()
         out = done.stdout if binary else done.stdout.decode('utf-8', 'replace')
         if done.returncode and not binary:
             out += done.stderr.decode('utf-8', 'replace')
         return out
 
-    def sh(self, command, timeout=60):
-        return self.adb('shell', command, timeout=timeout).strip()
+    def sh(self, command, timeout=60, again=True):
+        return self.adb('shell', command, timeout=timeout, again=again).strip()
+
+    def reconnect(self):
+        """The connection to an emulator with Android 7 breaks off at times, while the phone itself goes on."""
+        print('    (no answer from the phone, connecting again)', flush=True)
+        subprocess.run(['adb', 'kill-server'], capture_output=True, timeout=60)
+        subprocess.run(['adb', 'wait-for-device'], capture_output=True, timeout=180)
 
     def key(self, code):
         self.sh(f'input keyevent {code}')
@@ -159,6 +173,8 @@ class Phone:
                 if attempt == 2:
                     raise
                 print(f'    (reading the screen again: {type(problem).__name__})', flush=True)
+                if isinstance(problem, AdbError):
+                    self.reconnect()
                 time.sleep(1)
         found = []
 
@@ -373,7 +389,7 @@ class Phone:
     def launch(self):
         """Opens the app through its entry on the home screen."""
         try:
-            out = self.sh(f'am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {self.entry()}', 40)
+            out = self.sh(f'am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {self.entry()}', 40, again=False)
         except subprocess.TimeoutExpired:  # Android 8 waits for ever where the app only comes to the front
             return {}
         return dict(re.findall(r'(\w+): (\S+)', out))

@@ -67,6 +67,13 @@ def others(what, *details):
     return json.loads(done.stdout.strip().splitlines()[-1])
 
 
+def falls_silent(seconds):
+    """The server takes requests but does not answer, for some time."""
+    server = 'supabase_kong_pizzicato'
+    subprocess.run(['docker', 'pause', server], check=True, capture_output=True, timeout=60)
+    subprocess.Popen(['sh', '-c', f'sleep {seconds}; docker unpause {server}'], stdout=subprocess.DEVNULL)
+
+
 # --- The parts. Each works on its own, on a fresh app.
 
 
@@ -218,19 +225,19 @@ def planned(p):
     return found
 
 
-def background_check(p, title):
+def background_check(p, title, runs=3, seconds=25):
     """Starts the check that Android would start by itself after 15 minutes or so, and waits for its news."""
     early = p.api < 26  # on Android 7 the check keeps to its time, so the time has to come sooner
     if early:
         p.move_clock(16)
     try:
-        for _ in range(3):  # when an app was swiped away, its first start only plans the check anew
+        for _ in range(runs):  # when an app was swiped away, its first start only plans the check anew
             checks = [job[:2] for job in planned(p)]
             check(checks, f'Android has the check on its list ({len(set(checks))})')
             for owner, number in dict.fromkeys(checks):
                 space = '-n androidx.work.systemjobscheduler ' if 'systemjobscheduler' in owner else ''  # from Android 14 on
                 print('   ' + p.sh(f'cmd jobscheduler run -f {space}{APP} {number}'), flush=True)
-            news = p.until(lambda: [n for n in p.notifications() if n['title'] == title], 25)
+            news = p.until(lambda: [n for n in p.notifications() if n['title'] == title], seconds)
             if news:
                 return news
         return None
@@ -245,9 +252,10 @@ def files_and_photos(p):
     name = 'setlist.txt' if p.api >= 26 else 'cello.jpg'
     path = f'{OUT}/{name}'
     with step(p, 'the owner picks a file on the phone and uploads it'):
-        words = random.Random(7)
+        # Large enough to be sent in two parts, and yet so few letters that Android can say later that they are on the screen.
+        some = random.Random(7)
         with open(f'{OUT}/setlist.txt', 'w') as file:
-            file.write('Opening song: Pizzicato Polka\n' + '\n'.join(str(words.getrandbits(400)) for _ in range(9000)))
+            file.write('Opening song: Pizzicato Polka\n' + '\n'.join(''.join(some.choices('♩♪♫♬', k=36)) for _ in range(5000)))
         p.adb('push', f'{OUT}/setlist.txt', '/sdcard/Download/setlist.txt')
         picture(p)
         p.launch()
@@ -688,6 +696,16 @@ def bad_days(p):
         p.see('The room is being painted that day.', 60)
         p.shot('declined')
         p.back()
+
+    with step(p, 'the server is silent when Android looks for news, and the app asks it again'):
+        others('asks', 'eve', 'Studio B', 'One more song')
+        p.home()
+        p.end()
+        others('approves', 'eve', 'Come in by the side door.')
+        falls_silent(22)  # the app waits 15 seconds for an answer
+        check(background_check(p, 'Room request approved', runs=1, seconds=60), 'the notification arrives all the same')
+        p.launch()
+        first_page(p)
 
     if p.api >= 29:
         colors_and_text(p)
