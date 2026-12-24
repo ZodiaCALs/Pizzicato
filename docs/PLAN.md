@@ -187,8 +187,8 @@ system keyboard.
 - Public sign-up is off, so only you create accounts.
 - The app contains only the publishable key; the secret key stays inside Supabase.
 - Each phone keeps the sign-in, the main lists, item photos it has shown and files that were opened,
-  in the app's private storage. Signing out deletes all of it. Your location and saved places are
-  never kept there.
+  in the app's private storage. Signing out deletes all of it, and Google's phone backup leaves it
+  out. Your location and saved places are never kept there.
 - Decisions and sensitive actions are recorded in an audit log.
 
 ## 11. Speed and lost connections
