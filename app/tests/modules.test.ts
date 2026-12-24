@@ -5,14 +5,14 @@ import { describe, it } from 'node:test';
 const app = new URL('../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, app), 'utf8');
 
-/** The one class of a module, as its settings name it. */
-const kotlinOf = (module: string) => {
-  const [name] = JSON.parse(read(`modules/${module}/expo-module.config.json`)).android.modules;
-  return read(`modules/${module}/android/src/main/java/${name.replaceAll('.', '/')}.kt`);
-};
+/** The class that a module's settings name. A module without one only takes part in the app's start. */
+const classOf = (module: string): string | undefined =>
+  JSON.parse(read(`modules/${module}/expo-module.config.json`)).android?.modules[0];
+const kotlinOf = (module: string, name = classOf(module)!) =>
+  read(`modules/${module}/android/src/main/java/${name.replaceAll('.', '/')}.kt`);
 
 describe("the app's own Android code", () => {
-  for (const module of readdirSync(new URL('modules/', app))) {
+  for (const module of readdirSync(new URL('modules/', app)).filter(classOf)) {
     it(`is found under the class and the name that it has: ${module}`, () => {
       const [, known] = /Name\("(\w+)"\)/.exec(kotlinOf(module))!;
       const script = `modules/${module}/index.ts`;
@@ -38,5 +38,20 @@ describe("the app's own Android code", () => {
 
     const [, version] = /androidx\.work:work-runtime-ktx:([\d.]+)/.exec(read(`${library}/build.gradle`))!;
     assert.ok(read('modules/background-check/android/build.gradle').includes(`'androidx.work:work-runtime:${version}'`), version);
+  });
+
+  it('leaves the end of the splash screen to Android before the app is asked about it', () => {
+    const library = read('node_modules/expo-splash-screen/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt');
+    assert.ok(library.includes('setOnExitAnimationListener'), 'the library does this itself now, so modules/splash-end can go');
+
+    // Expo finds it by the end of its name and by this line.
+    const kotlin = kotlinOf('splash-end', 'com.pizzicato.splashend.SplashEndPackage');
+    assert.match(kotlin, /^import expo\.modules\.core\.interfaces\.Package$/m);
+
+    // It is called while the app's screen is made, not some time after. By then Android would have
+    // given the app a splash screen that nobody takes away.
+    const start = read('node_modules/expo/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt');
+    const [, onCreate] = /\n  override fun onCreate\(([\s\S]*?)\n  \}\n/.exec(start)!;
+    assert.match(onCreate, /\n    reactActivityLifecycleListeners\.forEach \{ listener ->\n      listener\.onCreate\(/);
   });
 });
