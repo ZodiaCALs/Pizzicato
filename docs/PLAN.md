@@ -1,9 +1,9 @@
 # Pizzicato project plan
 
 **Where things stand:** the app and its server are built and tested, with a local copy of the server
-and on every Android version from 7 to 16, in emulators. The first APK is on this repository's
-Releases page. It is a test build that is not connected to a server yet. Two things remain before
-anyone can use the app:
+and on every Android version from 7 to 16, in emulators. GitHub builds the APK (**Actions > Android
+APK**). So far it is a test build that is not connected to a server. Two things remain before anyone
+can use the app:
 
 - setting up your free Supabase project, and building the APK again with its address (section 13,
   phases 2 and 3)
@@ -245,7 +245,7 @@ other numbers; that test is part of phase 4.
   server, in light and dark mode, all passing
 - [x] Setup guide (`README.md`) and the GitHub workflow that builds the APK
 - [x] Pushed to GitHub
-- [x] Compiled into an APK, which is on the Releases page as a test build
+- [x] Compiled into an APK on GitHub, as a test build
 - [x] Run-through on every Android version from 7 to 16, in emulators on GitHub (`tests/android`)
 - [ ] Your Supabase project set up
 - [ ] Tested on real phones
