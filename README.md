@@ -327,7 +327,7 @@ What a browser cannot show is tested on Android 7, 8, 10, 13 and 16: the phone's
 pickers, GPS, notifications while the app is closed, the icon on the home screen, and more. On
 GitHub, open **Actions > Android test > Run workflow**. Most of it takes about half an hour, and its
 pictures are under the run's **Artifacts**. Two of the phones only wait for the background check that
-Android starts by itself, which can take an hour more.
+Android starts by itself, which can take another hour or more.
 
 ### Security notes
 

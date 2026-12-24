@@ -99,6 +99,9 @@ jobs:
       SUPABASE_TELEMETRY_DISABLED: "1"
       DO_NOT_TRACK: "1"
     steps:
+      - name: Keep the server's ports free
+        run: sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=54320-54329 # any download might take one
+
       - uses: actions/checkout@v7
       - uses: actions/cache/restore@v6
         with:
@@ -124,7 +127,6 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           export PATH=$ANDROID_HOME/platform-tools:$PATH
           mkdir -p "$OUT" "$ANDROID_AVD_HOME"
-          sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=54320-54329 # the server's; a download might use one
           (npm ci && npm run db:start) > "$OUT/server.log" 2>&1 & server=$!
           (python3 -m venv "$RUNNER_TEMP/python" && "$RUNNER_TEMP/python/bin/pip" install -q -r tests/android/requirements.txt) > "$OUT/python.log" 2>&1 & python=$!
 
