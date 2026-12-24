@@ -20,8 +20,6 @@ import { Button, Empty, Loading, navigationTheme, OverlayHost, ThemeProvider, to
 void SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ duration: 200, fade: true });
 
-export const unstable_settings = { anchor: 'index' };
-
 export default function RootLayout() {
   const fontsReady = useFontsReady();
   return (
@@ -100,7 +98,11 @@ function AppNavigator() {
       <SplashEnd />
       {signedIn && state.checked ? <Updates userId={state.profile.id} /> : null}
       <Stack screenOptions={{ headerShown: false, animation: 'ios_from_right' }}>
-        <Stack.Screen name="index" />
+        {/* The start page is never shown. The first screen takes its place before anything is drawn, so
+            the splash screen gives way to a finished page, not to one that still fades in. */}
+        <Stack.Protected guard={false} redirectTo={home}>
+          <Stack.Screen name="index" />
+        </Stack.Protected>
         <Stack.Protected guard={!signedIn} redirectTo={home}>
           <Stack.Screen name="sign-in" options={{ title: 'Sign In', animation: 'fade' }} />
         </Stack.Protected>
@@ -160,7 +162,7 @@ function CannotConnect({ message }: { message: string }) {
   );
 }
 
-// The start page is empty. It only leads to the first screen.
+// The app starts at "/", until the first screen has taken the place of the start page.
 function useHasStarted(): boolean {
   return usePathname() !== '/';
 }
@@ -176,8 +178,7 @@ function SplashEnd() {
   return null;
 }
 
-// Opens what was tapped on top of the first screen. Any earlier, and the start
-// page would put the first screen in its place.
+// Opens what was tapped on top of the first screen, once that is there, so that Back leads to it.
 function NotificationTaps() {
   useNotificationTaps(useHasStarted());
   return null;
