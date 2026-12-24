@@ -82,7 +82,7 @@ function AppNavigator() {
         <Empty
           icon="construct-outline"
           title="Pizzicato Is Not Set Up Yet"
-          message="This copy of the app was built without the server address. Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_KEY in app/.env and build it again (see README)."
+          message="This copy of the app is not connected to a server. Steps 1 to 6 in the README show how to set one up and build the app again."
         />
       </SafeAreaView>
     );
