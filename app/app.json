@@ -88,6 +88,12 @@
         }
       ],
       [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {

@@ -1,4 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import { NavigationBar } from 'expo-navigation-bar';
 import { Stack, ThemeProvider as NavigationThemeProvider, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -51,6 +52,7 @@ function Themed({ children }: { children: ReactNode }) {
     <NavigationThemeProvider value={navigationTheme(c)}>
       <View style={[styles.flex, { backgroundColor: c.background }]}>{children}</View>
       <StatusBar style={c.dark ? 'light' : 'dark'} />
+      <NavigationBar style={c.dark ? 'light' : 'dark'} />
     </NavigationThemeProvider>
   );
 }
