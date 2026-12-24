@@ -15,7 +15,7 @@ export { Empty, ErrorView, FormError, Inset, Loading, Notice, ProgressBar, Query
 export { Icon, IconTile, type IconName } from './icon';
 export { ListRow, ListSection, MARGIN, RADIUS, ROW_HEIGHT, RowGroup, RowSeparator, type ListRowProps } from './list';
 export { confirm, OverlayHost, prompt, showActions, showAlert, type SheetAction } from './overlay';
-export { Badge, HeaderButton, HeaderButtonGroup, HeaderTextButton, Screen, TAB_BAR_SPACE } from './screen';
+export { Badge, HeaderButton, HeaderButtonGroup, HeaderTextButton, Screen } from './screen';
 export { Spinner } from './spinner';
 export { TabBar, tabIcon } from './tabbar';
 export { font, FONTS, Text, TYPE, WEB_INPUT } from './text';

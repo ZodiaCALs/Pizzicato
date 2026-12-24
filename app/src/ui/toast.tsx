@@ -1,10 +1,12 @@
 // A short message in a capsule at the top of the screen, like the banners iOS
-// shows for "Copied" or "Saved".
+// shows for "Copied" or "Saved". It stays below the bar, whose buttons people
+// often need next.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NATIVE_DRIVER, useAnimatedValue } from './anim';
+import { BAR_HEIGHT } from './metrics';
 import { Text } from './text';
 import { useColors } from './theme';
 
@@ -55,7 +57,7 @@ function ToastView({ id, message }: { id: number; message: string }) {
   }, [id, leaving, progress]);
 
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { top: insets.top + 6 }]}>
+    <View pointerEvents="box-none" style={[styles.wrap, { top: insets.top + BAR_HEIGHT }]}>
       <Animated.View
         style={{
           opacity: progress,

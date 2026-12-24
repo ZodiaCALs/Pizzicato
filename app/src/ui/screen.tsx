@@ -23,13 +23,11 @@ import { NATIVE_DRIVER, useAnimatedValue } from './anim';
 import { PickerGroup } from './date';
 import { Notice } from './feedback';
 import { Icon, type IconName } from './icon';
+import { BAR_HEIGHT, TAB_BAR_SPACE } from './metrics';
 import { createPageEnd, PageEndContext } from './pieces';
 import { Text } from './text';
 import { useColors } from './theme';
 import { toast } from './toast';
-
-export const BAR_HEIGHT = 54;
-export const TAB_BAR_SPACE = 96; // the floating tab bar and the gap above it
 
 // Something a page shows that can be loaded again, such as a query.
 interface Loaded {
