@@ -309,6 +309,8 @@ export function Wheel<T extends string | number>({
   const scrollY = useAnimatedValue(index * ITEM);
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   const current = useRef(index);
+  // The row that the wheel is turning to by itself, until it gets there or a finger turns it.
+  const heading = useRef<number | null>(null);
   const placed = useRef(false);
   // Opens with the rows in view; the others follow right after.
   const all = useDeferredValue(true, false);
@@ -316,6 +318,7 @@ export function Wheel<T extends string | number>({
   useEffect(() => {
     if (index !== current.current) {
       current.current = index;
+      heading.current = index;
       ref.current?.scrollTo({ y: index * ITEM, animated: true });
     }
   }, [index]);
@@ -329,9 +332,18 @@ export function Wheel<T extends string | number>({
     return next;
   };
 
+  const turnTo = (i: number) => {
+    const next = Math.min(items.length - 1, Math.max(0, i));
+    if (next !== current.current) heading.current = next;
+    select(next);
+    ref.current?.scrollTo({ y: next * ITEM, animated: true });
+  };
+
   const onScroll = useScrollRest(scrollY, (y) => {
-    const i = select(Math.round(y / ITEM));
-    if (Math.abs(y - i * ITEM) > 1) ref.current?.scrollTo({ y: i * ITEM, animated: true });
+    // A busy phone can pause on the way to a row. The wheel has not come to rest then, and goes there at once.
+    const i = heading.current ?? select(Math.round(y / ITEM));
+    if (Math.abs(y - i * ITEM) > 1) ref.current?.scrollTo({ y: i * ITEM, animated: heading.current === null });
+    else heading.current = null;
   });
 
   return (
@@ -342,7 +354,7 @@ export function Wheel<T extends string | number>({
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={{ text: items[index]?.label }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(e) => select(index + (e.nativeEvent.actionName === 'increment' ? 1 : -1))}
+      onAccessibilityAction={(e) => turnTo(index + (e.nativeEvent.actionName === 'increment' ? 1 : -1))}
     >
       <Animated.ScrollView
         ref={ref}
@@ -351,11 +363,14 @@ export function Wheel<T extends string | number>({
         decelerationRate="fast"
         nestedScrollEnabled
         onScroll={onScroll}
+        onScrollBeginDrag={() => {
+          heading.current = null;
+        }}
         scrollEventThrottle={16}
         onLayout={() => {
           if (placed.current) return;
           placed.current = true;
-          ref.current?.scrollTo({ y: index * ITEM, animated: false });
+          ref.current?.scrollTo({ y: current.current * ITEM, animated: false });
         }}
         contentContainerStyle={{ paddingVertical: ITEM * 2 }}
         style={WEB_SNAP as ViewStyle}
@@ -367,10 +382,7 @@ export function Wheel<T extends string | number>({
               label={item.label}
               index={i}
               position={scrollY}
-              onPress={() => {
-                select(i);
-                ref.current?.scrollTo({ y: i * ITEM, animated: true });
-              }}
+              onPress={() => turnTo(i)}
             />
           ) : (
             <View key={item.value} style={styles.wheelItem} />
