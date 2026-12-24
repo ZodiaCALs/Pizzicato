@@ -416,10 +416,10 @@ class Phone:
         self.shot('recent-apps')
         x, y = self.width // 2, int(self.height * 0.55)
         for _ in range(4):  # a swipe may only close a tip that Android shows
-            if self.api < 28:  # the cards lie on top of each other, and leave to the side
-                self.ui.swipe(x // 2, y, self.width - 5, y, duration=0.15)
-            else:  # one quick flick; a slower swipe lets the card fall back
-                self.sh(f'input swipe {x} {y} {x} 10 200')
+            # Before Android 9 the cards lie on top of each other and leave to the side, later upwards.
+            # It has to be one quick flick; after a slower swipe the card falls back.
+            to = f'{self.width - 5} {y}' if self.api < 28 else f'{x} 10'
+            self.sh(f'input swipe {x // 2 if self.api < 28 else x} {y} {to} 200')
             time.sleep(2)
             if not self.cards():
                 break
