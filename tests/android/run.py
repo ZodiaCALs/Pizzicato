@@ -299,13 +299,18 @@ def files_and_photos(p):
         left = p.until(lambda: not p.front().startswith(APP + '/'), 30)
         time.sleep(2)
         p.shot('file-opened')
-        check(left or p.sees('No app'), f'another app shows the file: {p.front()}')
-        if left:
-            for _ in range(3):
-                if p.front().startswith(APP + '/'):
-                    break
-                p.key(4)
-                time.sleep(1.5)
+        check(left, f'another app opens: {p.front()}')
+        if p.sees('Open with', None):
+            p.tap('HTML Viewer' if p.api >= 26 else 'Gallery', package=None, scroll=False)
+            p.tap(re.compile('^just once$', re.IGNORECASE), package=None, scroll=False)
+        shown = p.until(lambda: file_shows(p), 30)
+        p.shot('file-read')
+        check(shown, f'and can read the file: {p.front()}')
+        for _ in range(3):
+            if p.front().startswith(APP + '/'):
+                break
+            p.key(4)
+            time.sleep(1.5)
         check(p.in_front(), 'Back leads to Pizzicato again')
 
     with step(p, 'Bea applies to borrow the cello'):
@@ -319,6 +324,14 @@ def files_and_photos(p):
         p.tap('Send Application')
         p.see('Waiting', 30)
         p.shot('rent-sent')
+
+
+def file_shows(p):
+    """Whether the words of the text are on the screen, or the disc in the middle of the photo."""
+    if p.api >= 26:
+        return p.sees('Pizzicato Polka', None)
+    middle = p.ui.screenshot().convert('RGB').getpixel((p.width // 2, p.height // 2))
+    return sum(abs(a - b) for a, b in zip(middle, (0xE0, 0xB4, 0x5A))) < 60
 
 
 def picture(p):
@@ -618,14 +631,15 @@ def all_apps(p):
         if n.text.lower() == 'got it':
             p.ui.click(*n.middle)
             time.sleep(1)
-    button = next((n for n in p.nodes(None) if n.desc == 'Apps'), None)
+    button = p.api < 26 and next((n for n in p.nodes(None) if n.desc in ('Apps', 'Apps list')), None)
     if button:  # Android 7
         p.ui.click(*button.middle)
     else:
         p.ui.swipe(p.width // 2, int(p.height * 0.8), p.width // 2, int(p.height * 0.15), duration=0.25)
     time.sleep(1.5)
     for _ in range(4):
-        app = p.until(lambda: next((n for n in p.nodes(None) if 'Pizzicato' in (n.text, n.desc)), None), 3)
+        # Not where Android's own buttons lie on top of it.
+        app = p.until(lambda: next((n for n in p.nodes(None) if 'Pizzicato' in (n.text, n.desc) and n.middle[1] < p.floor), None), 3)
         if app:
             return app
         p.ui.swipe(p.width // 2, int(p.height * 0.75), p.width // 2, int(p.height * 0.35), duration=0.3)
@@ -803,6 +817,7 @@ def as_released(p):
         check('Success' in said, f'Android installs it: {said.strip()[-200:]}')
         times = p.launch()
         p.find(named(re.compile('Is Not Set Up Yet|Sign in with the account')), 'its first page', 90)
+        time.sleep(3)  # Android may still be fading its start picture out
         p.shot('as-released')
         note(f'The released APK opens, {times.get("TotalTime", "?")} ms until the first picture')
 
@@ -876,7 +891,12 @@ def main():
             results.append(f'- **FAILED: {name}**: {type(problem).__name__}: {str(problem)[:1200]}')
         wrong = len(failed) - before
         results.append(f'- **{name}: {f"{wrong} failed" if wrong else "passed"}** after {time.time() - started:.0f} s')
-        bad = trouble(p)
+        try:
+            bad = trouble(p)
+        except subprocess.TimeoutExpired:
+            failed.append(name)
+            results.append('- The phone itself has stopped answering, so this was the last part')
+            break
         if bad:
             results.append(f'- {name}: Android wrote down {len(bad)} problem(s):\n```\n' + '\n'.join(bad)[:3000] + '\n```')
             if any('FATAL' in b or 'Fatal' in b or 'ANR' in b for b in bad) and name not in failed:

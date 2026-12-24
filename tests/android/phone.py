@@ -58,7 +58,7 @@ def containing(words):
 class Phone:
     def __init__(self):
         self.shots = 0
-        self.api = int(self.sh('getprop ro.build.version.sdk'))
+        self.api = int(self.until(lambda: self.sh('getprop ro.build.version.sdk'), 60))
         self.ui = uiautomator2.connect()
         self.ui.settings['max_depth'] = 200  # React Native's screens are deeper than the usual limit
         self.width, self.height = self.ui.window_size()
