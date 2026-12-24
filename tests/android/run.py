@@ -848,7 +848,7 @@ def arrives(p, title, minutes=50):
 def as_released(p):
     """The APK that people get, in place of the copy for this test. $RELEASED is its path."""
     if not os.environ.get('RELEASED'):
-        return note('There is no release yet')
+        return note('There is no released APK yet')
     with step(p, 'the released APK installs and opens', needed=True):
         said = p.adb('install', '-r', os.environ['RELEASED'], timeout=300)
         if 'NO_MATCHING_ABIS' in said:
