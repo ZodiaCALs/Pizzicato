@@ -362,6 +362,7 @@ export function Wheel<T extends string | number>({
         snapToInterval={ITEM}
         decelerationRate="fast"
         nestedScrollEnabled
+        keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         onScrollBeginDrag={() => {
           heading.current = null;

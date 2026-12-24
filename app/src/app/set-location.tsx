@@ -118,7 +118,12 @@ function LocationForm({ initial }: { initial: SharedLocation | null }) {
         {places.data?.length ? (
           <View>
             <RowSeparator />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.places}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.places}
+            >
               {places.data.map((p) => (
                 <Pressable
                   key={p.id}

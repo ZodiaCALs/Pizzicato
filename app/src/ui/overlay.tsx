@@ -223,7 +223,12 @@ function AlertView({
               },
             ]}
           >
-            <ScrollView style={styles.alertScroll} contentContainerStyle={styles.alertBody} bounces={false}>
+            <ScrollView
+              style={styles.alertScroll}
+              contentContainerStyle={styles.alertBody}
+              bounces={false}
+              keyboardShouldPersistTaps="handled"
+            >
               <Text variant="headline" accessibilityRole="header">
                 {options.title}
               </Text>
@@ -338,7 +343,7 @@ function SheetView({
               ) : null}
             </View>
           ) : null}
-          <ScrollView bounces={false} style={styles.sheetList}>
+          <ScrollView bounces={false} keyboardShouldPersistTaps="handled" style={styles.sheetList}>
             {options.actions.map((a, i) => (
               <Pressable
                 key={a.label}

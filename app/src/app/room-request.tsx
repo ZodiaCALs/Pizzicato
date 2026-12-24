@@ -142,7 +142,12 @@ export default function RoomRequest() {
                 <DateTimeRow label="Ends" value={end} onChange={setEnd} minimumDate={startOfDay(start)} />
                 <View>
                   <RowSeparator />
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quick}>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={styles.quick}
+                  >
                     {QUICK_DURATIONS.map((m) => {
                       const on = length === m;
                       return (
