@@ -321,6 +321,23 @@ def files_and_photos(p):
             time.sleep(1.5)
         check(p.in_front(), 'Back leads to Pizzicato again')
 
+    with step(p, 'Bea sends a file on that no app of the phone can open'):
+        score = f'{OUT}/sonata.sib'
+        with open(score, 'wb') as file:
+            file.write(bytes(range(256)) * 40)
+        others('shares', score, 'application/x-sibelius-score', 'bea')
+        p.tab('Files')
+        p.tap('sonata.sib', timeout=60)
+        p.see('No App Can Open This File', 30)
+        p.shot('no-app-for-file')
+        p.tap('Send to…')
+        left = p.until(lambda: not p.front().startswith(APP + '/'), 20)
+        time.sleep(2)
+        p.shot('send-to')
+        check(left, f'Android asks where to: {p.front()}')
+        p.key(4)
+        check(p.in_front(), 'Back leads to Pizzicato again')
+
     with step(p, 'Bea applies to borrow the cello'):
         p.tab('Rent')
         p.shot('rent')
