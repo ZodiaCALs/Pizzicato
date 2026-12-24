@@ -24,8 +24,9 @@ async function phone(browser, name) {
   page.on('pageerror', (e) => console.log(`[${name}] PAGE ERROR:`, e.message));
   page.on('console', (m) => {
     const t = m.text();
+    if (page.offline && /ERR_FAILED/.test(t)) return;
     if ((m.type() === 'error' || m.type() === 'warning') && !/useNativeDriver|"lock" option|DevTools/.test(t)) {
-      console.log(`[${name}] console.${m.type()}:`, t.slice(0, 400));
+      console.log(`[${name}] console.${m.type()}:`, t.slice(0, 400), /^Failed to load/.test(t) ? m.location().url : '');
     }
   });
   // The app draws its own alerts; a browser dialog would mean something slipped through.
@@ -133,6 +134,65 @@ async function signIn(page, username, password) {
   await tap(page, 'Sign In');
 }
 
+// Cuts the page off from the server (never from the app's own files), and back.
+// The server can also stay silent, or answer everything with an error number.
+const SERVER = /^https?:\/\/[^/]+\/(rest|auth|functions)\/v1\//;
+async function goOffline(page, how = 'no connection') {
+  page.offline = true;
+  await page.route(SERVER, (route) => {
+    if (how === 'silent') return;
+    if (how === 'no connection') return route.abort();
+    return route.fulfill({ status: how, headers: { 'access-control-allow-origin': '*' }, body: 'Unavailable' });
+  });
+}
+async function goOnline(page) {
+  await page.unroute(SERVER);
+  page.offline = false;
+}
+
+// Puts the app in the background and back, and returns what it kept for its next start.
+async function savedOnLeaving(page) {
+  return page.evaluate(() => {
+    const become = (value) => {
+      Object.defineProperty(document, 'visibilityState', { value, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    become('hidden');
+    const saved = localStorage.getItem('pizzicato.last-visit') ?? '';
+    become('visible');
+    return saved;
+  });
+}
+
+// A photo as large as a phone's camera makes them.
+async function makePhoto(page) {
+  const url = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 2400, height: 1800 });
+    const g = canvas.getContext('2d');
+    const colors = g.createLinearGradient(0, 0, 2400, 1800);
+    colors.addColorStop(0, '#f5a623');
+    colors.addColorStop(1, '#5856d6');
+    g.fillStyle = colors;
+    g.fillRect(0, 0, 2400, 1800);
+    return canvas.toDataURL('image/jpeg', 0.9);
+  });
+  return Buffer.from(url.split(',')[1], 'base64');
+}
+
+// Waits for a photo that is `pixels` wide in reality, whatever its size on screen.
+async function seePhoto(page, pixels) {
+  await page
+    .waitForFunction(
+      (width) => [...document.images].some((image) => image.checkVisibility() && image.naturalWidth === width),
+      pixels,
+      { timeout: 15000 },
+    )
+    .catch(async () => {
+      const widths = await page.evaluate(() => [...document.images].filter((i) => i.checkVisibility()).map((i) => i.naturalWidth));
+      throw new Error(`[${page.name}] no photo ${pixels} pixels wide, only: ${widths.join(', ') || 'none'}`);
+    });
+}
+
 async function back(page) {
   await (await onTop(page, page.getByRole('button', { name: 'Back', exact: true }), 'the Back button')).click();
 }
@@ -141,4 +201,26 @@ function step(name) {
   console.log(`\n== ${name}`);
 }
 
-module.exports = { chromium, phone, shot, onTop, field, fill, check, tap, tapLast, see, tab, back, signIn, step, visibleText, BASE };
+module.exports = {
+  chromium,
+  phone,
+  shot,
+  onTop,
+  field,
+  fill,
+  check,
+  tap,
+  tapLast,
+  see,
+  tab,
+  back,
+  signIn,
+  step,
+  visibleText,
+  goOffline,
+  goOnline,
+  savedOnLeaving,
+  makePhoto,
+  seePhoto,
+  BASE,
+};

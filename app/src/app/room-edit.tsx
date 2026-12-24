@@ -1,23 +1,46 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { deleteRoom, getRoom, keys, saveRoom } from '@/lib/api';
 import { AppError } from '@/lib/errors';
+import { fromLists, useScreenQuery } from '@/lib/query';
 import type { Room } from '@/lib/types';
-import { confirm, FieldRow, FormError, HeaderTextButton, ListRow, ListSection, Loading, Screen, SwitchRow, toast } from '@/ui';
+import {
+  confirm,
+  Empty,
+  FieldRow,
+  FormError,
+  HeaderTextButton,
+  ListRow,
+  ListSection,
+  QueryView,
+  Screen,
+  SwitchRow,
+  toast,
+} from '@/ui';
 
 export default function RoomEditScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const room = useQuery({ queryKey: keys.room(id ?? 'new'), queryFn: () => getRoom(id ?? ''), enabled: Boolean(id) });
-  if (id && room.isPending) {
-    return (
-      <Screen title="Edit Room" modal scroll={false}>
-        <Loading />
-      </Screen>
-    );
+  return id ? <EditRoom id={id} /> : <RoomForm room={null} />;
+}
+
+function EditRoom({ id }: { id: string }) {
+  const query = useScreenQuery<Room | null>({
+    queryKey: keys.room(id),
+    queryFn: () => getRoom(id),
+    ...fromLists<Room>(keys.rooms, id),
+  });
+  const room = query.data;
+  if (room) {
+    // Starts over if the server turns out to have other values.
+    return <RoomForm key={JSON.stringify([room.name, room.description, room.capacity, room.is_active])} room={room} />;
   }
-  return <RoomForm room={room.data ?? null} />;
+  return (
+    <Screen title="Edit Room" modal scroll={false}>
+      <QueryView query={query}>{() => <Empty icon="key-outline" title="Room Not Found" />}</QueryView>
+    </Screen>
+  );
 }
 
 function RoomForm({ room }: { room: Room | null }) {

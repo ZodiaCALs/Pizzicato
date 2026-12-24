@@ -34,14 +34,21 @@ export function tracking(size: number): number {
   return Math.round(size * (-0.0223 + 0.185 * Math.exp(-0.1745 * size)) * 1000) / 1000;
 }
 
-export function font(variant: Variant, weight?: Weight): TextStyle {
-  const t = TYPE[variant];
-  return {
-    fontFamily: FONTS[weight ?? t.weight],
-    fontSize: t.size,
-    lineHeight: t.lineHeight,
-    letterSpacing: tracking(t.size),
-  };
+// Made once: every text on the screen asks for one of these.
+const STYLES = Object.fromEntries(
+  Object.entries(TYPE).map(([variant, { size, lineHeight }]) => [
+    variant,
+    Object.fromEntries(
+      Object.entries(FONTS).map(([weight, fontFamily]) => [
+        weight,
+        { fontFamily, fontSize: size, lineHeight, letterSpacing: tracking(size) },
+      ]),
+    ),
+  ]),
+) as Record<Variant, Record<Weight, TextStyle>>;
+
+export function font(variant: Variant, weight: Weight = TYPE[variant].weight): TextStyle {
+  return STYLES[variant][weight];
 }
 
 // Browsers draw a focus ring around text fields; iOS does not.

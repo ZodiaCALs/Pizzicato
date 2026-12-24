@@ -438,6 +438,32 @@ describe("rentals", () => {
     assert.deepEqual(none, []);
   });
 
+  it("keeps item photos with a small version for lists", async () => {
+    const { data: items } = await owner.client.from("items").select("id, name").order("name");
+    const [hidden, tripod] = items!;
+    assert.deepEqual([hidden.name, tripod.name], ["Hidden mic", "Tripod"]);
+    const photo = (item: { id: string }, thumb: string | null) =>
+      ({ item_id: item.id, mime_type: "image/jpeg", data_base64: "A".repeat(4000), thumb_base64: thumb });
+    for (const item of [hidden, tripod]) {
+      const { error } = await owner.client.from("item_photos").upsert(photo(item, "B".repeat(400)));
+      assert.equal(error, null);
+    }
+    const { error: tooLong } = await owner.client.from("item_photos").upsert(photo(tripod, "B".repeat(60_001)));
+    assert.equal(tooLong?.code, "23514");
+
+    // A list asks for the small versions together and gets those of items it shows.
+    const thumbs = (who: Device) =>
+      who.client.from("item_photos").select("item_id, thumb_base64").in("item_id", [hidden.id, tripod.id]);
+    assert.deepEqual((await thumbs(alice)).data, [{ item_id: tripod.id, thumb_base64: "B".repeat(400) }]);
+    assert.equal((await thumbs(owner)).data!.length, 2);
+    assert.deepEqual((await thumbs(bob)).data, []);
+    const { error: denied } = await alice.client.from("item_photos").upsert(photo(tripod, null));
+    assert.ok(denied, "members cannot change photos");
+
+    assert.equal((await rpc(owner, "storage_usage")).photo_bytes, 2 * 4400);
+    await owner.client.from("item_photos").delete().in("item_id", [hidden.id, tripod.id]);
+  });
+
   it("requires agreeing to the rules and enough stock", async () => {
     const base = {
       p_item_id: itemId,

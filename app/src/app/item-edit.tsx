@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
@@ -6,16 +6,18 @@ import { Image, StyleSheet, View } from 'react-native';
 import { ItemPhoto } from '@/components/ItemPhoto';
 import { deleteItem, getItem, keys, removeItemPhoto, saveItem, setItemPhoto } from '@/lib/api';
 import { AppError, errorMessage } from '@/lib/errors';
-import { pickItemPhoto } from '@/lib/photos';
+import { pickItemPhoto, type PickedPhoto } from '@/lib/photo-picker';
+import { fromLists, useScreenQuery } from '@/lib/query';
 import type { Item } from '@/lib/types';
 import {
   confirm,
+  Empty,
   FieldRow,
   FormError,
   HeaderTextButton,
   ListRow,
   ListSection,
-  Loading,
+  QueryView,
   Screen,
   StepperRow,
   SwitchRow,
@@ -24,18 +26,29 @@ import {
 
 export default function ItemEditScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const item = useQuery({ queryKey: keys.item(id ?? 'new'), queryFn: () => getItem(id ?? ''), enabled: Boolean(id) });
-  if (id && item.isPending) {
-    return (
-      <Screen title="Edit Item" modal scroll={false}>
-        <Loading />
-      </Screen>
-    );
-  }
-  return <ItemForm item={item.data ?? null} />;
+  return id ? <EditItem id={id} /> : <ItemForm item={null} />;
 }
 
-type PhotoChange = { base64: string; mimeType: string } | 'remove' | null;
+function EditItem({ id }: { id: string }) {
+  const query = useScreenQuery<Item | null>({
+    queryKey: keys.item(id),
+    queryFn: () => getItem(id),
+    ...fromLists<Item>(keys.items, id),
+  });
+  const item = query.data;
+  if (item) {
+    // Starts over if the server turns out to have other values.
+    const values = [item.name, item.category, item.description, item.quantity, item.rules, item.is_visible];
+    return <ItemForm key={JSON.stringify(values)} item={item} />;
+  }
+  return (
+    <Screen title="Edit Item" modal scroll={false}>
+      <QueryView query={query}>{() => <Empty icon="cube-outline" title="Item Not Found" />}</QueryView>
+    </Screen>
+  );
+}
+
+type PhotoChange = PickedPhoto | 'remove' | null;
 
 function ItemForm({ item }: { item: Item | null }) {
   const queryClient = useQueryClient();
@@ -58,7 +71,7 @@ function ItemForm({ item }: { item: Item | null }) {
       if (!name.trim()) throw new AppError('name_required', 'Give the item a name.');
       const id = await saveItem(item?.id ?? null, { name, category, description, quantity, rules, is_visible: visible });
       if (photo === 'remove') await removeItemPhoto(id);
-      else if (photo) await setItemPhoto(id, photo.base64, photo.mimeType);
+      else if (photo) await setItemPhoto(id, photo);
     },
     onSuccess: () => done(item ? 'Item saved' : 'Item added'),
   });
@@ -87,7 +100,7 @@ function ItemForm({ item }: { item: Item | null }) {
       {hasPhoto ? (
         <View style={styles.photoWrap}>
           {photo && photo !== 'remove' ? (
-            <Image source={{ uri: `data:${photo.mimeType};base64,${photo.base64}` }} style={styles.photo} />
+            <Image source={{ uri: photo.uri }} style={styles.photo} />
           ) : item ? (
             <ItemPhoto item={item} size="full" />
           ) : null}

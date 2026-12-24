@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 
@@ -12,9 +12,11 @@ import {
   renameFolder,
   storageUsage,
 } from '@/lib/api';
+import { attempt } from '@/lib/attempt';
 import { errorMessage } from '@/lib/errors';
 import { pickFile, uploadFile } from '@/lib/files';
 import { fmtBytes } from '@/lib/format';
+import { useScreenQuery } from '@/lib/query';
 import type { FileRow, Folder } from '@/lib/types';
 import {
   confirm,
@@ -47,22 +49,17 @@ export function FolderBrowser({
   headerRight?: ReactNode;
 }) {
   const queryClient = useQueryClient();
-  const listing = useQuery({ queryKey: keys.folder(folderId), queryFn: () => listFolder(folderId) });
-  const usage = useQuery({ queryKey: keys.usage, queryFn: storageUsage, enabled: canManage && folderId === null });
+  const showUsage = canManage && folderId === null;
+  const listing = useScreenQuery({ queryKey: keys.folder(folderId), queryFn: () => listFolder(folderId) });
+  const usage = useScreenQuery({ queryKey: keys.usage, queryFn: storageUsage, enabled: showUsage });
   const opener = useFileOpener();
   const [upload, setUpload] = useState<Transfer | null>(null);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.files });
 
   const act = async (work: () => Promise<unknown>, done: string) => {
-    try {
-      await work();
-      toast(done);
-    } catch (e) {
-      toast(errorMessage(e));
-    } finally {
-      void refresh();
-    }
+    await attempt(work, done);
+    void refresh();
   };
 
   const rename = async (kind: 'folder' | 'file', id: string, name: string) => {
@@ -83,15 +80,12 @@ export function FolderBrowser({
     if (!picked) return;
     const label = `Uploading ${picked.name}…`;
     setUpload({ label, fraction: 0 });
-    try {
-      await uploadFile(picked, folderId, (fraction) => setUpload({ label, fraction }));
-      toast(`${picked.name} uploaded. Share it to let members see it.`);
-    } catch (e) {
-      toast(errorMessage(e));
-    } finally {
-      setUpload(null);
-      void refresh();
-    }
+    await attempt(
+      () => uploadFile(picked, folderId, (fraction) => setUpload({ label, fraction })),
+      `${picked.name} uploaded. Share it to let members see it.`,
+    );
+    setUpload(null);
+    void refresh();
   };
 
   const newFolder = async () => {
@@ -168,8 +162,7 @@ export function FolderBrowser({
       title={title}
       largeTitle={largeTitle}
       tabs={tabs}
-      refreshing={listing.isRefetching}
-      onRefresh={() => void listing.refetch()}
+      shows={showUsage ? [listing, usage] : [listing]}
       headerRight={
         <>
           {canManage ? <HeaderButton icon="add" accessibilityLabel="Add" onPress={addMenu} prominent /> : null}

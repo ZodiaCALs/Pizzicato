@@ -5,8 +5,13 @@ import { keys, listInbox } from '@/lib/api';
 import { TabBar, tabIcon } from '@/ui';
 
 export default function OwnerTabs() {
-  const pending = useQuery({ queryKey: keys.inbox('pending'), queryFn: () => listInbox('pending') });
-  const count = pending.data?.length ?? 0;
+  // Stays on whatever screen is in front: the number is part of the tab bar.
+  const pending = useQuery({
+    queryKey: keys.inbox('pending'),
+    queryFn: () => listInbox('pending'),
+    select: (list) => list.length,
+  });
+  const count = pending.data ?? 0;
   return (
     <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
       <Tabs.Screen

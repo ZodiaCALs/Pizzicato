@@ -1,6 +1,6 @@
 // iOS controls drawn in React Native, so they look the same on Android: the
 // switch, the segmented control, the stepper and text fields in list rows.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   Pressable,
@@ -35,11 +35,15 @@ export function Switch({
 }) {
   const c = useColors();
   const position = useAnimatedValue(value ? 1 : 0);
+  const green = position.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' });
+  const shown = useRef(value);
 
   useEffect(() => {
+    if (shown.current === value) return;
+    shown.current = value;
     Animated.spring(position, {
       toValue: value ? 1 : 0,
-      useNativeDriver: false,
+      useNativeDriver: NATIVE_DRIVER,
       speed: 24,
       bounciness: 4,
     }).start();
@@ -55,27 +59,23 @@ export function Switch({
       hitSlop={8}
       style={{ opacity: disabled ? 0.45 : 1 }}
     >
-      <Animated.View
-        style={[
-          switchStyles.track,
-          {
-            backgroundColor: position.interpolate({ inputRange: [0, 1], outputRange: [c.switchOff, c.green] }),
-          },
-        ]}
-      >
+      <View style={[switchStyles.track, { backgroundColor: c.switchOff }]}>
+        {/* Green fades in over gray: unlike a changing color, Android animates that without JavaScript. */}
+        <Animated.View style={[switchStyles.on, { backgroundColor: c.green, opacity: green }]} />
         <Animated.View
           style={[
             switchStyles.thumb,
             { transform: [{ translateX: position.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }] },
           ]}
         />
-      </Animated.View>
+      </View>
     </Pressable>
   );
 }
 
 const switchStyles = StyleSheet.create({
   track: { width: 51, height: 31, borderRadius: 16, padding: 2 },
+  on: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 16 },
   thumb: {
     width: 27,
     height: 27,

@@ -2,12 +2,12 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { errorMessage } from '@/lib/errors';
+import { attempt } from '@/lib/attempt';
 import { openSharedFile, shareSharedFile } from '@/lib/files';
 import { fileKind } from '@/lib/files-core';
 import { fmtBytes, fmtDateTime, fmtDay } from '@/lib/format';
 import type { FileRow, Folder } from '@/lib/types';
-import { confirm, Icon, ListRow, ListSection, ProgressBar, Text, toast, useColors } from '@/ui';
+import { confirm, Icon, ListRow, ListSection, ProgressBar, Text, useColors } from '@/ui';
 
 import { fileSymbol } from './symbols';
 
@@ -43,7 +43,7 @@ export function useFileOpener() {
     if (transfer) return;
     const label = `${action === 'open' ? 'Opening' : 'Preparing'} ${file.name}…`;
     setTransfer({ label, fraction: 0 });
-    try {
+    await attempt(async () => {
       const onProgress = (fraction: number) => setTransfer({ label, fraction });
       if (action === 'share') {
         await shareSharedFile(file, onProgress);
@@ -56,11 +56,8 @@ export function useFileOpener() {
         );
         if (send) await shareSharedFile(file, () => undefined);
       }
-    } catch (e) {
-      toast(errorMessage(e));
-    } finally {
-      setTransfer(null);
-    }
+    });
+    setTransfer(null);
   };
 
   return {

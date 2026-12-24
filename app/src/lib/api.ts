@@ -20,11 +20,11 @@ import type {
   StorageUsage,
 } from './types';
 
-type Result<T> = { data: T | null; error: unknown };
+type Result<T> = { data: T | null; error: unknown; status?: number };
 
 async function run<T>(query: PromiseLike<Result<unknown>>): Promise<T> {
-  const { data, error } = await query;
-  if (error) throw toAppError(error);
+  const { data, error, status } = await query;
+  if (error) throw toAppError(error, status);
   return data as T;
 }
 
@@ -57,35 +57,7 @@ const clean = (text: string | null | undefined) => {
   return t ? t : null;
 };
 
-export const keys = {
-  requests: ['requests'] as const,
-  myRequests: ['requests', 'mine'] as const,
-  inbox: (filter: InboxFilter) => ['requests', 'inbox', filter] as const,
-  request: (id: string) => ['requests', 'one', id] as const,
-  active: (kind: RequestKind) => ['requests', 'active', kind] as const,
-  memberRequests: (userId: string) => ['requests', 'member', userId] as const,
-  rooms: ['rooms'] as const,
-  room: (id: string) => ['rooms', id] as const,
-  busy: (roomId: string, from: string, until: string) => ['rooms', 'busy', roomId, from, until] as const,
-  items: ['items'] as const,
-  item: (id: string) => ['items', id] as const,
-  availability: (id: string, from: string, until: string) => ['items', 'availability', id, from, until] as const,
-  photo: (itemId: string, version: string) => ['photo', itemId, version] as const,
-  files: ['files'] as const,
-  folder: (id: string | null) => ['files', 'folder', id ?? 'root'] as const,
-  folderInfo: (id: string) => ['files', 'info', id] as const,
-  shared: ['files', 'shared'] as const,
-  grants: (targetId: string) => ['files', 'grants', targetId] as const,
-  views: (fileId: string) => ['files', 'views', fileId] as const,
-  usage: ['files', 'usage'] as const,
-  location: ['location'] as const,
-  places: ['places'] as const,
-  accounts: ['accounts'] as const,
-  account: (id: string) => ['accounts', id] as const,
-  notifications: ['notifications'] as const,
-  unread: ['notifications', 'unread'] as const,
-  settings: ['settings'] as const,
-};
+export { keys } from './keys.ts';
 
 // ---------------------------------------------------------------------------
 // Requests
@@ -306,11 +278,30 @@ export async function getItem(id: string): Promise<Item | null> {
   return row ? normalizeItem(row) : null;
 }
 
-export async function getItemPhoto(itemId: string): Promise<string | null> {
+export type PhotoSize = 'thumb' | 'full';
+
+export interface PhotoData {
+  mimeType: string;
+  base64: string;
+}
+
+export async function getItemPhoto(itemId: string): Promise<PhotoData | null> {
   const row = await run<{ mime_type: string; data_base64: string } | null>(
     supabase.from('item_photos').select('mime_type, data_base64').eq('item_id', itemId).maybeSingle(),
   );
-  return row ? `data:${row.mime_type};base64,${row.data_base64}` : null;
+  return row ? { mimeType: row.mime_type, base64: row.data_base64 } : null;
+}
+
+// The small versions of several photos, for lists.
+export async function getItemThumbs(itemIds: string[]): Promise<Map<string, PhotoData>> {
+  const rows = await run<{ item_id: string; mime_type: string; thumb_base64: string }[]>(
+    supabase
+      .from('item_photos')
+      .select('item_id, mime_type, thumb_base64')
+      .in('item_id', itemIds)
+      .not('thumb_base64', 'is', null),
+  );
+  return new Map(rows.map((r) => [r.item_id, { mimeType: r.mime_type, base64: r.thumb_base64 }]));
 }
 
 export interface ItemInput {
@@ -339,11 +330,15 @@ export async function saveItem(id: string | null, input: ItemInput): Promise<str
 
 export const deleteItem = (id: string) => run(supabase.from('items').delete().eq('id', id));
 
-export const setItemPhoto = (itemId: string, base64: string, mimeType: string) =>
+export const setItemPhoto = (itemId: string, photo: PhotoData & { thumb: string | null }) =>
   run(
-    supabase
-      .from('item_photos')
-      .upsert({ item_id: itemId, mime_type: mimeType, data_base64: base64, updated_at: new Date().toISOString() }),
+    supabase.from('item_photos').upsert({
+      item_id: itemId,
+      mime_type: photo.mimeType,
+      data_base64: photo.base64,
+      thumb_base64: photo.thumb,
+      updated_at: new Date().toISOString(),
+    }),
   );
 
 export const removeItemPhoto = (itemId: string) => run(supabase.from('item_photos').delete().eq('item_id', itemId));
@@ -569,18 +564,12 @@ export const setAccountActive = (id: string, active: boolean) =>
 export const signOutAccount = (id: string) => rpc('owner_sign_out_user', { p_user_id: id });
 
 async function accountsFunction<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('admin-accounts', { body });
-  if (error) {
-    const context = (error as { context?: unknown }).context;
-    if (context && typeof (context as Response).json === 'function') {
-      const payload = await (context as Response).json().catch(() => null);
-      if (payload && typeof payload.message === 'string') {
-        throw new AppError(String(payload.error ?? 'error'), payload.message);
-      }
-    }
-    throw toAppError(error);
-  }
-  return data as T;
+  const { data, error, response } = await supabase.functions.invoke('admin-accounts', { body });
+  if (!error) return data as T;
+  const refusal = await response?.json().catch(() => null);
+  if (typeof refusal?.message === 'string') throw new AppError(String(refusal.error ?? 'error'), refusal.message);
+  // Without a response, the reason why the request failed is in `context`.
+  throw toAppError(error.context ?? error, response?.status ?? 0);
 }
 
 export interface NewAccount {
@@ -608,11 +597,11 @@ export const listNotifications = () =>
   );
 
 export async function unreadCount(): Promise<number> {
-  const { count, error } = await supabase
+  const { count, error, status } = await supabase
     .from('notifications')
     .select('id', { count: 'exact', head: true })
     .is('read_at', null);
-  if (error) throw toAppError(error);
+  if (error) throw toAppError(error, status);
   return count ?? 0;
 }
 

@@ -21,6 +21,7 @@ import {
 } from 'react-native';
 
 import { Icon, IconTile, type IconName } from './icon';
+import { useRowsToDraw } from './pieces';
 import { Text } from './text';
 import { useColors } from './theme';
 
@@ -59,7 +60,8 @@ export function ListSection({
   style?: StyleProp<ViewStyle>;
 }) {
   const c = useColors();
-  const rows = flatten(children);
+  const all = flatten(children);
+  const rows = all.slice(0, useRowsToDraw(all.length));
   return (
     <View style={[styles.section, style]}>
       {header || headerRight ? (
@@ -106,7 +108,6 @@ export function ListSection({
   );
 }
 
-// The hairline above every row but the first in its section.
 // Rows that a component draws inside a section: numbered after the rows before
 // them, so separators still fall between every row.
 export function RowGroup({ children }: { children?: ReactNode }) {
@@ -118,6 +119,7 @@ export function RowGroup({ children }: { children?: ReactNode }) {
   ));
 }
 
+// The hairline above every row but the first in its section.
 export function RowSeparator({ inset = MARGIN }: { inset?: number }) {
   const c = useColors();
   const index = use(RowIndex);

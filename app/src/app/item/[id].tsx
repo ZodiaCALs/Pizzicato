@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -8,6 +8,7 @@ import { RequestRow } from '@/components/RequestCard';
 import { getItem, itemAvailability, keys, listActive, submitRentalRequest } from '@/lib/api';
 import { AppError } from '@/lib/errors';
 import { addMinutes, fmtDuration, nextFullHour, startOfDay } from '@/lib/format';
+import { fromLists, useScreenQuery } from '@/lib/query';
 import { useProfile } from '@/lib/session';
 import type { Item } from '@/lib/types';
 import {
@@ -33,12 +34,15 @@ export default function ItemScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const profile = useProfile();
   const isOwner = profile.role === 'owner';
-  const item = useQuery({ queryKey: keys.item(id), queryFn: () => getItem(id) });
+  const item = useScreenQuery<Item | null>({
+    queryKey: keys.item(id),
+    queryFn: () => getItem(id),
+    ...fromLists<Item>(keys.items, id),
+  });
   return (
     <Screen
       title={item.data?.name ?? 'Item'}
-      refreshing={item.isRefetching}
-      onRefresh={() => void item.refetch()}
+      shows={[item]}
       headerRight={
         isOwner ? (
           <HeaderTextButton
@@ -99,7 +103,7 @@ function ItemDetails({ item }: { item: Item }) {
 }
 
 function ItemRentals({ itemId }: { itemId: string }) {
-  const rentals = useQuery({ queryKey: keys.active('rental'), queryFn: () => listActive('rental') });
+  const rentals = useScreenQuery({ queryKey: keys.active('rental'), queryFn: () => listActive('rental') });
   const list = (rentals.data ?? []).filter((r) => r.rental?.item_id === itemId);
   return (
     <ListSection header="Lent Out and to Pick Up">
@@ -121,7 +125,7 @@ function RentalForm({ item }: { item: Item }) {
   const [agreed, setAgreed] = useState(false);
   const validRange = returnAt > pickup;
 
-  const availability = useQuery({
+  const availability = useScreenQuery({
     queryKey: keys.availability(item.id, pickup.toISOString(), returnAt.toISOString()),
     queryFn: () => itemAvailability(item.id, pickup, returnAt),
     enabled: validRange,

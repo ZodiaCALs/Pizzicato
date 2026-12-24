@@ -5,6 +5,7 @@ import {
   Animated,
   BackHandler,
   Keyboard,
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -207,81 +208,83 @@ function AlertView({
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim, opacity: progress }]} />
-      <View style={styles.center} pointerEvents="box-none">
-        <Animated.View
-          accessibilityRole="alert"
-          style={[
-            styles.alert,
-            {
-              width: Math.min(320, width - 48),
-              backgroundColor: c.elevated,
-              opacity: progress,
-              transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [1.12, 1] }) }],
-            },
-          ]}
-        >
-          <ScrollView style={styles.alertScroll} contentContainerStyle={styles.alertBody} bounces={false}>
-            <Text variant="headline" accessibilityRole="header">
-              {options.title}
-            </Text>
-            {options.message ? (
-              <Text variant="subheadline" color="secondaryLabel">
-                {options.message}
+      <KeyboardAvoidingView behavior="padding" style={styles.flex} pointerEvents="box-none">
+        <View style={styles.center} pointerEvents="box-none">
+          <Animated.View
+            accessibilityRole="alert"
+            style={[
+              styles.alert,
+              {
+                width: Math.min(320, width - 48),
+                backgroundColor: c.elevated,
+                opacity: progress,
+                transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [1.12, 1] }) }],
+              },
+            ]}
+          >
+            <ScrollView style={styles.alertScroll} contentContainerStyle={styles.alertBody} bounces={false}>
+              <Text variant="headline" accessibilityRole="header">
+                {options.title}
               </Text>
-            ) : null}
-            {options.content}
-            {options.input ? (
-              <TextInput
-                value={text}
-                onChangeText={setText}
-                placeholder={options.input.placeholder}
-                placeholderTextColor={c.tertiaryLabel}
-                accessibilityLabel={options.input.placeholder}
-                autoFocus
-                selectionColor={c.tint}
-                cursorColor={c.tint}
-                underlineColorAndroid="transparent"
-                onSubmitEditing={() => !blocked && finish(options.buttons.length - 1)}
-                style={[font('body'), styles.alertInput, { color: c.label, backgroundColor: c.tertiaryFill }, WEB_INPUT]}
-              />
-            ) : null}
-          </ScrollView>
-          <View style={[styles.alertButtons, side ? styles.alertButtonsSide : null]}>
-            {options.buttons.map((b, i) => {
-              const primary = b.style !== 'cancel' && i === options.buttons.length - 1 && !b.keepOpen;
-              const destructive = b.style === 'destructive';
-              const disabled = primary && blocked;
-              const background = disabled ? c.tertiaryFill : primary ? (destructive ? c.red : c.tintFill) : c.tertiaryFill;
-              const color = disabled ? c.tertiaryLabel : primary ? c.onTint : destructive ? c.redText : c.label;
-              return (
-                <Pressable
-                  key={b.label}
-                  disabled={disabled}
-                  onPress={() => {
-                    if (b.keepOpen) {
+              {options.message ? (
+                <Text variant="subheadline" color="secondaryLabel">
+                  {options.message}
+                </Text>
+              ) : null}
+              {options.content}
+              {options.input ? (
+                <TextInput
+                  value={text}
+                  onChangeText={setText}
+                  placeholder={options.input.placeholder}
+                  placeholderTextColor={c.tertiaryLabel}
+                  accessibilityLabel={options.input.placeholder}
+                  autoFocus
+                  selectionColor={c.tint}
+                  cursorColor={c.tint}
+                  underlineColorAndroid="transparent"
+                  onSubmitEditing={() => !blocked && finish(options.buttons.length - 1)}
+                  style={[font('body'), styles.alertInput, { color: c.label, backgroundColor: c.tertiaryFill }, WEB_INPUT]}
+                />
+              ) : null}
+            </ScrollView>
+            <View style={[styles.alertButtons, side ? styles.alertButtonsSide : null]}>
+              {options.buttons.map((b, i) => {
+                const primary = b.style !== 'cancel' && i === options.buttons.length - 1 && !b.keepOpen;
+                const destructive = b.style === 'destructive';
+                const disabled = primary && blocked;
+                const background = disabled ? c.tertiaryFill : primary ? (destructive ? c.red : c.tintFill) : c.tertiaryFill;
+                const color = disabled ? c.tertiaryLabel : primary ? c.onTint : destructive ? c.redText : c.label;
+                return (
+                  <Pressable
+                    key={b.label}
+                    disabled={disabled}
+                    onPress={() => {
+                      if (b.keepOpen) {
+                        b.onPress?.();
+                        return;
+                      }
                       b.onPress?.();
-                      return;
-                    }
-                    b.onPress?.();
-                    finish(i);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled }}
-                  style={({ pressed }) => [
-                    styles.alertButton,
-                    side ? styles.flex : null,
-                    { backgroundColor: background, opacity: pressed ? 0.7 : 1 },
-                  ]}
-                >
-                  <Text variant="body" weight="semibold" color={color} numberOfLines={1}>
-                    {b.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </Animated.View>
-      </View>
+                      finish(i);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled }}
+                    style={({ pressed }) => [
+                      styles.alertButton,
+                      side ? styles.flex : null,
+                      { backgroundColor: background, opacity: pressed ? 0.7 : 1 },
+                    ]}
+                  >
+                    <Text variant="body" weight="semibold" color={color} numberOfLines={1}>
+                      {b.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Animated.View>
+        </View>
+      </KeyboardAvoidingView>
     </View>
   );
 }

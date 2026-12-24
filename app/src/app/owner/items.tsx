@@ -1,25 +1,20 @@
-import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
 import { HeaderActions } from '@/components/HeaderActions';
 import { ItemPhoto } from '@/components/ItemPhoto';
 import { RequestRow } from '@/components/RequestCard';
 import { keys, listActive, listItems } from '@/lib/api';
+import { useScreenQuery } from '@/lib/query';
 import { Empty, HeaderButton, ListRow, ListSection, QueryView, Screen, StatusPill } from '@/ui';
 
 export default function OwnerItems() {
-  const items = useQuery({ queryKey: keys.items, queryFn: () => listItems(true) });
-  const rentals = useQuery({ queryKey: keys.active('rental'), queryFn: () => listActive('rental') });
-  const refresh = () => {
-    void items.refetch();
-    void rentals.refetch();
-  };
+  const items = useScreenQuery({ queryKey: keys.items, queryFn: () => listItems(true) });
+  const rentals = useScreenQuery({ queryKey: keys.active('rental'), queryFn: () => listActive('rental') });
   return (
     <Screen
       largeTitle="Items"
       tabs
-      refreshing={items.isRefetching || rentals.isRefetching}
-      onRefresh={refresh}
+      shows={[rentals, items]}
       headerRight={
         <>
           <HeaderButton icon="add" accessibilityLabel="Add item" onPress={() => router.push('/item-edit')} prominent />

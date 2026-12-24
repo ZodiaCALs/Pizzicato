@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -16,6 +16,7 @@ import {
   overlaps,
   startOfDay,
 } from '@/lib/format';
+import { useScreenQuery } from '@/lib/query';
 import type { MovedItem } from '@/lib/types';
 import {
   CheckRow,
@@ -46,7 +47,7 @@ export default function RoomRequest() {
   const c = useColors();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ roomId?: string }>();
-  const rooms = useQuery({ queryKey: keys.rooms, queryFn: () => listRooms(false) });
+  const rooms = useScreenQuery({ queryKey: keys.rooms, queryFn: () => listRooms(false) });
   const [roomId, setRoomId] = useState<string | null>(params.roomId ?? null);
   const [start, setStart] = useState(() => nextFullHour());
   const [end, setEnd] = useState(() => addMinutes(nextFullHour(), 60));
@@ -59,7 +60,7 @@ export default function RoomRequest() {
   const validRange = end > start && minutesBetween(start, end) <= 30 * 1440;
   const dayFrom = startOfDay(start);
   const dayUntil = endOfDay(end);
-  const busy = useQuery({
+  const busy = useScreenQuery({
     queryKey: keys.busy(room?.id ?? '', dayFrom.toISOString(), dayUntil.toISOString()),
     queryFn: () => roomBusySlots(room?.id ?? '', dayFrom, dayUntil),
     enabled: Boolean(room) && validRange,

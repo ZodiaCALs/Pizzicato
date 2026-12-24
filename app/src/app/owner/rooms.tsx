@@ -1,25 +1,20 @@
-import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
 import { HeaderActions } from '@/components/HeaderActions';
 import { RequestRow } from '@/components/RequestCard';
 import { keys, listActive, listRooms } from '@/lib/api';
+import { useScreenQuery } from '@/lib/query';
 import { Empty, HeaderButton, IconTile, ListRow, ListSection, QueryView, Screen, StatusPill, useColors } from '@/ui';
 
 export default function OwnerRooms() {
   const c = useColors();
-  const rooms = useQuery({ queryKey: keys.rooms, queryFn: () => listRooms(true) });
-  const visits = useQuery({ queryKey: keys.active('room'), queryFn: () => listActive('room') });
-  const refresh = () => {
-    void rooms.refetch();
-    void visits.refetch();
-  };
+  const rooms = useScreenQuery({ queryKey: keys.rooms, queryFn: () => listRooms(true) });
+  const visits = useScreenQuery({ queryKey: keys.active('room'), queryFn: () => listActive('room') });
   return (
     <Screen
       largeTitle="Rooms"
       tabs
-      refreshing={rooms.isRefetching || visits.isRefetching}
-      onRefresh={refresh}
+      shows={[visits, rooms]}
       headerRight={
         <>
           <HeaderButton icon="add" accessibilityLabel="Add room" onPress={() => router.push('/room-edit')} prominent />

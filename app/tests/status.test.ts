@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { cancelAction, requestState, requestTitle, requestWhen } from '../src/lib/status.ts';
+import { accessNow, cancelAction, requestState, requestTitle, requestWhen } from '../src/lib/status.ts';
 import type { RequestRow } from '../src/lib/types.ts';
 
 const now = new Date('2026-12-23T10:00:00Z');
@@ -131,5 +131,22 @@ describe('titles', () => {
     const approved = room('approved', [2, 4]);
     assert.equal(requestWhen(approved, now), requestWhen({ ...approved, room: { ...approved.room!, starts_at: approved.room!.unlock_from!, ends_at: approved.room!.unlock_until! } }, now));
     assert.equal(requestWhen(location('pending', null), now), null);
+  });
+});
+
+describe('access to the location', () => {
+  const place = { label: 'Studio', address: null, latitude: null, longitude: null, note: null, updated_at: at(-1) };
+
+  it('ends on time, even if the answer is older', () => {
+    const answer = { status: 'ok', access_until: at(1), location: place } as const;
+    assert.equal(accessNow(answer, now.getTime()), answer);
+    assert.deepEqual(accessNow(answer, now.getTime() + 2 * 3600000), { status: 'no_access', pending: false });
+  });
+
+  it('leaves other answers alone', () => {
+    const asked = { status: 'no_access', pending: true } as const;
+    assert.equal(accessNow(asked, now.getTime()), asked);
+    const own = { status: 'ok', location: place } as const; // the owner's own view
+    assert.equal(accessNow(own, now.getTime()), own);
   });
 });

@@ -1,23 +1,17 @@
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { HeaderActions } from '@/components/HeaderActions';
 import { RequestRow } from '@/components/RequestCard';
 import { keys, listInbox, type InboxFilter } from '@/lib/api';
+import { useScreenQuery } from '@/lib/query';
 import { Empty, ListSection, QueryView, Screen, Segmented } from '@/ui';
 
 export default function OwnerInbox() {
   const [filter, setFilter] = useState<InboxFilter>('pending');
-  const inbox = useQuery({ queryKey: keys.inbox(filter), queryFn: () => listInbox(filter) });
+  const inbox = useScreenQuery({ queryKey: keys.inbox(filter), queryFn: () => listInbox(filter) });
   return (
-    <Screen
-      largeTitle="Requests"
-      tabs
-      headerRight={<HeaderActions />}
-      refreshing={inbox.isRefetching}
-      onRefresh={() => void inbox.refetch()}
-    >
+    <Screen largeTitle="Requests" tabs headerRight={<HeaderActions />} shows={[inbox]}>
       <Segmented
         value={filter}
         onChange={setFilter}
@@ -31,7 +25,7 @@ export default function OwnerInbox() {
       <QueryView query={inbox}>
         {(list) =>
           list.length ? (
-            <ListSection style={styles.list}>
+            <ListSection key={filter} style={styles.list}>
               {list.map((r) => (
                 <RequestRow key={r.id} request={r} showRequester />
               ))}

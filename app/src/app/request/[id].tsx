@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -18,8 +18,9 @@ import {
   revokeLocationAccess,
   roomConflicts,
 } from '@/lib/api';
-import { errorMessage } from '@/lib/errors';
+import { attempt } from '@/lib/attempt';
 import { fmtDateTime, fmtDuration, fmtMinutes, fmtRange, fmtTime } from '@/lib/format';
+import { fromLists, useScreenQuery } from '@/lib/query';
 import { useProfile } from '@/lib/session';
 import { cancelAction, KIND_LABEL, requestState, requestTitle } from '@/lib/status';
 import type { RequestRow } from '@/lib/types';
@@ -49,13 +50,13 @@ import {
 
 export default function RequestScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const request = useQuery({ queryKey: keys.request(id), queryFn: () => getRequest(id) });
+  const request = useScreenQuery<RequestRow | null>({
+    queryKey: keys.request(id),
+    queryFn: () => getRequest(id),
+    ...fromLists<RequestRow>(keys.requests, id),
+  });
   return (
-    <Screen
-      title={request.data ? `${KIND_LABEL[request.data.kind]} Request` : 'Request'}
-      refreshing={request.isRefetching}
-      onRefresh={() => void request.refetch()}
-    >
+    <Screen title={request.data ? `${KIND_LABEL[request.data.kind]} Request` : 'Request'} shows={[request]}>
       <QueryView query={request}>
         {(r) => (r ? <RequestDetails r={r} /> : <Empty icon="help-circle-outline" title="Request Not Found" />)}
       </QueryView>
@@ -63,13 +64,15 @@ export default function RequestScreen() {
   );
 }
 
+// Loads again what a decision changes. A button that waits for it stays busy
+// until the page shows the result.
 function useRefreshAfterChange() {
   const queryClient = useQueryClient();
   return () => {
-    void queryClient.invalidateQueries({ queryKey: keys.requests });
     void queryClient.invalidateQueries({ queryKey: keys.items });
     void queryClient.invalidateQueries({ queryKey: keys.location });
     void queryClient.invalidateQueries({ queryKey: keys.notifications });
+    return queryClient.invalidateQueries({ queryKey: keys.requests });
   };
 }
 
@@ -207,7 +210,7 @@ function MemberActions({ r }: { r: RequestRow }) {
     mutationFn: () => cancelRequest(r.id),
     onSuccess: () => {
       toast('Cancelled');
-      refresh();
+      return refresh();
     },
   });
   const unlocked =
@@ -244,14 +247,8 @@ function OwnerActions({ r }: { r: RequestRow }) {
   const now = useNow();
 
   const act = async (work: () => Promise<unknown>, done: string) => {
-    try {
-      await work();
-      toast(done);
-    } catch (e) {
-      toast(errorMessage(e));
-    } finally {
-      refresh();
-    }
+    await attempt(work, done);
+    void refresh();
   };
 
   if (r.status === 'pending') return <DecisionPanel r={r} />;
@@ -317,13 +314,13 @@ function DecisionPanel({ r }: { r: RequestRow }) {
   const now = useNow();
 
   const roomId = r.kind === 'room' ? (r.room?.room_id ?? null) : null;
-  const conflicts = useQuery({
-    queryKey: ['requests', 'conflicts', r.id, from.toISOString(), until.toISOString()],
+  const conflicts = useScreenQuery({
+    queryKey: keys.conflicts(r.id, from.toISOString(), until.toISOString()),
     queryFn: () => roomConflicts(roomId ?? '', from, until, r.id),
     enabled: Boolean(roomId) && until > from,
   });
   const rental = r.kind === 'rental' ? r.rental : null;
-  const availability = useQuery({
+  const availability = useScreenQuery({
     queryKey: keys.availability(rental?.item_id ?? '', rental?.pickup_at ?? '', rental?.return_at ?? ''),
     queryFn: () => itemAvailability(rental?.item_id ?? '', new Date(rental?.pickup_at ?? 0), new Date(rental?.return_at ?? 0)),
     enabled: Boolean(rental?.item_id),
@@ -341,14 +338,14 @@ function DecisionPanel({ r }: { r: RequestRow }) {
     },
     onSuccess: () => {
       toast('Approved. The member has been notified.');
-      refresh();
+      return refresh();
     },
   });
   const reject = useMutation({
     mutationFn: () => rejectRequest(r.id, reason),
     onSuccess: () => {
       toast('Declined. The member has been notified.');
-      refresh();
+      return refresh();
     },
   });
 

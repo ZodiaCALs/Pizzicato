@@ -1,6 +1,6 @@
 // Picking a date and a time the iOS way: a row with a date and a time button;
 // tapping one opens a calendar or time wheels below the row.
-import { createContext, use, useEffect, useId, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { createContext, use, useDeferredValue, useEffect, useId, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   Animated,
   Platform,
@@ -242,6 +242,56 @@ const VISIBLE = 5;
 const WEB_SNAP = Platform.select<object>({ web: { scrollSnapType: 'y mandatory' }, default: {} });
 const WEB_SNAP_ITEM = Platform.select<object>({ web: { scrollSnapAlign: 'center' }, default: {} });
 
+// Moves `position` with a list, on the native thread, and says where the list
+// comes to rest. The event is made once, so drawing the wheel again does not
+// attach it again.
+function useScrollRest(position: Animated.Value, onRest: (y: number) => void) {
+  const latest = useRef(onRest);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    latest.current = onRest;
+  });
+  useEffect(() => () => clearTimeout(timer.current), []);
+  // The listener reads the refs on scroll events, not while rendering.
+  // eslint-disable-next-line react-hooks/refs
+  const [onScroll] = useState(() =>
+    Animated.event([{ nativeEvent: { contentOffset: { y: position } } }], {
+      useNativeDriver: NATIVE_DRIVER,
+      listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+        const { y } = e.nativeEvent.contentOffset;
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => latest.current(y), 160);
+      },
+    }),
+  );
+  return onScroll;
+}
+
+// One row, which tilts and fades as it moves away from the middle.
+function WheelItem({ label, index, position, onPress }: {
+  label: string;
+  index: number;
+  position: Animated.Value;
+  onPress: () => void;
+}) {
+  const inputRange = [-2, -1, 0, 1, 2].map((rows) => (index + rows) * ITEM);
+  const opacity = position.interpolate({ inputRange, outputRange: [0.25, 0.5, 1, 0.5, 0.25], extrapolate: 'clamp' });
+  const rotateX = position.interpolate({
+    inputRange,
+    outputRange: ['-48deg', '-24deg', '0deg', '24deg', '48deg'],
+    extrapolate: 'clamp',
+  });
+  return (
+    <Pressable onPress={onPress} style={[styles.wheelItem, WEB_SNAP_ITEM as ViewStyle]} accessible={false}>
+      <Animated.View style={{ opacity, transform: [{ perspective: 400 }, { rotateX }] }}>
+        <Text variant="title3" weight="regular" tabular align="center">
+          {label}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 export function Wheel<T extends string | number>({
   items,
   value,
@@ -258,9 +308,10 @@ export function Wheel<T extends string | number>({
   const index = Math.max(0, items.findIndex((i) => i.value === value));
   const scrollY = useAnimatedValue(index * ITEM);
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
-  const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
   const current = useRef(index);
   const placed = useRef(false);
+  // Opens with the rows in view; the others follow right after.
+  const all = useDeferredValue(true, false);
 
   useEffect(() => {
     if (index !== current.current) {
@@ -268,8 +319,6 @@ export function Wheel<T extends string | number>({
       ref.current?.scrollTo({ y: index * ITEM, animated: true });
     }
   }, [index]);
-
-  useEffect(() => () => clearTimeout(settle.current), []);
 
   const select = (i: number) => {
     const next = Math.min(items.length - 1, Math.max(0, i));
@@ -280,18 +329,9 @@ export function Wheel<T extends string | number>({
     return next;
   };
 
-  // The listener reads the refs on scroll events, not while rendering.
-  // eslint-disable-next-line react-hooks/refs
-  const onScroll = Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
-    useNativeDriver: NATIVE_DRIVER,
-    listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-      const y = e.nativeEvent.contentOffset.y;
-      clearTimeout(settle.current);
-      settle.current = setTimeout(() => {
-        const i = select(Math.round(y / ITEM));
-        if (Math.abs(y - i * ITEM) > 1) ref.current?.scrollTo({ y: i * ITEM, animated: true });
-      }, 160);
-    },
+  const onScroll = useScrollRest(scrollY, (y) => {
+    const i = select(Math.round(y / ITEM));
+    if (Math.abs(y - i * ITEM) > 1) ref.current?.scrollTo({ y: i * ITEM, animated: true });
   });
 
   return (
@@ -320,44 +360,22 @@ export function Wheel<T extends string | number>({
         contentContainerStyle={{ paddingVertical: ITEM * 2 }}
         style={WEB_SNAP as ViewStyle}
       >
-        {items.map((item, i) => {
-          const range = [(i - 2) * ITEM, (i - 1) * ITEM, i * ITEM, (i + 1) * ITEM, (i + 2) * ITEM];
-          return (
-            <Pressable
-              key={String(item.value)}
+        {items.map((item, i) =>
+          all || Math.abs(i - index) < VISIBLE ? (
+            <WheelItem
+              key={item.value}
+              label={item.label}
+              index={i}
+              position={scrollY}
               onPress={() => {
                 select(i);
                 ref.current?.scrollTo({ y: i * ITEM, animated: true });
               }}
-              style={[styles.wheelItem, WEB_SNAP_ITEM as ViewStyle]}
-              accessible={false}
-            >
-              <Animated.View
-                style={{
-                  opacity: scrollY.interpolate({
-                    inputRange: range,
-                    outputRange: [0.25, 0.5, 1, 0.5, 0.25],
-                    extrapolate: 'clamp',
-                  }),
-                  transform: [
-                    { perspective: 400 },
-                    {
-                      rotateX: scrollY.interpolate({
-                        inputRange: range,
-                        outputRange: ['-48deg', '-24deg', '0deg', '24deg', '48deg'],
-                        extrapolate: 'clamp',
-                      }),
-                    },
-                  ],
-                }}
-              >
-                <Text variant="title3" weight="regular" tabular align="center">
-                  {item.label}
-                </Text>
-              </Animated.View>
-            </Pressable>
-          );
-        })}
+            />
+          ) : (
+            <View key={item.value} style={styles.wheelItem} />
+          ),
+        )}
       </Animated.ScrollView>
     </View>
   );

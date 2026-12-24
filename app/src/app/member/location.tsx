@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -8,14 +8,18 @@ import { DurationPicker } from '@/components/pickers';
 import { RequestRow } from '@/components/RequestCard';
 import { getOwnerLocation, keys, listMyRequests, submitLocationRequest } from '@/lib/api';
 import { fmtDateTime, fmtTimeLeft } from '@/lib/format';
+import { useScreenQuery } from '@/lib/query';
 import { useProfile } from '@/lib/session';
+import { accessNow } from '@/lib/status';
+import { useNow } from '@/lib/use-now';
 import { Button, Empty, FieldRow, FormError, ListSection, Notice, QueryView, Screen, toast } from '@/ui';
 
 export default function MemberLocation() {
   const profile = useProfile();
   const queryClient = useQueryClient();
-  const location = useQuery({ queryKey: keys.location, queryFn: getOwnerLocation, refetchInterval: 60_000 });
-  const requests = useQuery({ queryKey: keys.myRequests, queryFn: () => listMyRequests(profile.id) });
+  const now = useNow();
+  const location = useScreenQuery({ queryKey: keys.location, queryFn: getOwnerLocation, refetchInterval: 60_000 });
+  const requests = useScreenQuery({ queryKey: keys.myRequests, queryFn: () => listMyRequests(profile.id) });
   const [minutes, setMinutes] = useState(60);
   const [reason, setReason] = useState('');
 
@@ -31,21 +35,11 @@ export default function MemberLocation() {
 
   const history = (requests.data ?? []).filter((r) => r.kind === 'location').slice(0, 10);
 
-  const refresh = () => {
-    void location.refetch();
-    void requests.refetch();
-  };
-
   return (
-    <Screen
-      largeTitle="Location"
-      tabs
-      headerRight={<HeaderActions />}
-      refreshing={location.isRefetching}
-      onRefresh={refresh}
-    >
+    <Screen largeTitle="Location" tabs headerRight={<HeaderActions />} shows={[location, requests]}>
       <QueryView query={location}>
-        {(result) => {
+        {(answer) => {
+          const result = accessNow(answer, now);
           if (result.status === 'not_allowed') {
             return <Empty icon="location-outline" title="Location Is Off" message="Location is not turned on for your account." />;
           }

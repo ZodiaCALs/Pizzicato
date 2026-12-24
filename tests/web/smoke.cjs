@@ -24,10 +24,12 @@ function localStatus() {
   return JSON.parse(out.slice(out.indexOf('{')));
 }
 
+// Used only to prepare: it bypasses all security.
+const status = localStatus();
+const admin = createClient(status.API_URL, status.SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+
 // The owner account is made once by hand in the dashboard; here, with the admin API.
 async function createOwner() {
-  const status = localStatus();
-  const admin = createClient(status.API_URL, status.SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   const { error } = await admin.auth.admin.createUser({
     email: 'owner@pizzicato.invalid',
     password: 'owner-password-1',
@@ -35,6 +37,28 @@ async function createOwner() {
     user_metadata: { display_name: 'Olivia' },
   });
   if (error) throw new Error(`Could not create the owner (run npm run db:reset first): ${error.message}`);
+}
+
+// Many notifications at once, for the long list.
+async function sendNews(username, count) {
+  const { data: profile } = await admin.from('profiles').select('id').eq('username', username).single();
+  const news = Array.from({ length: count }, (_, i) => ({ user_id: profile.id, title: `News ${i + 1}` }));
+  const { error } = await admin.from('notifications').insert(news);
+  if (error) throw new Error(`Could not add notifications: ${error.message}`);
+}
+
+// Turns the minute wheel of a time row: by a tap on a number, then by scrolling.
+async function turnMinuteWheel(page, row) {
+  const chip = await ui.onTop(page, page.getByRole('button', { name: `${row} time`, exact: true }), `the ${row} time`);
+  await chip.click();
+  const wheel = page.getByRole('slider', { name: `${row} minute`, exact: true });
+  await (await ui.onTop(page, wheel.getByText('02', { exact: true }), 'minute 02')).click();
+  await chip.getByText(/:02$/).waitFor({ timeout: 5000 });
+  await wheel.hover();
+  await page.mouse.wheel(0, 3 * 36);
+  await chip.getByText(/:05$/).waitFor({ timeout: 5000 });
+  await shot(page, 'time-wheel');
+  await chip.click();
 }
 
 // Accounts, a room request and its approval, and the one-phone rule.
@@ -84,6 +108,7 @@ async function roomsAndDevices(browser) {
     await see(alice, 'Studio A');
     await tap(alice, 'Request to Enter');
     await see(alice, 'Number of visitors');
+    await turnMinuteWheel(alice, 'Starts');
     await fill(alice, 'What is the visit for?', 'Band rehearsal');
     await fill(alice, 'Names of visitors (optional)', 'Bea, Cal');
     await tap(alice, 'Add Item');
@@ -183,10 +208,19 @@ async function locationRentalsFiles(browser) {
     await see(alice, 'Ring the bell twice');
     await shot(alice, 'location-visible');
 
-    step('owner adds an item to rent');
+    step('her phone keeps the main lists for the next start, but not the location');
+    const saved = await ui.savedOnLeaving(alice);
+    if (!saved.includes('Studio A')) throw new Error('the lists were not kept');
+    if (saved.includes('12 Main St') || saved.includes('Ring the bell')) throw new Error('the location was kept');
+
+    step('owner adds an item to rent, with a photo');
     current = owner;
     await tab(owner, 'Items');
     await tap(owner, 'Add item');
+    const photoChooser = owner.waitForEvent('filechooser');
+    await tap(owner, 'Add Photo');
+    await (await photoChooser).setFiles({ name: 'cello.jpg', mimeType: 'image/jpeg', buffer: await ui.makePhoto(owner) });
+    await see(owner, 'Change Photo');
     await fill(owner, 'Name', 'Cello');
     await fill(owner, 'Category (optional)', 'Instruments');
     await fill(owner, 'How many you have', '2');
@@ -194,13 +228,16 @@ async function locationRentalsFiles(browser) {
     await shot(owner, 'item-edit');
     await tap(owner, 'Save');
     await see(owner, 'Cello');
+    await ui.seePhoto(owner, 240); // lists load a small version
     await shot(owner, 'items');
 
     step('Alice applies to borrow it');
     current = alice;
     await tab(alice, 'Rent');
+    await ui.seePhoto(alice, 240);
     await tap(alice, 'Cello', false);
     await see(alice, 'Return it in its case.');
+    await ui.seePhoto(alice, 1024);
     await fill(alice, 'What do you need it for?', 'Concert on Friday');
     await check(alice, 'checkbox', 'I agree to the rules above');
     await shot(alice, 'rent-form');
@@ -268,7 +305,8 @@ async function locationRentalsFiles(browser) {
   }
 }
 
-// Staying signed in across a reload, declining with a reason, and signing out.
+// Staying signed in across a reload, opening without a connection or a server,
+// declining with a reason, long lists, and signing out.
 async function declineAndSignOut(browser) {
   const owner = await ui.phone(browser, 'owner');
   const alice = await ui.phone(browser, 'alice');
@@ -290,6 +328,21 @@ async function declineAndSignOut(browser) {
     await fill(alice, 'What is the visit for?', 'Recording');
     await tap(alice, 'Send request');
     await see(alice, 'Waiting');
+
+    await ui.back(alice);
+    await tab(alice, 'Home');
+    await see(alice, 'Waiting');
+
+    step('her phone loses the connection; the app still opens with what it showed last');
+    await ui.goOffline(alice);
+    await alice.reload();
+    await see(alice, 'Waiting', 60000);
+    await see(alice, 'Still waiting for the server');
+    await see(alice, 'This may be out of date', 30000);
+    await shot(alice, 'offline');
+    await tap(alice, 'Studio A', false);
+    await see(alice, 'Recording');
+
     current = owner;
     await see(owner, 'Recording', 30000).catch(() => undefined);
     await tap(owner, 'Studio A', false);
@@ -298,17 +351,49 @@ async function declineAndSignOut(browser) {
     await fill(owner, 'Reason (the member sees this)', 'The room is being painted that day.');
     await tapLast(owner, 'Decline');
     await see(owner, 'Declined. The member has been notified.');
+
+    step('the connection is back, and with it the answer');
     current = alice;
-    await see(alice, 'Reason: The room is being painted that day.', 70000);
+    await ui.goOnline(alice);
+    await see(alice, 'Reason: The room is being painted that day.', 30000);
+    await ui.visibleText(alice, 'This may be out of date', false).waitFor({ state: 'hidden', timeout: 15000 });
     await shot(alice, 'declined');
+    await ui.back(alice);
+    await alice.waitForURL('**/member');
+
+    step('the server is paused; the app says so and keeps her signed in');
+    await ui.goOffline(alice, 540);
+    await alice.reload();
+    await see(alice, 'The server is not answering right now', 60000);
+    await alice.waitForTimeout(2000); // by now it has asked three times who is signed in
+    await see(alice, 'Studio A', 1000);
+    await shot(alice, 'paused');
+    await ui.goOnline(alice);
+    await ui.savedOnLeaving(alice); // coming back to the app asks again at once
+    await ui.visibleText(alice, 'The server is not answering', false).waitFor({ state: 'hidden', timeout: 15000 });
+
+    step('a long list is drawn in pieces');
+    await sendNews('alice', 100);
+    await tap(alice, /^Notifications/);
+    const news = alice.getByText(/^News \d+$/).filter({ visible: true });
+    await news.first().waitFor();
+    const first = await news.count();
+    if (first >= 100) throw new Error('the whole list was drawn at once');
+    for (let i = 0; i < 40 && (await news.count()) < 100; i++) {
+      await news.last().scrollIntoViewIfNeeded();
+      await alice.waitForTimeout(250);
+    }
+    if ((await news.count()) < 100) throw new Error(`the list stopped at ${await news.count()} rows`);
+    console.log(`${first} rows at first, all 100 after scrolling`);
+    await ui.back(alice);
 
     step('Alice signs out; a reload keeps her signed out');
-    await ui.back(alice);
     await tap(alice, 'Settings');
     await tap(alice, 'Sign Out');
     await see(alice, 'Sign Out?');
     await tapLast(alice, 'Sign Out'); // the button in the confirmation
     await see(alice, 'Sign in with the account you were given.');
+    if (await ui.savedOnLeaving(alice)) throw new Error('her lists are still on the phone');
     await alice.reload();
     await see(alice, 'Sign in with the account you were given.', 30000);
     await shot(alice, 'signed-out');
@@ -316,6 +401,20 @@ async function declineAndSignOut(browser) {
     step('she can sign in again');
     await ui.signIn(alice, 'alice', 'alice-password-1');
     await alice.waitForURL('**/member');
+
+    step('days later, nothing is saved and the server is silent; she can still sign out');
+    await ui.goOffline(alice, 'silent');
+    await alice.addInitScript(() => {
+      localStorage.removeItem('pizzicato.last-visit');
+      const saved = JSON.parse(localStorage.getItem('pizzicato.sign-in'));
+      localStorage.setItem('pizzicato.sign-in', JSON.stringify({ ...saved, expires_at: 1 }));
+    });
+    await alice.reload();
+    await see(alice, 'Cannot Connect', 30000);
+    await shot(alice, 'cannot-connect');
+    await tap(alice, 'Sign Out');
+    await see(alice, 'Sign in with the account you were given.', 5000);
+    if (await alice.evaluate(() => localStorage.getItem('pizzicato.sign-in'))) throw new Error('she is still signed in');
   } catch (e) {
     console.log(`FAILED: ${e.message.split('\n')[0]}`);
     console.log(`screenshot: ${await shot(current, 'failure')}`);
@@ -326,14 +425,16 @@ async function declineAndSignOut(browser) {
   }
 }
 
+// All parts on a fresh database, or one of them on what the last run left:
+//   npm run test:web -- 3
 (async () => {
-  await createOwner();
+  const parts = [roomsAndDevices, locationRentalsFiles, declineAndSignOut];
+  const only = parts[Number(process.argv[2]) - 1];
+  if (!only) await createOwner();
   const browser = await ui.chromium.launch();
   try {
-    await roomsAndDevices(browser);
-    await locationRentalsFiles(browser);
-    await declineAndSignOut(browser);
-    console.log('\nAll flows passed.');
+    for (const part of only ? [only] : parts) await part(browser);
+    console.log(only ? '\nThis part passed.' : '\nAll flows passed.');
   } catch {
     process.exitCode = 1;
   } finally {

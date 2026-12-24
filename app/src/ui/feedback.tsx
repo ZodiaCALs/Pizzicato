@@ -61,7 +61,8 @@ export function ErrorView({ error, onRetry }: { error: unknown; onRetry?: () => 
   );
 }
 
-// Shows loading and error states, then the content.
+// Shows the content as soon as there is any, even if loading it again failed;
+// before that, a loading or error state.
 export function QueryView<T>({
   query,
   children,
@@ -69,11 +70,9 @@ export function QueryView<T>({
   query: Pick<UseQueryResult<T>, 'data' | 'error' | 'isPending' | 'refetch'>;
   children: (data: T) => ReactNode;
 }) {
+  if (query.data !== undefined) return <>{children(query.data)}</>;
   if (query.isPending) return <Loading />;
-  if (query.error || query.data === undefined) {
-    return <ErrorView error={query.error} onRetry={() => void query.refetch()} />;
-  }
-  return <>{children(query.data)}</>;
+  return <ErrorView error={query.error} onRetry={() => void query.refetch()} />;
 }
 
 export function StatusPill({ label, tone, style }: { label: string; tone: Tone; style?: StyleProp<ViewStyle> }) {

@@ -1,15 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { DurationPicker, MemberRows } from '@/components/pickers';
 import { grantLocationAccess, keys, listAccounts } from '@/lib/api';
+import { useScreenQuery } from '@/lib/query';
 import { FieldRow, FormError, HeaderTextButton, ListSection, QueryView, Screen, toast } from '@/ui';
 
 // Lets members see the owner's location without asking first.
 export default function LocationShareScreen() {
   const queryClient = useQueryClient();
-  const members = useQuery({ queryKey: keys.accounts, queryFn: listAccounts });
+  const members = useScreenQuery({ queryKey: keys.accounts, queryFn: listAccounts });
   const [selected, setSelected] = useState<string[]>([]);
   const [minutes, setMinutes] = useState(60);
   const [message, setMessage] = useState('');

@@ -1,6 +1,6 @@
 // What a request means right now, for labels, colors and buttons.
 import { fmtDateTime, fmtMinutes, fmtRange } from './format.ts';
-import type { RequestRow } from './types.ts';
+import type { OwnerLocationResult, RequestRow } from './types.ts';
 
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
@@ -84,3 +84,10 @@ export const KIND_LABEL: Record<RequestRow['kind'], string> = {
   rental: 'Rental',
   location: 'Location',
 };
+
+// What a member may see of the owner's location at this moment. An answer kept
+// from before counts as no access once its time is over.
+export function accessNow(answer: OwnerLocationResult, now: number): OwnerLocationResult {
+  const over = 'access_until' in answer && answer.access_until !== undefined && Date.parse(answer.access_until) <= now;
+  return over ? { status: 'no_access', pending: false } : answer;
+}

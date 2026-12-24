@@ -1,22 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { HeaderActions } from '@/components/HeaderActions';
 import { keys, listRooms } from '@/lib/api';
+import { useScreenQuery } from '@/lib/query';
 import { Button, Empty, IconTile, ListSection, QueryView, Screen, Text, useColors } from '@/ui';
 
 export default function MemberRooms() {
   const c = useColors();
-  const rooms = useQuery({ queryKey: keys.rooms, queryFn: () => listRooms(false) });
+  const rooms = useScreenQuery({ queryKey: keys.rooms, queryFn: () => listRooms(false) });
   return (
-    <Screen
-      largeTitle="Rooms"
-      tabs
-      headerRight={<HeaderActions />}
-      refreshing={rooms.isRefetching}
-      onRefresh={() => void rooms.refetch()}
-    >
+    <Screen largeTitle="Rooms" tabs headerRight={<HeaderActions />} shows={[rooms]}>
       <QueryView query={rooms}>
         {(list) =>
           list.length ? (

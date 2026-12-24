@@ -1,20 +1,19 @@
-import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
 import { Avatar } from '@/components/Avatar';
 import { HeaderActions } from '@/components/HeaderActions';
 import { deviceText, featureText } from '@/lib/account-text';
 import { keys, listAccounts } from '@/lib/api';
+import { useScreenQuery } from '@/lib/query';
 import { Empty, HeaderButton, ListRow, ListSection, QueryView, Screen, StatusPill } from '@/ui';
 
 export default function OwnerAccounts() {
-  const accounts = useQuery({ queryKey: keys.accounts, queryFn: listAccounts });
+  const accounts = useScreenQuery({ queryKey: keys.accounts, queryFn: listAccounts });
   return (
     <Screen
       largeTitle="People"
       tabs
-      refreshing={accounts.isRefetching}
-      onRefresh={() => void accounts.refetch()}
+      shows={[accounts]}
       headerRight={
         <>
           <HeaderButton

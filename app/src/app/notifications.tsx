@@ -1,16 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { keys, listNotifications, markNotificationsRead } from '@/lib/api';
 import { fmtAgo } from '@/lib/format';
+import { useScreenQuery } from '@/lib/query';
 import type { AppNotification } from '@/lib/types';
 import { Empty, HeaderTextButton, ListRow, ListSection, QueryView, Screen, Text, useColors } from '@/ui';
 
 export default function NotificationsScreen() {
   const c = useColors();
   const queryClient = useQueryClient();
-  const list = useQuery({ queryKey: keys.notifications, queryFn: listNotifications });
+  const list = useScreenQuery({ queryKey: keys.notifications, queryFn: listNotifications });
   const markRead = useMutation({
     mutationFn: (ids?: string[]) => markNotificationsRead(ids),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: keys.notifications }),
@@ -25,8 +26,7 @@ export default function NotificationsScreen() {
   return (
     <Screen
       title="Notifications"
-      refreshing={list.isRefetching}
-      onRefresh={() => void list.refetch()}
+      shows={[list]}
       headerRight={unread.length ? <HeaderTextButton title="Read All" accessibilityLabel="Mark all read" onPress={() => markRead.mutate(undefined)} /> : undefined}
     >
       <QueryView query={list}>

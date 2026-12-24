@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -7,6 +6,7 @@ import { HeaderActions } from '@/components/HeaderActions';
 import { RequestRow } from '@/components/RequestCard';
 import { FEATURE_SYMBOL, featureColor } from '@/components/symbols';
 import { keys, listMyRequests } from '@/lib/api';
+import { useScreenQuery } from '@/lib/query';
 import { useProfile } from '@/lib/session';
 import { requestState } from '@/lib/status';
 import type { Feature } from '@/lib/types';
@@ -31,7 +31,7 @@ export default function MemberHome() {
   const c = useColors();
   const profile = useProfile();
   const [show, setShow] = useState<'active' | 'past'>('active');
-  const requests = useQuery({ queryKey: keys.myRequests, queryFn: () => listMyRequests(profile.id) });
+  const requests = useScreenQuery({ queryKey: keys.myRequests, queryFn: () => listMyRequests(profile.id) });
   const shortcuts = SHORTCUTS.filter((s) => profile.features.includes(s.feature));
 
   return (
@@ -41,8 +41,7 @@ export default function MemberHome() {
       eyebrow={today()}
       tabs
       headerRight={<HeaderActions />}
-      refreshing={requests.isRefetching}
-      onRefresh={() => void requests.refetch()}
+      shows={[requests]}
     >
       {shortcuts.length ? (
         <View style={styles.grid}>
@@ -96,7 +95,7 @@ export default function MemberHome() {
             );
           }
           return (
-            <ListSection style={styles.list}>
+            <ListSection key={show} style={styles.list}>
               {shown.map((r) => (
                 <RequestRow key={r.id} request={r} />
               ))}

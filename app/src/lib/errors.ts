@@ -14,9 +14,11 @@ export class AppError extends Error {
 }
 
 const NETWORK =
-  /network request failed|failed to fetch|fetch failed|networkerror|load failed|network error|timed? ?out|aborted|ECONNREFUSED|ENOTFOUND/i;
+  /network request failed|failed to fetch|fetch failed|networkerror|load failed|network error|aborted|ECONNREFUSED|ENOTFOUND/i;
+const TIMEOUT = /timed? ?out|has been canceled/i;
 
 export const NETWORK_MESSAGE = 'No connection. Check your internet and try again.';
+export const SERVER_MESSAGE = 'The server is not answering right now. Please try again in a moment.';
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -27,7 +29,8 @@ function humanize(code: string): string {
   return words ? `${words.charAt(0).toUpperCase()}${words.slice(1)}.` : 'Something went wrong.';
 }
 
-export function toAppError(error: unknown): AppError {
+// `status` is 0 when no answer came, or the connection broke while it was read.
+export function toAppError(error: unknown, status?: number): AppError {
   if (error instanceof AppError) return error;
   if (typeof error === 'string') return new AppError('error', error);
   if (!error || typeof error !== 'object') {
@@ -44,7 +47,11 @@ export function toAppError(error: unknown): AppError {
   if (code === 'P0001' && message) {
     return new AppError(message, details || humanize(message));
   }
-  if (NETWORK.test(message) || NETWORK.test(details) || name === 'AuthRetryableFetchError') {
+  // The server's libraries pass on why a request failed as text (see request.ts).
+  if (message.includes(SERVER_MESSAGE)) return new AppError('network', SERVER_MESSAGE);
+  // 'network' errors are tried again at once. Here that would only double the wait.
+  if (TIMEOUT.test(message)) return new AppError('timeout', NETWORK_MESSAGE);
+  if (status === 0 || NETWORK.test(message) || NETWORK.test(details) || name === 'AuthRetryableFetchError') {
     return new AppError('network', NETWORK_MESSAGE);
   }
   // Sign-in service.

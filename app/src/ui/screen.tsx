@@ -1,10 +1,12 @@
 // The frame of every screen: a navigation bar with round "glass" buttons and a
 // centered title, and a scrolling body on the grouped background. Tab screens
-// get a large title that hands over to the small one as the page scrolls.
-import { router, useCanGoBack } from 'expo-router';
+// get a large title that hands over to the small one as the page scrolls. The
+// body makes room for the keyboard, and pulling it down loads the page again.
+import { router, useCanGoBack, useIsFocused } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import {
   Animated,
+  KeyboardAvoidingView,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -15,14 +17,26 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PickerGroup } from './date';
-import { Icon, type IconName } from './icon';
+import { errorMessage } from '@/lib/errors';
+
 import { NATIVE_DRIVER, useAnimatedValue } from './anim';
+import { PickerGroup } from './date';
+import { Notice } from './feedback';
+import { Icon, type IconName } from './icon';
+import { createPageEnd, PageEndContext } from './pieces';
 import { Text } from './text';
 import { useColors } from './theme';
+import { toast } from './toast';
 
 export const BAR_HEIGHT = 54;
 export const TAB_BAR_SPACE = 96; // the floating tab bar and the gap above it
+
+// Something a page shows that can be loaded again, such as a query.
+interface Loaded {
+  data: unknown;
+  error: unknown;
+  refetch: () => Promise<{ error: unknown }>;
+}
 
 export interface ScreenProps {
   title?: string;
@@ -33,8 +47,8 @@ export interface ScreenProps {
   headerLeft?: ReactNode;
   headerRight?: ReactNode;
   children?: ReactNode;
-  refreshing?: boolean;
-  onRefresh?: () => void;
+  /** What the page shows: pulling it down loads all of it again. */
+  shows?: Loaded[];
   tabs?: boolean;
   scroll?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
@@ -49,8 +63,7 @@ export function Screen({
   headerLeft,
   headerRight,
   children,
-  refreshing,
-  onRefresh,
+  shows,
   tabs,
   scroll = true,
   contentStyle,
@@ -58,8 +71,21 @@ export function Screen({
   const c = useColors();
   const insets = useSafeAreaInsets();
   const hasHistory = useCanGoBack();
+  const focused = useIsFocused();
   const scrollY = useAnimatedValue(0);
+  const [pageEnd] = useState(createPageEnd);
   const [sides, setSides] = useState({ left: 0, right: 0 });
+  const [pulled, setPulled] = useState(false);
+
+  const reload = async (loaded: Loaded[]) => {
+    setPulled(true);
+    const results = await Promise.all(loaded.map((l) => l.refetch()));
+    setPulled(false);
+    const failed = results.find((r) => r.error);
+    if (failed) toast(errorMessage(failed.error));
+  };
+  // Shown from memory, because loading it again did not work.
+  const outdated = shows?.find((l) => l.error && l.data !== undefined)?.error;
 
   // Tab screens are roots: no back button even when the tab history could go back.
   // A screen opened from a link has no history, so Back then goes to the start screen.
@@ -117,7 +143,11 @@ export function Screen({
 
   return (
     <PickerGroup>
-      <View style={[styles.flex, { backgroundColor: c.background }]}>
+      <KeyboardAvoidingView
+        behavior="padding"
+        enabled={focused}
+        style={[styles.flex, { backgroundColor: c.background }]}
+      >
         {header}
         {scroll ? (
           <Animated.ScrollView
@@ -128,12 +158,15 @@ export function Screen({
             scrollEventThrottle={16}
             onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
               useNativeDriver: NATIVE_DRIVER,
+              listener: pageEnd.onScroll,
             })}
+            onLayout={pageEnd.onLayout}
+            onContentSizeChange={pageEnd.onContentSizeChange}
             refreshControl={
-              onRefresh ? (
+              shows ? (
                 <RefreshControl
-                  refreshing={Boolean(refreshing)}
-                  onRefresh={onRefresh}
+                  refreshing={pulled}
+                  onRefresh={() => void reload(shows)}
                   colors={[c.tint]}
                   tintColor={c.secondaryLabel}
                   progressBackgroundColor={c.cell}
@@ -153,12 +186,17 @@ export function Screen({
                 </Text>
               </View>
             ) : null}
-            {children}
+            {outdated ? (
+              <Notice tone="neutral" icon="cloud-offline-outline" style={styles.outdated}>
+                {`This may be out of date. ${errorMessage(outdated)}`}
+              </Notice>
+            ) : null}
+            <PageEndContext value={pageEnd}>{children}</PageEndContext>
           </Animated.ScrollView>
         ) : (
           <View style={[styles.flex, { paddingBottom: bottom }, contentStyle]}>{children}</View>
         )}
-      </View>
+      </KeyboardAvoidingView>
     </PickerGroup>
   );
 }
@@ -288,6 +326,7 @@ const styles = StyleSheet.create({
   titleWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   edge: { height: StyleSheet.hairlineWidth },
   large: { paddingHorizontal: 20, paddingTop: 2, paddingBottom: 4 },
+  outdated: { marginHorizontal: 16, marginTop: 12 },
   round: {
     width: 42,
     height: 42,

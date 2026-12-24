@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -6,6 +5,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { HeaderActions } from '@/components/HeaderActions';
 import { ItemPhoto } from '@/components/ItemPhoto';
 import { keys, listItems } from '@/lib/api';
+import { useScreenQuery } from '@/lib/query';
 import type { Item } from '@/lib/types';
 import { Empty, font, Icon, ListRow, ListSection, QueryView, Screen, Text, useColors, WEB_INPUT } from '@/ui';
 
@@ -18,15 +18,9 @@ function matchesSearch(item: Item, search: string): boolean {
 export default function MemberItems() {
   const c = useColors();
   const [search, setSearch] = useState('');
-  const items = useQuery({ queryKey: keys.items, queryFn: () => listItems(false) });
+  const items = useScreenQuery({ queryKey: keys.items, queryFn: () => listItems(false) });
   return (
-    <Screen
-      largeTitle="Rent"
-      tabs
-      headerRight={<HeaderActions />}
-      refreshing={items.isRefetching}
-      onRefresh={() => void items.refetch()}
-    >
+    <Screen largeTitle="Rent" tabs headerRight={<HeaderActions />} shows={[items]}>
       <View style={[styles.search, { backgroundColor: c.tertiaryFill }]}>
         <Icon name="search" size={19} color={c.secondaryLabel} />
         <TextInput

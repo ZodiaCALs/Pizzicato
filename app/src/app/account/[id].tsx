@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -18,7 +18,8 @@ import {
   signOutAccount,
   updateAccount,
 } from '@/lib/api';
-import { errorMessage } from '@/lib/errors';
+import { attempt } from '@/lib/attempt';
+import { fromLists, useScreenQuery } from '@/lib/query';
 import { randomPassword } from '@/lib/random-password';
 import { FEATURES, type Account, type Feature } from '@/lib/types';
 import {
@@ -29,7 +30,6 @@ import {
   FormError,
   ListRow,
   ListSection,
-  Loading,
   QueryView,
   Screen,
   StatusPill,
@@ -41,41 +41,42 @@ import {
 
 export default function AccountScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const account = useQuery({ queryKey: keys.account(id), queryFn: () => getAccount(id) });
-  if (account.isPending || !account.data) {
-    return (
-      <Screen title="Account" scroll={false}>
-        {account.isPending ? (
-          <Loading />
-        ) : (
-          <QueryView query={account}>{() => <Empty icon="help-circle-outline" title="Account Not Found" />}</QueryView>
-        )}
-      </Screen>
-    );
-  }
-  return <AccountForm key={account.data.id} account={account.data} />;
+  const query = useScreenQuery<Account | null>({
+    queryKey: keys.account(id),
+    queryFn: () => getAccount(id),
+    ...fromLists<Account>(keys.accounts, id),
+  });
+  if (query.data) return <AccountForm key={id} account={query.data} query={query} />;
+  return (
+    <Screen title="Account" scroll={false}>
+      <QueryView query={query}>{() => <Empty icon="help-circle-outline" title="Account Not Found" />}</QueryView>
+    </Screen>
+  );
 }
 
-function AccountForm({ account }: { account: Account }) {
+const sameFeatures = (a: Feature[], b: Feature[]) => [...a].sort().join() === [...b].sort().join();
+
+function AccountForm({ account, query }: { account: Account; query: UseQueryResult<Account | null> }) {
   const c = useColors();
   const queryClient = useQueryClient();
   const [displayName, setDisplayName] = useState(account.display_name);
   const [features, setFeatures] = useState<Feature[]>(account.features);
-  const requests = useQuery({ queryKey: keys.memberRequests(account.id), queryFn: () => listMemberRequests(account.id) });
+  // Newer values from the server replace those that were not changed here.
+  const [base, setBase] = useState(account);
+  if (base !== account) {
+    setBase(account);
+    if (displayName === base.display_name) setDisplayName(account.display_name);
+    if (sameFeatures(features, base.features)) setFeatures(account.features);
+  }
+  const requests = useScreenQuery({ queryKey: keys.memberRequests(account.id), queryFn: () => listMemberRequests(account.id) });
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: keys.accounts });
   };
 
   const act = async (work: () => Promise<unknown>, done: string) => {
-    try {
-      await work();
-      toast(done);
-    } catch (e) {
-      toast(errorMessage(e));
-    } finally {
-      refresh();
-    }
+    await attempt(work, done);
+    refresh();
   };
 
   const save = useMutation({
@@ -86,11 +87,10 @@ function AccountForm({ account }: { account: Account }) {
     },
   });
 
-  const changed =
-    displayName.trim() !== account.display_name || [...features].sort().join() !== [...account.features].sort().join();
+  const changed = displayName.trim() !== account.display_name || !sameFeatures(features, account.features);
 
   return (
-    <Screen title={account.display_name}>
+    <Screen title={account.display_name} shows={[query, requests]}>
       <View style={styles.header}>
         <Avatar name={account.display_name} size={84} dimmed={!account.is_active} />
         <Text variant="title2" align="center">
@@ -157,13 +157,9 @@ function AccountForm({ account }: { account: Account }) {
           onPress={async () => {
             if (!(await confirm('Set a New Password?', 'They will be signed out and need the new password.', 'Continue'))) return;
             const password = randomPassword();
-            try {
-              await resetPassword(account.id, password);
-              refresh();
-              await showCredentials({ username: account.username, password });
-            } catch (e) {
-              toast(errorMessage(e));
-            }
+            if (!(await attempt(() => resetPassword(account.id, password)))) return;
+            refresh();
+            await showCredentials({ username: account.username, password });
           }}
         />
         <SwitchRow
@@ -205,14 +201,9 @@ function AccountForm({ account }: { account: Account }) {
             ) {
               return;
             }
-            try {
-              await deleteAccount(account.id);
-              toast('Account deleted');
-              refresh();
-              router.back();
-            } catch (e) {
-              toast(errorMessage(e));
-            }
+            if (!(await attempt(() => deleteAccount(account.id), 'Account deleted'))) return;
+            refresh();
+            router.back();
           }}
         />
       </ListSection>

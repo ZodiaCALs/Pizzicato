@@ -1,10 +1,11 @@
 # Pizzicato project plan
 
 **Where things stand:** the app and its server are built, tested on a local copy of the server,
-and pushed to this repository. The app now follows the design of iPhone apps. Three things remain
-before anyone can use it:
+and pushed to this repository. The app follows the design of iPhone apps and is tuned for Android
+phones. Three things remain before anyone can use it:
 
-- compiling the Android APK, which has never been done
+- compiling the Android APK, which has never been done: GitHub refused to start the first build
+  because of the account's billing settings (section 13, phase 3)
 - setting up your free Supabase project
 - testing on real phones
 
@@ -185,23 +186,68 @@ system keyboard.
   phone sees nothing, even if its old sign-in token hasn't expired yet.
 - Public sign-up is off, so only you create accounts.
 - The app contains only the publishable key; the secret key stays inside Supabase.
+- Each phone keeps the sign-in, the main lists, item photos it has shown and files that were opened,
+  in the app's private storage. Signing out deletes all of it. Your location and saved places are
+  never kept there.
 - Decisions and sensitive actions are recorded in an audit log.
 
-## 11. Done so far
+## 11. Speed and lost connections
+
+**What makes it quick**
+
+- **Opening the app:** it shows what was on the screen last time at once, and asks the server in
+  the background.
+- **Long lists:** the first 20 rows are drawn at once, the rest as you scroll.
+- **Photos:** lists load a small version of every photo in one request; the full photo loads on the
+  item's page. Both stay on the phone, so each is downloaded once.
+- **Server calls:** only the screen in front loads anything, and changes that arrive together cause
+  one reload.
+- **Animations:** Android runs most of them by itself, so they stay smooth while the app is busy.
+- **APK:** the fonts are built in, and unused code, symbols and libraries are left out.
+
+**What was measured**
+
+| | Before | Now |
+|---|---|---|
+| Opening the app until the requests show | 615 ms | 157 ms |
+| Opening a list of 100 notifications | 154 ms | 72 ms |
+| Opening the time wheel | 56 ms | 31 ms |
+| A list of 12 items with photos | 13 server calls, 936 KB | 2 server calls, 152 KB |
+| One approval, both phones together | 14 server calls | 9 server calls |
+| Five idle minutes | 20 server calls | 10 server calls |
+| App code in the APK | 3.59 MB | 3.30 MB |
+
+The times and calls come from the browser version on a computer, slowed down to be roughly like a
+phone on mobile data (processor four times slower, every answer 150 ms late). A real phone will give
+other numbers; that test is part of phase 4.
+
+**When the connection or the server fails**
+
+- Without a connection, the app opens with what it saved last and says so. It tries again every 15
+  seconds and loads everything again once the connection is back.
+- A request without an answer is given up after 15 seconds, or after 2 minutes for photos and parts
+  of files.
+- When the server has a problem, for example because the project is paused, the app says that the
+  server isn't answering. Nobody is signed out by that.
+- Signing out works without a connection too.
+
+## 12. Done so far
 
 - [x] Database, security rules, server functions and reminders
 - [x] Server function for managing accounts
 - [x] Android app: 25 screens, notifications, background checks
 - [x] iOS-style design kit, every screen redesigned, new icon and splash, light and dark
-- [x] 32 server tests, 37 app tests, type and lint checks, all passing
-- [x] Browser run-through of every flow with two "phones", in light and dark mode, all passing
+- [x] Tuned for Android phones, and made to cope with lost connections (section 11)
+- [x] 33 server tests, 57 app tests, type and lint checks, all passing
+- [x] Browser run-through of every flow with two "phones", including lost connections and a paused
+  server, in light and dark mode, all passing
 - [x] Setup guide (`README.md`) and the GitHub workflow that builds the APK
 - [x] Pushed to GitHub
 - [ ] Compiled into an APK
 - [ ] Your Supabase project set up
 - [ ] Tested on real phones
 
-## 12. Steps to launch
+## 13. Steps to launch
 
 The times are rough estimates.
 
@@ -217,9 +263,12 @@ The times are rough estimates.
 
 **Phase 3: first APK (about an hour, mostly waiting)**
 
-- [ ] Make your signing key and keep two copies of it and its password.
-- [ ] Add the GitHub variables and secrets, then run the "Android APK" workflow.
-- [ ] If the build fails, the log on the run's page says why.
+- [ ] Let GitHub run builds again. It refused the first one because "recent account payments have
+  failed or your spending limit needs to be increased". Your GitHub account's settings, under
+  **Billing & plans**, show which. Or build on your own computer (README step 6, option B).
+- [ ] Add the GitHub variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, then run the "Android
+  APK" workflow. It needs no signing key yet.
+- [ ] If the build fails, the run's page says why.
 
 **Phase 4: test on your phone (1 to 2 hours)**
 
@@ -230,10 +279,13 @@ The times are rough estimates.
   - opening files in other apps
   - notifications while the app is closed
   - the back gesture, dark mode and large text sizes
+  - how quickly it opens and how smoothly it scrolls
   - the one-phone rule
 
 **Phase 5: pilot (about a week)**
 
+- [ ] Make your signing key, keep two copies of it and its password, and build again with it (README,
+  "Your signing key"). Phones have to uninstall the test build before installing this one.
 - [ ] Give accounts to one or two people you trust, note what confuses them, and adjust the app.
 
 **Phase 6: everyone**
@@ -241,7 +293,7 @@ The times are rough estimates.
 - [ ] Create each account and send each person the APK, their username and password, and the
   install steps (README step 7).
 
-## 13. Running it
+## 14. Running it
 
 - Check the storage meter now and then, and delete old files to stay under 500 MB.
 - **Backups:** don't rely on the Free plan for these. A one-command backup script would be worth
@@ -249,22 +301,24 @@ The times are rough estimates.
 - **Updates:** raise the version in `app/app.json`, run the workflow, and send the new APK. Always
   sign it with the same key.
 - If nobody uses the app for about a week, Supabase pauses the project. Restore it from the
-  dashboard.
+  dashboard; phones stay signed in.
 - **Forgotten passwords:** you reset members' passwords in the app; the README has the SQL to
   reset yours.
 
-## 14. Risks
+## 15. Risks
 
 | Risk | Plan |
 |---|---|
+| GitHub keeps refusing to build | Build on your own computer (README step 6, option B) |
 | The first Android build fails | Fix it from the build log |
+| Shrinking the APK removes something the app needs | The phone test (phase 4) would show it; shrinking can be turned off in `app/app.json` |
 | You lose the signing key | Updates can't install over the old app, so keep two copies |
 | The database fills up (500 MB) | Storage meter, 25 MB per-file limit, delete old files |
 | The project pauses after a week unused | Restore it in the dashboard |
 | Background notifications arrive late | They're instant while the app is open; free Firebase push could be added later |
 | The iOS look feels unfamiliar to Android users | The Android back gesture still works everywhere; adjust after the pilot |
 
-## 15. Possible later additions (not built)
+## 16. Possible later additions (not built)
 
 - Instant notifications while the app is closed, using Firebase Cloud Messaging (free, needs a
   Firebase project)
@@ -274,7 +328,7 @@ The times are rough estimates.
 - Exporting history to a spreadsheet
 - A fifth function; the per-person switches make that straightforward
 
-## 16. Decisions needed from you
+## 17. Decisions needed from you
 
 1. **Smart lock:** should an approval open a lock, or is a notification enough?
 2. **Changes before the pilot:** anything to add or change in the forms, time limits or reminders?

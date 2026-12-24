@@ -4,25 +4,33 @@
 // The newest sign-in wins: when the account signs in on another phone, this
 // phone loses access at once and is signed out at the next check (every
 // minute while the app is open, and whenever it comes back to the screen).
+//
+// The app opens with what it showed last and asks the server at the same time,
+// so opening it does not wait for the network.
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
+import { rpc, withRetry } from './api';
 import { stopBackgroundChecks } from './background';
 import { normalizeUsername, USERNAME_PATTERN, usernameToEmail } from './config';
 import { getDeviceId, getDeviceName } from './device';
-import { AppError, NETWORK_MESSAGE, toAppError } from './errors';
+import { AppError, errorMessage, NETWORK_MESSAGE, toAppError } from './errors';
 import { clearFileCache } from './files';
 import { clearWatermark, resetWatermark } from './inbox-sync';
+import { forgetVisit, saveVisit, takeVisit } from './last-visit';
 import { clearShownNotifications } from './notify';
+import { clearPhotoCache } from './photo-cache';
 import { queryClient } from './query';
-import { supabase } from './supabase';
+import { forgetSignIn, supabase } from './supabase';
 import type { Profile } from './types';
 
 export type SessionState =
   | { status: 'loading' }
   | { status: 'signed_out'; notice: string | null }
   | { status: 'offline'; message: string }
-  | { status: 'signed_in'; profile: Profile };
+  // checked: the server has confirmed it since the app was opened.
+  | { status: 'signed_in'; profile: Profile; checked: boolean };
 
 interface SessionValue {
   state: SessionState;
@@ -40,6 +48,7 @@ const DISABLED = 'This account has been disabled. Please contact the owner.';
 const ENDED =
   'You were signed out. This happens when your account signs in on another phone or the owner signs you out.';
 
+// The answers that end the sign-in on this phone.
 const NOTICES: Record<string, string> = {
   session_replaced: REPLACED,
   replaced: REPLACED,
@@ -49,6 +58,8 @@ const NOTICES: Record<string, string> = {
   disabled: DISABLED,
   no_profile: 'This account is not set up for Pizzicato.',
   signed_out: ENDED,
+  not_signed_in: ENDED,
+  session_expired: 'Your session ended. Please sign in again.',
 };
 
 function timezone(): string | null {
@@ -59,83 +70,133 @@ function timezone(): string | null {
   }
 }
 
-async function registerDevice(): Promise<Profile> {
-  const { data, error } = await supabase.rpc('register_device', {
+const registerDevice = async () =>
+  rpc<Profile>('register_device', {
     p_device_id: await getDeviceId(),
     p_device_name: getDeviceName(),
     p_timezone: timezone(),
   });
-  if (error) throw toAppError(error);
-  return data as Profile;
-}
 
 async function clearLocalData(): Promise<void> {
   queryClient.clear();
-  await Promise.allSettled([clearFileCache(), clearWatermark(), clearShownNotifications(), stopBackgroundChecks()]);
+  forgetVisit();
+  await Promise.allSettled([
+    clearFileCache(),
+    clearPhotoCache(),
+    clearWatermark(),
+    clearShownNotifications(),
+    stopBackgroundChecks(),
+  ]);
 }
-
-type SavedSession = Awaited<ReturnType<typeof supabase.auth.getSession>>;
 
 const SessionContext = createContext<SessionValue | null>(null);
 
+const same = (a: Profile, b: Profile) => JSON.stringify(a) === JSON.stringify(b);
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function opening(): SessionState {
+  const profile = takeVisit();
+  return profile ? { status: 'signed_in', profile, checked: false } : { status: 'loading' };
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<SessionState>({ status: 'loading' });
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [state, setState] = useState<SessionState>(opening);
+  const [profile, setProfile] = useState<Profile | null>(state.status === 'signed_in' ? state.profile : null);
   const stateRef = useRef<SessionState>(state);
   const endingRef = useRef(false);
+  // Counts sign-outs: an answer that arrives after one is too late to matter.
+  const endsRef = useRef(0);
+  const offlineRef = useRef(false);
 
-  useEffect(() => {
-    stateRef.current = state;
-  }, [state]);
-
-  const signedIn = useCallback((next: Profile) => {
-    setProfile(next);
-    setState((prev) =>
-      prev.status === 'signed_in' && JSON.stringify(prev.profile) === JSON.stringify(next)
-        ? prev
-        : { status: 'signed_in', profile: next },
-    );
+  const show = useCallback((next: SessionState) => {
+    stateRef.current = next;
+    setState(next);
   }, []);
 
-  const end = useCallback(async (notice: string | null, releaseDevice: boolean) => {
-    if (endingRef.current) return;
-    endingRef.current = true;
-    try {
-      if (releaseDevice) await supabase.rpc('release_device');
-    } catch {
-      // Signing out works without the server.
-    }
-    try {
-      await supabase.auth.signOut({ scope: 'local' });
-    } catch {
-      // Already signed out.
-    }
-    await clearLocalData();
-    endingRef.current = false;
-    setState({ status: 'signed_out', notice });
-  }, []);
+  const signedIn = useCallback(
+    (next: Profile) => {
+      const now = stateRef.current;
+      const known = now.status === 'signed_in' && same(now.profile, next) ? now.profile : next;
+      setProfile(known);
+      if (now.status !== 'signed_in' || !now.checked || now.profile !== known) {
+        show({ status: 'signed_in', profile: known, checked: true });
+      }
+      // The connection is back: load what could not be loaded before.
+      if (offlineRef.current) void queryClient.invalidateQueries();
+      offlineRef.current = false;
+    },
+    [show],
+  );
 
-  // Decides what to show from the sign-in saved on this phone.
-  const resume = useCallback(async ({ data, error }: SavedSession) => {
-    if (!data.session) {
-      if (error && toAppError(error).code === 'network') setState({ status: 'offline', message: NETWORK_MESSAGE });
-      else setState({ status: 'signed_out', notice: null });
-      return;
-    }
+  const end = useCallback(
+    async (notice: string | null, releaseDevice: boolean) => {
+      if (endingRef.current) return;
+      endingRef.current = true;
+      endsRef.current += 1;
+      // Signing out works without the server, so it does not wait long for it.
+      // A call that is still waiting then must not release the next sign-in.
+      if (releaseDevice) {
+        const release = supabase.rpc('release_device').abortSignal(AbortSignal.timeout(3000));
+        await Promise.race([release, wait(3000)]).catch(() => undefined);
+      }
+      await forgetSignIn().catch(() => undefined);
+      await clearLocalData();
+      endingRef.current = false;
+      show({ status: 'signed_out', notice });
+    },
+    [show],
+  );
+
+  // Without the server, what was saved stays on the screen.
+  const offline = useCallback(
+    (message = NETWORK_MESSAGE) => {
+      offlineRef.current = true;
+      if (stateRef.current.status !== 'signed_in') show({ status: 'offline', message });
+    },
+    [show],
+  );
+
+  // Only a clear refusal ends the sign-in. Anything else may be over in a minute.
+  const failed = useCallback(
+    async ({ code, message }: AppError) => {
+      if (NOTICES[code]) await end(NOTICES[code], false);
+      else offline(message);
+    },
+    [end, offline],
+  );
+
+  // Makes this phone the account's device, or signs out if it no longer is.
+  const register = useCallback(async () => {
+    const ends = endsRef.current;
     try {
-      signedIn(await registerDevice());
+      const next = await withRetry(registerDevice);
+      if (endsRef.current === ends) signedIn(next);
     } catch (e) {
-      const err = toAppError(e);
-      if (err.code === 'network') setState({ status: 'offline', message: err.message });
-      else await end(NOTICES[err.code] ?? err.message, false);
+      if (endsRef.current === ends) await failed(toAppError(e));
     }
-  }, [end, signedIn]);
+  }, [failed, signedIn]);
 
-  const load = useCallback(() => {
-    void supabase.auth.getSession().then(resume, () => setState({ status: 'offline', message: NETWORK_MESSAGE }));
-  }, [resume]);
+  // Continues with the sign-in saved on this phone.
+  const load = useCallback(async () => {
+    const ends = endsRef.current;
+    const saved = await supabase.auth.getSession().catch(() => null);
+    if (endsRef.current !== ends) return;
+    if (saved?.data.session) await register();
+    else if (!saved) offline();
+    // Still signed in, but the sign-in could not be renewed.
+    else if (isAuthRetryableFetchError(saved.error)) offline(errorMessage(saved.error));
+    else if (saved.error || stateRef.current.status === 'signed_in') await end(ENDED, false);
+    else show({ status: 'signed_out', notice: null });
+  }, [end, offline, register, show]);
 
-  useEffect(load, [load]);
+  useEffect(() => void load(), [load]);
+
+  // An empty screen does not wait as long as a request may take.
+  useEffect(() => {
+    if (state.status !== 'loading') return;
+    const timer = setTimeout(offline, 8000);
+    return () => clearTimeout(timer);
+  }, [state, offline]);
 
   // The sign-in service ended the session (another phone signed in).
   useEffect(() => {
@@ -148,42 +209,44 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const check = useCallback(async () => {
     if (stateRef.current.status !== 'signed_in' || endingRef.current) return;
-    const { data, error } = await supabase.rpc('whoami');
-    if (error) return; // offline: check again later
+    const ends = endsRef.current;
+    const { data, error, status } = await supabase.rpc('whoami');
+    if (endsRef.current !== ends) return;
+    if (error) return failed(toAppError(error, status));
     const result = data as { status: string; profile?: Profile; device_name?: string | null };
-    if (result.status === 'ok' && result.profile) {
-      signedIn(result.profile);
-      return;
-    }
-    if (result.status === 'unregistered') {
-      try {
-        signedIn(await registerDevice());
-      } catch (e) {
-        const err = toAppError(e);
-        if (err.code !== 'network') await end(NOTICES[err.code] ?? err.message, false);
-      }
-      return;
-    }
-    if (result.status === 'replaced' && result.device_name) {
+    if (result.status === 'ok' && result.profile) signedIn(result.profile);
+    else if (result.status === 'unregistered') await register();
+    else if (result.status === 'replaced' && result.device_name) {
       await end(`Your account was signed in on another phone (${result.device_name}), so you were signed out here.`, false);
-      return;
-    }
-    await end(NOTICES[result.status] ?? ENDED, false);
-  }, [end, signedIn]);
+    } else await end(NOTICES[result.status] ?? ENDED, false);
+  }, [end, failed, register, signedIn]);
 
+  // Every minute, and every 15 seconds while there is no connection.
   useEffect(() => {
-    if (state.status !== 'signed_in') return;
+    const again = { signed_in: check, offline: load, loading: null, signed_out: null }[state.status];
+    if (!again) return;
+    let turns = 0;
     const timer = setInterval(() => {
-      if (AppState.currentState === 'active') void check();
-    }, 60_000);
+      turns += 1;
+      if (AppState.currentState === 'active' && (offlineRef.current || turns % 4 === 0)) void again();
+    }, 15_000);
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active') void check();
+      if (next === 'active') void again();
     });
     return () => {
       clearInterval(timer);
       subscription.remove();
     };
-  }, [state.status, check]);
+  }, [state.status, check, load]);
+
+  // Keep what is on the screen for the next start.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      const now = stateRef.current;
+      if (next !== 'active' && now.status === 'signed_in' && !endingRef.current) saveVisit(now.profile);
+    });
+    return () => subscription.remove();
+  }, []);
 
   const signIn = useCallback(
     async (username: string, password: string) => {
@@ -200,7 +263,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         signedIn(next);
       } catch (e) {
         endingRef.current = true;
-        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        await forgetSignIn().catch(() => undefined);
         endingRef.current = false;
         throw toAppError(e);
       }
@@ -214,8 +277,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     signIn,
     signOut: () => end(null, true),
     retry: () => {
-      setState({ status: 'loading' });
-      load();
+      show({ status: 'loading' });
+      void load();
     },
     checkNow: () => void check(),
   };

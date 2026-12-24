@@ -141,7 +141,9 @@ that every React Native project shares, and the file name ends in `-test`. Phone
 uninstall a test build before they can install one signed with your key.
 
 Each build uses free GitHub Actions minutes. Private repositories get a monthly allowance on the
-free plan, which is plenty for occasional builds.
+free plan, which is plenty for occasional builds. If GitHub says that the job was not started
+because of payments or the spending limit, look at **Billing & plans** in your GitHub account's
+settings, or use option B.
 
 #### Your signing key
 
@@ -248,8 +250,10 @@ is also listed under the bell button at the top of each tab.
 - **Storage**: 500 MB for the whole database, shared files included. Each file can be up to 25 MB.
   Good for documents and photos, not for video.
 - **Inactivity**: Supabase pauses free projects that go unused for about a week. If that happens,
-  open the project in the dashboard and restore it; nothing is lost.
-- **Updates**: there is no app store, so you send new APKs yourself.
+  open the project in the dashboard and restore it; nothing is lost. Until then the app says that
+  the server is not answering, and phones stay signed in.
+- **Updates**: there is no app store, so you send new APKs yourself. If a new version added files to
+  `supabase/migrations/`, run `npx supabase db push` first.
 
 Check [supabase.com/pricing](https://supabase.com/pricing) for the current Free plan limits.
 
@@ -258,7 +262,7 @@ Check [supabase.com/pricing](https://supabase.com/pricing) for the current Free 
 | Folder | What is in it |
 | --- | --- |
 | `app/src/app` | The screens (Expo Router: every file is a screen; `_layout.tsx` files hold the navigation) |
-| `app/src/lib` | Sign-in and the one-phone rule (`session.tsx`), server calls (`api.ts`), files, notifications |
+| `app/src/lib` | Sign-in and the one-phone rule (`session.tsx`), server calls (`api.ts`), what is kept on the phone (`last-visit.ts`, `photo-cache.ts`), files, notifications |
 | `app/src/ui` | The iOS-style design kit: colors and type, lists, buttons, switches, date and time pickers, alerts, sheets, the tab bar |
 | `app/src/components` | Shared pieces of the screens |
 | `supabase/migrations` | The whole database: tables, security rules and functions |
@@ -301,5 +305,8 @@ Chromium installed.
   sharing, each time someone views your location, sign-ins and account changes.
 - A signed-out or replaced phone keeps no access, even while its old sign-in token has not
   expired.
+- Each phone keeps the sign-in, the main lists, item photos it has shown and files that were opened,
+  in the app's private storage, so that it opens quickly. Signing out deletes all of it. The owner's
+  location is never kept there.
 - The secret key is only used inside Supabase (by the `admin-accounts` function). The app carries
   only the publishable key.

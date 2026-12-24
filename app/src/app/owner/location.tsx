@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Pressable } from 'react-native';
 
@@ -14,17 +14,18 @@ import {
   revokeLocationAccess,
   setOwnerLocation,
 } from '@/lib/api';
-import { errorMessage } from '@/lib/errors';
+import { attempt } from '@/lib/attempt';
 import { fmtDateTime, fmtTimeLeft } from '@/lib/format';
+import { useScreenQuery } from '@/lib/query';
 import type { SavedPlace } from '@/lib/types';
-import { Button, confirm, Icon, ListRow, ListSection, QueryView, Screen, toast, useColors } from '@/ui';
+import { Button, confirm, Icon, ListRow, ListSection, QueryView, Screen, useColors } from '@/ui';
 
 export default function OwnerLocation() {
   const c = useColors();
   const queryClient = useQueryClient();
-  const location = useQuery({ queryKey: keys.location, queryFn: getOwnerLocation });
-  const shares = useQuery({ queryKey: keys.active('location'), queryFn: () => listActive('location') });
-  const places = useQuery({ queryKey: keys.places, queryFn: listSavedPlaces });
+  const location = useScreenQuery({ queryKey: keys.location, queryFn: getOwnerLocation });
+  const shares = useScreenQuery({ queryKey: keys.active('location'), queryFn: () => listActive('location') });
+  const places = useScreenQuery({ queryKey: keys.places, queryFn: listSavedPlaces });
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: keys.location });
@@ -33,14 +34,8 @@ export default function OwnerLocation() {
   };
 
   const act = async (work: () => Promise<unknown>, done: string) => {
-    try {
-      await work();
-      toast(done);
-    } catch (e) {
-      toast(errorMessage(e));
-    } finally {
-      refresh();
-    }
+    await attempt(work, done);
+    refresh();
   };
 
   const sharePlace = (p: SavedPlace) =>
@@ -52,17 +47,7 @@ export default function OwnerLocation() {
   const current = location.data && 'location' in location.data ? location.data.location : null;
 
   return (
-    <Screen
-      largeTitle="Location"
-      tabs
-      headerRight={<HeaderActions />}
-      refreshing={location.isRefetching || shares.isRefetching}
-      onRefresh={() => {
-        void location.refetch();
-        void shares.refetch();
-        void places.refetch();
-      }}
-    >
+    <Screen largeTitle="Location" tabs headerRight={<HeaderActions />} shows={[location, shares, places]}>
       <QueryView query={location}>
         {() =>
           current ? (

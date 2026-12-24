@@ -1,12 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
 import { keys, unreadCount } from '@/lib/api';
+import { useScreenQuery } from '@/lib/query';
 import { HeaderButtonGroup } from '@/ui';
 
 // Notifications and settings, at the top of every tab.
 export function HeaderActions() {
-  const unread = useQuery({ queryKey: keys.unread, queryFn: unreadCount, refetchInterval: 60_000 });
+  const unread = useScreenQuery({ queryKey: keys.unread, queryFn: unreadCount });
   const count = unread.data ?? 0;
   return (
     <HeaderButtonGroup

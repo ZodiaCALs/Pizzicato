@@ -1,59 +1,63 @@
 // Keeps screens current: live updates from the database while the app is
 // open, plus a check every minute in case the live connection drops.
-import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
-import { keys } from './api';
+import { keys } from './keys';
 import { showNewNotifications } from './notify';
+import { queryClient } from './query';
 import { supabase } from './supabase';
 
 export function useLiveUpdates(userId: string): void {
-  const queryClient = useQueryClient();
-
   useEffect(() => {
-    const refreshNews = () => {
-      void queryClient.invalidateQueries({ queryKey: keys.notifications });
-      void queryClient.invalidateQueries({ queryKey: keys.requests });
+    let soon: ReturnType<typeof setTimeout> | null = null;
+    // One action often changes several rows, so wait a moment and load once.
+    const refresh = () => {
+      if (soon) return;
+      soon = setTimeout(() => {
+        soon = null;
+        for (const queryKey of [keys.notifications, keys.requests, keys.location]) {
+          void queryClient.invalidateQueries({ queryKey });
+        }
+      }, 250);
     };
-    const deliver = () => {
-      showNewNotifications()
-        .then((count) => {
-          if (count > 0) refreshNews();
-        })
-        .catch(() => undefined);
+    // Shows what is new as phone notifications.
+    const deliver = async () => (await showNewNotifications().catch(() => 0)) > 0;
+    const checkForNews = async () => {
+      if (await deliver()) refresh();
     };
 
+    let joined = false;
     const channel = supabase
       .channel(`pizzicato-${userId}`)
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
         () => {
-          refreshNews();
-          deliver();
+          refresh();
+          void deliver();
         },
       )
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, () => {
-        void queryClient.invalidateQueries({ queryKey: keys.requests });
-      })
-      .subscribe();
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, refresh)
+      .subscribe((status) => {
+        if (status !== 'SUBSCRIBED') return;
+        if (joined) refresh(); // changes may have been missed while the connection was down
+        joined = true;
+      });
 
-    deliver();
+    void deliver();
     const timer = setInterval(() => {
-      if (AppState.currentState === 'active') deliver();
+      if (AppState.currentState === 'active') void checkForNews();
     }, 60_000);
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active') {
-        deliver();
-        void queryClient.invalidateQueries({ queryKey: keys.unread });
-      }
+      if (next === 'active') void checkForNews();
     });
 
     return () => {
+      if (soon) clearTimeout(soon);
       clearInterval(timer);
       subscription.remove();
       void supabase.removeChannel(channel);
     };
-  }, [userId, queryClient]);
+  }, [userId]);
 }

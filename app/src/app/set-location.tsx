@@ -1,12 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { addSavedPlace, getOwnerLocation, keys, listSavedPlaces, setOwnerLocation } from '@/lib/api';
-import { AppError, errorMessage } from '@/lib/errors';
+import { attempt } from '@/lib/attempt';
+import { AppError } from '@/lib/errors';
 import { currentPlace, findCoordinates } from '@/lib/geo';
 import { parseCoordinate } from '@/lib/places';
+import { useScreenQuery } from '@/lib/query';
 import type { Place, SharedLocation } from '@/lib/types';
 import {
   FieldRow,
@@ -26,7 +28,7 @@ import {
 } from '@/ui';
 
 export default function SetLocationScreen() {
-  const current = useQuery({ queryKey: keys.location, queryFn: getOwnerLocation });
+  const current = useScreenQuery({ queryKey: keys.location, queryFn: getOwnerLocation });
   if (current.isPending) {
     return (
       <Screen title="Your Location" modal scroll={false}>
@@ -41,7 +43,7 @@ export default function SetLocationScreen() {
 function LocationForm({ initial }: { initial: SharedLocation | null }) {
   const c = useColors();
   const queryClient = useQueryClient();
-  const places = useQuery({ queryKey: keys.places, queryFn: listSavedPlaces });
+  const places = useScreenQuery({ queryKey: keys.places, queryFn: listSavedPlaces });
   const [label, setLabel] = useState(initial?.label ?? '');
   const [address, setAddress] = useState(initial?.address ?? '');
   const [latitude, setLatitude] = useState(initial?.latitude?.toString() ?? '');
@@ -59,24 +61,16 @@ function LocationForm({ initial }: { initial: SharedLocation | null }) {
 
   const fillFromGps = async () => {
     setLocating(true);
-    try {
-      fill(await currentPlace());
-    } catch (e) {
-      toast(errorMessage(e));
-    } finally {
-      setLocating(false);
-    }
+    await attempt(async () => fill(await currentPlace()));
+    setLocating(false);
   };
 
-  const lookUp = async () => {
-    try {
+  const lookUp = () =>
+    attempt(async () => {
       const found = await findCoordinates(address);
       setLatitude(String(found.latitude));
       setLongitude(String(found.longitude));
-    } catch (e) {
-      toast(errorMessage(e));
-    }
-  };
+    });
 
   const save = useMutation({
     mutationFn: async () => {

@@ -1,12 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { MemberRows } from '@/components/pickers';
 import { keys, listAccounts, listFileViews, listGrants, revokeGrant, shareWith } from '@/lib/api';
-import { errorMessage } from '@/lib/errors';
+import { attempt } from '@/lib/attempt';
 import { addMinutes, fmtAgo, fmtDateTime, nextFullHour } from '@/lib/format';
+import { useScreenQuery } from '@/lib/query';
 import {
   Button,
   confirm,
@@ -36,9 +37,9 @@ export default function ShareScreen() {
   const params = useLocalSearchParams<{ folderId?: string; fileId?: string; name?: string }>();
   const target = params.folderId ? { folderId: params.folderId } : { fileId: params.fileId ?? '' };
   const targetId = params.folderId ?? params.fileId ?? '';
-  const grants = useQuery({ queryKey: keys.grants(targetId), queryFn: () => listGrants(target) });
-  const members = useQuery({ queryKey: keys.accounts, queryFn: listAccounts });
-  const views = useQuery({ queryKey: keys.views(targetId), queryFn: () => listFileViews(targetId), enabled: Boolean(params.fileId) });
+  const grants = useScreenQuery({ queryKey: keys.grants(targetId), queryFn: () => listGrants(target) });
+  const members = useScreenQuery({ queryKey: keys.accounts, queryFn: listAccounts });
+  const views = useScreenQuery({ queryKey: keys.views(targetId), queryFn: () => listFileViews(targetId), enabled: Boolean(params.fileId) });
   const [selected, setSelected] = useState<string[]>([]);
   const [ends, setEnds] = useState<Ends>('never');
   const [until, setUntil] = useState(() => addMinutes(nextFullHour(), 7 * 1440));
@@ -63,14 +64,8 @@ export default function ShareScreen() {
 
   const unshare = async (id: string, who: string) => {
     if (!(await confirm('Stop Sharing?', `${who} will no longer see it.`, 'Stop'))) return;
-    try {
-      await revokeGrant(id);
-      toast('Stopped sharing');
-    } catch (e) {
-      toast(errorMessage(e));
-    } finally {
-      refresh();
-    }
+    await attempt(() => revokeGrant(id), 'Stopped sharing');
+    refresh();
   };
 
   return (
