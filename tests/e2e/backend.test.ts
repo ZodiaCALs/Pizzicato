@@ -163,6 +163,25 @@ describe("accounts and devices", () => {
     BOB.password = "bob-password-2";
   });
 
+  it("frees the device and ends the session when a member signs out", async () => {
+    const phone = await signIn(BOB.username, BOB.password);
+    assert.equal((await rpc(phone, "whoami")).status, "ok");
+    await rpc(phone, "release_device");
+
+    const { data: devices } = await admin.from("device_sessions").select("user_id").eq("user_id", bobId);
+    assert.deepEqual(devices, []);
+    // The signed-out token sees nothing, cannot register again and cannot refresh.
+    const { data: rows } = await phone.client.from("requests").select("id");
+    assert.deepEqual(rows, []);
+    assert.equal(await rpcError(phone, "register_device", { p_device_id: phone.deviceId }), "signed_out");
+    const { error: refreshError } = await phone.client.auth.refreshSession();
+    assert.ok(refreshError, "a signed-out phone should not be able to refresh");
+
+    // Signing in again works as usual.
+    bob = await signIn(BOB.username, BOB.password);
+    assert.equal((await rpc(bob, "whoami")).status, "ok");
+  });
+
   it("updates names and functions", async () => {
     await rpc(owner, "owner_update_account", { p_user_id: bobId, p_display_name: "Bob B." });
     const { data } = await admin.from("profiles").select("display_name, features").eq("id", bobId).single();

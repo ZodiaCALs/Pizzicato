@@ -8,7 +8,8 @@
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
     "test:e2e": "node --test --experimental-strip-types --test-concurrency=1 tests/e2e/*.test.ts",
-    "test": "supabase db reset && npm run test:e2e"
+    "test": "supabase db reset && npm run test:e2e",
+    "test:web": "node tests/web/smoke.cjs"
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.121.0",

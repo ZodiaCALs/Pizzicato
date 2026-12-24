@@ -1,0 +1,623 @@
+// Everything the app reads and writes. Members only read through the
+// database's row level security and write through its functions.
+import { supabase } from './supabase';
+import { AppError, toAppError } from './errors';
+import type {
+  Account,
+  AppNotification,
+  Feature,
+  FileGrant,
+  FileRow,
+  Folder,
+  Item,
+  MovedItem,
+  OwnerLocationResult,
+  Place,
+  RequestKind,
+  RequestRow,
+  Room,
+  SavedPlace,
+  StorageUsage,
+} from './types';
+
+type Result<T> = { data: T | null; error: unknown };
+
+async function run<T>(query: PromiseLike<Result<unknown>>): Promise<T> {
+  const { data, error } = await query;
+  if (error) throw toAppError(error);
+  return data as T;
+}
+
+export async function rpc<T = null>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  return run<T>(supabase.rpc(fn, args));
+}
+
+// Retries a step of a file transfer when the connection drops for a moment.
+export async function withRetry<T>(step: () => Promise<T>, attempts = 3): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await step();
+    } catch (error) {
+      const appError = toAppError(error);
+      if (appError.code !== 'network' || attempt >= attempts) throw appError;
+      await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+    }
+  }
+}
+
+// One-to-one embeds arrive as an object; accept a one-element list as well.
+function one<T>(value: T | T[] | null | undefined): T | null {
+  if (Array.isArray(value)) return value[0] ?? null;
+  return value ?? null;
+}
+
+const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
+const clean = (text: string | null | undefined) => {
+  const t = (text ?? '').trim();
+  return t ? t : null;
+};
+
+export const keys = {
+  requests: ['requests'] as const,
+  myRequests: ['requests', 'mine'] as const,
+  inbox: (filter: InboxFilter) => ['requests', 'inbox', filter] as const,
+  request: (id: string) => ['requests', 'one', id] as const,
+  active: (kind: RequestKind) => ['requests', 'active', kind] as const,
+  memberRequests: (userId: string) => ['requests', 'member', userId] as const,
+  rooms: ['rooms'] as const,
+  room: (id: string) => ['rooms', id] as const,
+  busy: (roomId: string, from: string, until: string) => ['rooms', 'busy', roomId, from, until] as const,
+  items: ['items'] as const,
+  item: (id: string) => ['items', id] as const,
+  availability: (id: string, from: string, until: string) => ['items', 'availability', id, from, until] as const,
+  photo: (itemId: string, version: string) => ['photo', itemId, version] as const,
+  files: ['files'] as const,
+  folder: (id: string | null) => ['files', 'folder', id ?? 'root'] as const,
+  folderInfo: (id: string) => ['files', 'info', id] as const,
+  shared: ['files', 'shared'] as const,
+  grants: (targetId: string) => ['files', 'grants', targetId] as const,
+  views: (fileId: string) => ['files', 'views', fileId] as const,
+  usage: ['files', 'usage'] as const,
+  location: ['location'] as const,
+  places: ['places'] as const,
+  accounts: ['accounts'] as const,
+  account: (id: string) => ['accounts', id] as const,
+  notifications: ['notifications'] as const,
+  unread: ['notifications', 'unread'] as const,
+  settings: ['settings'] as const,
+};
+
+// ---------------------------------------------------------------------------
+// Requests
+// ---------------------------------------------------------------------------
+
+const REQUEST_FIELDS = '*, requester:profiles!requester_id(display_name, username)';
+const ROOM = 'room:room_requests(*)';
+const LOCATION = 'location:location_requests(*)';
+const RENTAL = 'rental:rental_requests(*)';
+const REQUEST_SELECT = `${REQUEST_FIELDS}, ${ROOM}, ${LOCATION}, ${RENTAL}`;
+
+function normalizeRequest(row: Record<string, unknown>): RequestRow {
+  const room = one(row.room as RequestRow['room']);
+  return {
+    ...(row as unknown as RequestRow),
+    requester: one(row.requester as RequestRow['requester']),
+    room: room ? { ...room, items_moved: Array.isArray(room.items_moved) ? room.items_moved : [] } : null,
+    location: one(row.location as RequestRow['location']),
+    rental: one(row.rental as RequestRow['rental']),
+  };
+}
+
+export type InboxFilter = 'pending' | 'approved' | 'all';
+
+export async function listMyRequests(userId: string): Promise<RequestRow[]> {
+  const rows = await run<Record<string, unknown>[]>(
+    supabase
+      .from('requests')
+      .select(REQUEST_SELECT)
+      .eq('requester_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(100),
+  );
+  return rows.map(normalizeRequest);
+}
+
+export async function listMemberRequests(userId: string): Promise<RequestRow[]> {
+  const rows = await run<Record<string, unknown>[]>(
+    supabase
+      .from('requests')
+      .select(REQUEST_SELECT)
+      .eq('requester_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(20),
+  );
+  return rows.map(normalizeRequest);
+}
+
+export async function listInbox(filter: InboxFilter): Promise<RequestRow[]> {
+  let query = supabase.from('requests').select(REQUEST_SELECT);
+  if (filter !== 'all') query = query.eq('status', filter);
+  const ordered =
+    filter === 'pending'
+      ? query.order('created_at', { ascending: true })
+      : query.order(filter === 'approved' ? 'decided_at' : 'created_at', { ascending: false });
+  const rows = await run<Record<string, unknown>[]>(ordered.limit(200));
+  return rows.map(normalizeRequest);
+}
+
+export async function getRequest(id: string): Promise<RequestRow | null> {
+  const row = await run<Record<string, unknown> | null>(
+    supabase.from('requests').select(REQUEST_SELECT).eq('id', id).maybeSingle(),
+  );
+  return row ? normalizeRequest(row) : null;
+}
+
+// Approved requests still in effect: visits not over, rentals not returned,
+// location shares not ended. Sorted by what happens next.
+export async function listActive(kind: RequestKind): Promise<RequestRow[]> {
+  const now = new Date().toISOString();
+  const base = supabase.from('requests');
+  let rows: Record<string, unknown>[];
+  if (kind === 'room') {
+    rows = await run(
+      base
+        .select(`${REQUEST_FIELDS}, room:room_requests!inner(*)`)
+        .eq('kind', 'room')
+        .eq('status', 'approved')
+        .gt('room.unlock_until', now)
+        .limit(200),
+    );
+  } else if (kind === 'rental') {
+    rows = await run(
+      base
+        .select(`${REQUEST_FIELDS}, rental:rental_requests!inner(*)`)
+        .eq('kind', 'rental')
+        .eq('status', 'approved')
+        .is('rental.returned_at', null)
+        .limit(200),
+    );
+  } else {
+    rows = await run(
+      base
+        .select(`${REQUEST_FIELDS}, location:location_requests!inner(*)`)
+        .eq('kind', 'location')
+        .eq('status', 'approved')
+        .gt('location.access_until', now)
+        .limit(200),
+    );
+  }
+  const list = rows.map(normalizeRequest);
+  const at = (r: RequestRow) =>
+    Date.parse(r.room?.unlock_from ?? r.rental?.return_at ?? r.location?.access_until ?? r.created_at);
+  return list.sort((a, b) => at(a) - at(b));
+}
+
+export const rejectRequest = (id: string, reason: string) =>
+  rpc('reject_request', { p_request_id: id, p_reason: reason });
+
+export const cancelRequest = (id: string) => rpc('cancel_request', { p_request_id: id });
+
+// ---------------------------------------------------------------------------
+// Rooms
+// ---------------------------------------------------------------------------
+
+export async function listRooms(includeInactive: boolean): Promise<Room[]> {
+  let query = supabase.from('rooms').select('*');
+  if (!includeInactive) query = query.eq('is_active', true);
+  return run(query.order('name'));
+}
+
+export async function getRoom(id: string): Promise<Room | null> {
+  return run(supabase.from('rooms').select('*').eq('id', id).maybeSingle());
+}
+
+export interface RoomInput {
+  name: string;
+  description: string;
+  capacity: number | null;
+  is_active: boolean;
+}
+
+export async function saveRoom(id: string | null, input: RoomInput): Promise<Room> {
+  const values = {
+    name: input.name.trim(),
+    description: clean(input.description),
+    capacity: input.capacity,
+    is_active: input.is_active,
+  };
+  const query = id ? supabase.from('rooms').update(values).eq('id', id) : supabase.from('rooms').insert(values);
+  return run(query.select().single());
+}
+
+export const deleteRoom = (id: string) => run(supabase.from('rooms').delete().eq('id', id));
+
+export interface BusySlot {
+  unlock_from: string;
+  unlock_until: string;
+}
+
+export const roomBusySlots = (roomId: string, from: Date, until: Date) =>
+  rpc<BusySlot[]>('room_busy_slots', { p_room_id: roomId, p_from: iso(from), p_until: iso(until) });
+
+export interface RoomConflict extends BusySlot {
+  request_id: string;
+  requester_name: string;
+}
+
+export const roomConflicts = (roomId: string, from: Date, until: Date, excludeId: string) =>
+  rpc<RoomConflict[]>('room_conflicts', {
+    p_room_id: roomId,
+    p_from: iso(from),
+    p_until: iso(until),
+    p_exclude_request_id: excludeId,
+  });
+
+export interface RoomRequestInput {
+  roomId: string;
+  startsAt: Date;
+  endsAt: Date;
+  purpose: string;
+  visitorCount: number;
+  visitorNames: string;
+  itemsMoved: MovedItem[];
+}
+
+export const submitRoomRequest = (r: RoomRequestInput) =>
+  rpc<string>('submit_room_request', {
+    p_room_id: r.roomId,
+    p_starts_at: iso(r.startsAt),
+    p_ends_at: iso(r.endsAt),
+    p_purpose: r.purpose,
+    p_visitor_count: r.visitorCount,
+    p_visitor_names: clean(r.visitorNames),
+    p_items_moved: r.itemsMoved,
+  });
+
+export const approveRoomRequest = (id: string, from: Date, until: Date, message: string, force: boolean) =>
+  rpc('approve_room_request', {
+    p_request_id: id,
+    p_unlock_from: iso(from),
+    p_unlock_until: iso(until),
+    p_message: clean(message),
+    p_force: force,
+  });
+
+// ---------------------------------------------------------------------------
+// Items and rentals
+// ---------------------------------------------------------------------------
+
+const ITEM_SELECT = '*, available_now, photo:item_photos(updated_at)';
+
+function normalizeItem(row: Record<string, unknown>): Item {
+  return { ...(row as unknown as Item), photo: one(row.photo as Item['photo']) };
+}
+
+export async function listItems(includeHidden: boolean): Promise<Item[]> {
+  let query = supabase.from('items').select(ITEM_SELECT);
+  if (!includeHidden) query = query.eq('is_visible', true);
+  const rows = await run<Record<string, unknown>[]>(query.order('name'));
+  return rows.map(normalizeItem);
+}
+
+export async function getItem(id: string): Promise<Item | null> {
+  const row = await run<Record<string, unknown> | null>(
+    supabase.from('items').select(ITEM_SELECT).eq('id', id).maybeSingle(),
+  );
+  return row ? normalizeItem(row) : null;
+}
+
+export async function getItemPhoto(itemId: string): Promise<string | null> {
+  const row = await run<{ mime_type: string; data_base64: string } | null>(
+    supabase.from('item_photos').select('mime_type, data_base64').eq('item_id', itemId).maybeSingle(),
+  );
+  return row ? `data:${row.mime_type};base64,${row.data_base64}` : null;
+}
+
+export interface ItemInput {
+  name: string;
+  category: string;
+  description: string;
+  quantity: number;
+  rules: string;
+  is_visible: boolean;
+}
+
+export async function saveItem(id: string | null, input: ItemInput): Promise<string> {
+  const values = {
+    name: input.name.trim(),
+    category: clean(input.category),
+    description: clean(input.description),
+    quantity: input.quantity,
+    rules: clean(input.rules),
+    is_visible: input.is_visible,
+    updated_at: new Date().toISOString(),
+  };
+  const query = id ? supabase.from('items').update(values).eq('id', id) : supabase.from('items').insert(values);
+  const row = await run<{ id: string }>(query.select('id').single());
+  return row.id;
+}
+
+export const deleteItem = (id: string) => run(supabase.from('items').delete().eq('id', id));
+
+export const setItemPhoto = (itemId: string, base64: string, mimeType: string) =>
+  run(
+    supabase
+      .from('item_photos')
+      .upsert({ item_id: itemId, mime_type: mimeType, data_base64: base64, updated_at: new Date().toISOString() }),
+  );
+
+export const removeItemPhoto = (itemId: string) => run(supabase.from('item_photos').delete().eq('item_id', itemId));
+
+export const itemAvailability = (itemId: string, from: Date, until: Date) =>
+  rpc<number>('item_availability', { p_item_id: itemId, p_from: iso(from), p_until: iso(until) });
+
+export interface RentalInput {
+  itemId: string;
+  quantity: number;
+  pickupAt: Date;
+  returnAt: Date;
+  purpose: string;
+  agreedToRules: boolean;
+}
+
+export const submitRentalRequest = (r: RentalInput) =>
+  rpc<string>('submit_rental_request', {
+    p_item_id: r.itemId,
+    p_quantity: r.quantity,
+    p_pickup_at: iso(r.pickupAt),
+    p_return_at: iso(r.returnAt),
+    p_purpose: r.purpose,
+    p_agreed_to_rules: r.agreedToRules,
+  });
+
+export const approveRentalRequest = (id: string, message: string, force: boolean) =>
+  rpc('approve_rental_request', { p_request_id: id, p_message: clean(message), p_force: force });
+
+export const markPickedUp = (id: string) => rpc('mark_rental_picked_up', { p_request_id: id });
+
+export const markReturned = (id: string, note: string) =>
+  rpc('mark_rental_returned', { p_request_id: id, p_note: clean(note) });
+
+// ---------------------------------------------------------------------------
+// Location
+// ---------------------------------------------------------------------------
+
+export const getOwnerLocation = () => rpc<OwnerLocationResult>('get_owner_location');
+
+export const submitLocationRequest = (minutes: number, reason: string) =>
+  rpc<string>('submit_location_request', { p_minutes: minutes, p_reason: clean(reason) });
+
+export const approveLocationRequest = (id: string, minutes: number, message: string) =>
+  rpc('approve_location_request', { p_request_id: id, p_minutes: minutes, p_message: clean(message) });
+
+export const grantLocationAccess = (userId: string, minutes: number, message: string) =>
+  rpc<string>('grant_location_access', { p_user_id: userId, p_minutes: minutes, p_message: clean(message) });
+
+export const revokeLocationAccess = (requestId: string) =>
+  rpc('revoke_location_access', { p_request_id: requestId });
+
+export const setOwnerLocation = (place: Place & { note: string | null }) =>
+  rpc('set_owner_location', {
+    p_label: place.label.trim(),
+    p_address: clean(place.address),
+    p_latitude: place.latitude,
+    p_longitude: place.longitude,
+    p_note: clean(place.note),
+  });
+
+export const clearOwnerLocation = () => rpc('clear_owner_location');
+
+export const listSavedPlaces = () =>
+  run<SavedPlace[]>(supabase.from('saved_places').select('*').order('label'));
+
+export const addSavedPlace = (place: Place) =>
+  run(
+    supabase.from('saved_places').insert({
+      label: place.label.trim(),
+      address: clean(place.address),
+      latitude: place.latitude,
+      longitude: place.longitude,
+    }),
+  );
+
+export const deleteSavedPlace = (id: string) => run(supabase.from('saved_places').delete().eq('id', id));
+
+// ---------------------------------------------------------------------------
+// Files
+// ---------------------------------------------------------------------------
+
+export interface FolderListing {
+  folders: Folder[];
+  files: FileRow[];
+}
+
+export async function listFolder(folderId: string | null): Promise<FolderListing> {
+  const folders = supabase.from('folders').select('*');
+  const files = supabase.from('files').select('*');
+  const [folderRows, fileRows] = await Promise.all([
+    run<Folder[]>((folderId ? folders.eq('parent_id', folderId) : folders.is('parent_id', null)).order('name')),
+    run<FileRow[]>((folderId ? files.eq('folder_id', folderId) : files.is('folder_id', null)).order('name')),
+  ]);
+  return { folders: folderRows, files: fileRows };
+}
+
+export interface SharedListing {
+  folders: (Folder & { expires_at: string | null })[];
+  files: (FileRow & { expires_at: string | null })[];
+}
+
+export async function listSharedWithMe(userId: string): Promise<SharedListing> {
+  const grants = await run<{ expires_at: string | null; folder: unknown; file: unknown }[]>(
+    supabase
+      .from('file_grants')
+      .select('expires_at, folder:folders(*), file:files(*)')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false }),
+  );
+  const result: SharedListing = { folders: [], files: [] };
+  for (const g of grants) {
+    const folder = one(g.folder as Folder | null);
+    const file = one(g.file as FileRow | null);
+    if (folder) result.folders.push({ ...folder, expires_at: g.expires_at });
+    if (file?.is_complete) result.files.push({ ...file, expires_at: g.expires_at });
+  }
+  result.folders.sort((a, b) => a.name.localeCompare(b.name));
+  result.files.sort((a, b) => a.name.localeCompare(b.name));
+  return result;
+}
+
+export const getFolder = (id: string) =>
+  run<Folder | null>(supabase.from('folders').select('*').eq('id', id).maybeSingle());
+
+export const getFile = (id: string) =>
+  run<FileRow | null>(supabase.from('files').select('*').eq('id', id).maybeSingle());
+
+export const createFolder = (name: string, parentId: string | null) =>
+  rpc<string>('create_folder', { p_name: name, p_parent_id: parentId });
+
+export const renameFolder = (id: string, name: string) =>
+  run(supabase.from('folders').update({ name: name.trim() }).eq('id', id));
+
+export const deleteFolder = (id: string) => run(supabase.from('folders').delete().eq('id', id));
+
+export const renameFile = (id: string, name: string) =>
+  run(supabase.from('files').update({ name: name.trim() }).eq('id', id));
+
+export const deleteFile = (id: string) => run(supabase.from('files').delete().eq('id', id));
+
+export interface GrantWithUser extends FileGrant {
+  user: { display_name: string; username: string } | null;
+}
+
+export async function listGrants(target: { folderId?: string; fileId?: string }): Promise<GrantWithUser[]> {
+  const column = target.folderId ? 'folder_id' : 'file_id';
+  const rows = await run<Record<string, unknown>[]>(
+    supabase
+      .from('file_grants')
+      .select('*, user:profiles!user_id(display_name, username)')
+      .eq(column, target.folderId ?? target.fileId ?? '')
+      .order('created_at'),
+  );
+  return rows.map((r) => ({ ...(r as unknown as GrantWithUser), user: one(r.user as GrantWithUser['user']) }));
+}
+
+export const shareWith = (userIds: string[], target: { folderId?: string; fileId?: string }, until: Date | null) =>
+  rpc<number>('share_with', {
+    p_user_ids: userIds,
+    p_folder_id: target.folderId ?? null,
+    p_file_id: target.fileId ?? null,
+    p_expires_at: iso(until),
+  });
+
+export const revokeGrant = (id: string) => rpc('revoke_file_grant', { p_grant_id: id });
+
+export const storageUsage = () => rpc<StorageUsage>('storage_usage');
+
+export async function listFileViews(fileId: string): Promise<{ viewed_at: string; name: string }[]> {
+  const rows = await run<{ viewed_at: string; user: unknown }[]>(
+    supabase
+      .from('file_views')
+      .select('viewed_at, user:profiles!user_id(display_name)')
+      .eq('file_id', fileId)
+      .order('viewed_at', { ascending: false })
+      .limit(20),
+  );
+  return rows.map((r) => ({
+    viewed_at: r.viewed_at,
+    name: one(r.user as { display_name: string } | null)?.display_name ?? 'Someone',
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Accounts (owner)
+// ---------------------------------------------------------------------------
+
+const ACCOUNT_SELECT = '*, device:device_sessions(device_name, signed_in_at, last_seen_at)';
+
+function normalizeAccount(row: Record<string, unknown>): Account {
+  return {
+    ...(row as unknown as Account),
+    features: (row.features as Feature[] | null) ?? [],
+    device: one(row.device as Account['device']),
+  };
+}
+
+export async function listAccounts(): Promise<Account[]> {
+  const rows = await run<Record<string, unknown>[]>(
+    supabase.from('profiles').select(ACCOUNT_SELECT).order('role').order('display_name'),
+  );
+  return rows.map(normalizeAccount);
+}
+
+export async function getAccount(id: string): Promise<Account | null> {
+  const row = await run<Record<string, unknown> | null>(
+    supabase.from('profiles').select(ACCOUNT_SELECT).eq('id', id).maybeSingle(),
+  );
+  return row ? normalizeAccount(row) : null;
+}
+
+export async function listMembers(): Promise<Account[]> {
+  return (await listAccounts()).filter((a) => a.role === 'member');
+}
+
+export const updateAccount = (id: string, displayName: string | null, features: Feature[] | null) =>
+  rpc('owner_update_account', { p_user_id: id, p_display_name: displayName, p_features: features });
+
+export const setAccountActive = (id: string, active: boolean) =>
+  rpc('owner_set_active', { p_user_id: id, p_active: active });
+
+export const signOutAccount = (id: string) => rpc('owner_sign_out_user', { p_user_id: id });
+
+async function accountsFunction<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('admin-accounts', { body });
+  if (error) {
+    const context = (error as { context?: unknown }).context;
+    if (context && typeof (context as Response).json === 'function') {
+      const payload = await (context as Response).json().catch(() => null);
+      if (payload && typeof payload.message === 'string') {
+        throw new AppError(String(payload.error ?? 'error'), payload.message);
+      }
+    }
+    throw toAppError(error);
+  }
+  return data as T;
+}
+
+export interface NewAccount {
+  username: string;
+  password: string;
+  display_name: string;
+  features: Feature[];
+}
+
+export const createAccount = (account: NewAccount) =>
+  accountsFunction<{ user_id: string; username: string }>({ action: 'create', ...account });
+
+export const resetPassword = (userId: string, password: string) =>
+  accountsFunction({ action: 'reset_password', user_id: userId, password });
+
+export const deleteAccount = (userId: string) => accountsFunction({ action: 'delete', user_id: userId });
+
+// ---------------------------------------------------------------------------
+// Notifications and settings
+// ---------------------------------------------------------------------------
+
+export const listNotifications = () =>
+  run<AppNotification[]>(
+    supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(100),
+  );
+
+export async function unreadCount(): Promise<number> {
+  const { count, error } = await supabase
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .is('read_at', null);
+  if (error) throw toAppError(error);
+  return count ?? 0;
+}
+
+export const markNotificationsRead = (ids?: string[]) =>
+  rpc('mark_notifications_read', { p_ids: ids ?? null });
+
+export const getAppSettings = () =>
+  run<{ timezone: string } | null>(supabase.from('app_settings').select('timezone').maybeSingle());

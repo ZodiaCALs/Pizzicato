@@ -331,6 +331,15 @@ begin
     raise exception 'session_replaced'
       using detail = 'Your account was signed in on another device.';
   end if;
+  -- A session that was ended on the server (signed out) cannot come back,
+  -- even while its token has not expired yet.
+  begin
+    if not exists (select 1 from auth.sessions s where s.id = v_sid and s.user_id = v_uid) then
+      raise exception 'signed_out' using detail = 'You were signed out. Please sign in again.';
+    end if;
+  exception when insufficient_privilege then
+    null; -- the device check in every policy still applies
+  end;
 
   if not v_has_device or v_device.session_id <> v_sid then
     insert into public.device_sessions (user_id, session_id, device_id, device_name, auth_time)
@@ -401,6 +410,25 @@ begin
   update public.device_sessions set last_seen_at = now()
   where user_id = v_uid and last_seen_at < now() - interval '1 minute';
   return jsonb_build_object('status', 'ok', 'profile', public.profile_json(v_profile));
+end $$;
+
+-- Called by the app when you sign out: frees the account's device slot and
+-- ends this session on the server. Other sessions are not touched.
+create function public.release_device() returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := auth.uid();
+  v_sid uuid := public.current_session_id();
+begin
+  if v_uid is null or v_sid is null then
+    return;
+  end if;
+  delete from public.device_sessions where user_id = v_uid and session_id = v_sid;
+  begin
+    delete from auth.sessions where id = v_sid and user_id = v_uid;
+  exception when insufficient_privilege then
+    null;
+  end;
 end $$;
 
 -- Owner: sign an account out of its device (it must sign in again).

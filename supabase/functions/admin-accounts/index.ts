@@ -17,8 +17,9 @@ const USERNAME_PATTERN = /^[a-z0-9][a-z0-9_.-]{2,31}$/;
 const FEATURES = new Set(["rooms", "files", "location", "rentals"]);
 
 const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
-const PUBLIC_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? firstKey("SUPABASE_PUBLISHABLE_KEYS");
-const SECRET_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? firstKey("SUPABASE_SECRET_KEYS");
+// The new API keys first (a project can turn the legacy keys off), then the legacy ones.
+const PUBLIC_KEY = firstKey("SUPABASE_PUBLISHABLE_KEYS") || (Deno.env.get("SUPABASE_ANON_KEY") ?? "");
+const SECRET_KEY = firstKey("SUPABASE_SECRET_KEYS") || (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
 
 function firstKey(name: string): string {
   try {

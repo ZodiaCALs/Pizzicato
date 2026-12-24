@@ -1,0 +1,289 @@
+# Pizzicato
+
+Pizzicato is an Android app for a small group that one person, the owner, runs.
+The owner gives out accounts. People with an account (members) can:
+
+1. **Ask to enter a room.** They pick the room, the start and end time, the purpose, how many
+   visitors come (and who), and any items moved in or out. The owner approves it, can change the
+   unlock time, and adds a message, or declines it with a reason. The member is told the result
+   and when the room is unlocked.
+2. **See files the owner shares with them.** The owner chooses who sees each file or folder, and
+   for how long.
+3. **Ask to see where the owner is.** The owner picks a place by hand (it is never tracked) and
+   decides who sees it and for how long.
+4. **Borrow items.** Members browse a list of items, apply for one with dates and a purpose, and
+   agree to its rules. The owner approves or declines, then marks it picked up and returned.
+
+Each account can be signed in on **one phone at a time**. Signing in on a new phone signs the old
+one out.
+
+## How it is built, and what it costs
+
+| Part | What | Cost |
+| --- | --- | --- |
+| App | Android, written in TypeScript with React Native and Expo (`app/`) | free |
+| Server | [Supabase](https://supabase.com) Free plan: a Postgres database with security rules, sign-in, live updates and one small server function (`supabase/`) | free |
+| APK builds | GitHub Actions free minutes (`.github/workflows/android-apk.yml`), or your own computer | free |
+| Installing | The APK file is installed directly; no Play Store account is needed | free |
+
+There is no separate file host: shared files are stored in the database, in parts. A file can be
+up to 25 MB, and the free database holds 500 MB in total (the owner's Files tab shows how much is
+used). Notifications are made by the app itself, so no push service is needed either (see
+[Notifications](#notifications)).
+
+## Set up (once)
+
+You need a computer with [Node.js](https://nodejs.org) 22 or newer, and this repository.
+
+### 1. Create a Supabase project
+
+Sign up at [supabase.com](https://supabase.com), create a new project (the Free plan) and pick a
+region near you. Keep the database password somewhere safe.
+
+### 2. Turn off public sign-up
+
+In the project's **Authentication** settings, turn off **Allow new users to sign up**. Leave the
+Email provider turned on.
+
+Do this before step 4. Only you should be able to create accounts, and the first account ever
+created becomes the owner.
+
+### 3. Put the database and the server function in place
+
+From the repository folder:
+
+```bash
+npm install
+```
+
+```bash
+npx supabase login
+```
+
+```bash
+npx supabase link --project-ref <project-ref>
+```
+
+```bash
+npx supabase db push
+```
+
+```bash
+npx supabase functions deploy admin-accounts --no-verify-jwt
+```
+
+`<project-ref>` is the part before `.supabase.co` in your project's URL. `link` asks for the
+database password from step 1. `db push` creates all tables, security rules and server-side
+functions from `supabase/migrations/`. The `admin-accounts` function creates and deletes accounts
+and resets passwords. It checks for itself that the caller is the owner, which is why it is
+deployed with `--no-verify-jwt`.
+
+If `db push` prints `pg_cron is not available, so reminders are off`, turn on the **pg_cron**
+extension (Database > Extensions), then run this in the SQL Editor:
+
+```sql
+select cron.schedule('pizzicato-reminders', '*/15 * * * *', 'select public.run_reminders()');
+```
+
+The reminders tell members in the hour before an approved visit starts and when a borrowed item
+is due back soon. When an item is overdue, they tell both the member and you.
+
+### 4. Create your owner account
+
+In **Authentication > Users**, choose **Add user > Create new user**:
+
+- Email: `<your-username>@pizzicato.invalid`. For example, `sam@pizzicato.invalid` signs in as `sam`.
+  Usernames are 3 to 32 characters: a-z, 0-9, dot, dash or underscore.
+- Password: at least 8 characters.
+- Tick **Auto Confirm User**. The email address is not real; it only carries the username.
+
+The first account becomes the owner, with every function. Your name in the app starts as your
+username. To change it, run this in the SQL Editor:
+`update public.profiles set display_name = 'Your name' where role = 'owner';`
+
+You create every other account from inside the app.
+
+### 5. Find the app's server settings
+
+In **Project Settings > API Keys** (and **Data API** for the URL) you need two values:
+
+- the project URL, `https://<project-ref>.supabase.co`
+- the **publishable** key, which starts with `sb_publishable_`
+
+The publishable key is meant to be built into apps, so it is safe to share. Never put the
+**secret** key (`sb_secret_...`) in the app, in `app/.env`, or in GitHub variables. The server
+function gets it from Supabase by itself.
+
+### 6. Build the APK
+
+#### Option A: on GitHub (free, no Android tools needed)
+
+1. Put this repository on GitHub (a private repository is fine).
+2. In the repository's **Settings > Secrets and variables > Actions > Variables**, add
+   `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` with the values from step 5.
+3. Recommended: add your own signing key (next section). Without one, the APK is signed with the
+   debug key that every React Native project shares. That is fine for a first try, but phones then
+   have to uninstall the app before they can install a build signed with your key.
+4. Open **Actions > Android APK > Run workflow**. After about 15 to 30 minutes, the APK is listed
+   under the run's **Artifacts**.
+
+Each build uses free GitHub Actions minutes. Private repositories get a monthly allowance on the
+free plan, which is plenty for occasional builds.
+
+#### Your signing key
+
+Android only installs a new version over an old one if both were signed with the same key. Make
+one key once, with `keytool` (it comes with Java):
+
+```bash
+keytool -genkeypair -v -storetype PKCS12 -keystore pizzicato.keystore -alias pizzicato -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Keep `pizzicato.keystore` and its password safe, and do not commit them: if they are lost, every
+phone must uninstall the app before it can install a new version. For GitHub, add these
+**Secrets** (not variables):
+
+- `ANDROID_KEYSTORE_BASE64`: the file as text. On Linux run `base64 -w0 pizzicato.keystore`. On a
+  Mac run `base64 -i pizzicato.keystore`. In Windows PowerShell run
+  `[Convert]::ToBase64String([IO.File]::ReadAllBytes("pizzicato.keystore"))`.
+- `ANDROID_KEYSTORE_PASSWORD`: its password.
+- Only if you chose differently above: `ANDROID_KEY_ALIAS` (default `pizzicato`) and
+  `ANDROID_KEY_PASSWORD` (default: the keystore password).
+
+#### Option B: on your own computer
+
+You need the Android SDK (installed with [Android Studio](https://developer.android.com/studio))
+and Java 17. Create `app/.env` from `app/.env.example` with the values from step 5. Then:
+
+```bash
+cd app
+```
+
+```bash
+npm ci
+```
+
+```bash
+npx expo prebuild --platform android
+```
+
+```bash
+cd android && ./gradlew assembleRelease
+```
+
+The APK is `app/android/app/build/outputs/apk/release/app-release.apk`. To sign it with your own
+key, put the `PIZZICATO_KEYSTORE` (absolute path), `PIZZICATO_KEYSTORE_PASSWORD`,
+`PIZZICATO_KEY_ALIAS` and `PIZZICATO_KEY_PASSWORD` properties in `~/.gradle/gradle.properties`
+(see `app/plugins/withReleaseSigning.js`).
+
+### 7. Install it on phones
+
+Send the APK file to each phone, for example through a cloud drive or a chat app, and open it
+there. Android asks once to allow installing apps from that source. It may also warn that the
+app is from an unknown developer; choose to install anyway. To update later, install the new APK
+the same way. The app keeps its data and stays signed in.
+
+## Using Pizzicato
+
+### First steps as the owner
+
+1. Sign in with your owner username and password.
+2. **People > New account**: choose a username, keep or change the suggested password, and tick
+   what the person may use (Rooms, Rentals, Files, Location). The app shows the username and
+   password once, ready to copy and send.
+3. **Rooms > Add room**, **Items > Add item** (with an optional photo, quantity and rules), and
+   **Files** (+ to add folders and upload files; the ⋮ menu shares them).
+4. **Location > Set location**: type a place or use where you are at that moment. Members only see
+   it after you approve their request, or after you share it with them yourself (**Share**), and
+   only for the time you choose. **Stop sharing now** ends it early.
+
+New requests appear under **Requests > To decide**. Open one to approve it, with a message, or to
+decline it, with a reason. Pizzicato warns you if a room is already booked for that time, or if
+not enough items are free, and asks before approving anyway.
+
+### Accounts
+
+On a person's page you can change their name and functions, set a new password, sign them out of
+their phone, disable the account, or delete it. Members cannot change their own password, so if
+they forget it, set a new one for them.
+
+If you forget the owner password, set a new one in the Supabase SQL Editor (put in your own
+username and password):
+
+```sql
+update auth.users set encrypted_password = extensions.crypt('new-password', extensions.gen_salt('bf'))
+where email = '<your-username>@pizzicato.invalid';
+```
+
+### One phone per account
+
+The newest sign-in wins. When an account signs in on another phone, the old phone loses access at
+once, and shows that it was signed out the next time it checks: within a minute while it is open,
+or when it is opened again. **Sign out** in Settings ends the sign-in on that phone.
+
+### Notifications
+
+The app checks for news while it is open, which is instant, and in the background about every 15
+minutes. Android decides the exact timing, and battery saving can delay it. Notifications are
+created on the phone itself, so no push service or extra account is involved. Every notification
+is also listed under the bell icon.
+
+## Limits of the free setup
+
+- **Storage**: 500 MB for the whole database, shared files included. Each file can be up to 25 MB.
+  Good for documents and photos, not for video.
+- **Inactivity**: Supabase pauses free projects that go unused for about a week. If that happens,
+  open the project in the dashboard and restore it; nothing is lost.
+- **Updates**: there is no app store, so you send new APKs yourself.
+
+Check [supabase.com/pricing](https://supabase.com/pricing) for the current Free plan limits.
+
+## Development
+
+| Folder | What is in it |
+| --- | --- |
+| `app/src/app` | The screens (Expo Router: every file is a screen; `_layout.tsx` files hold the navigation) |
+| `app/src/lib` | Sign-in and the one-phone rule (`session.tsx`), server calls (`api.ts`), files, notifications |
+| `app/src/components` | Shared pieces of the screens |
+| `supabase/migrations` | The whole database: tables, security rules and functions |
+| `supabase/functions/admin-accounts` | The server function for creating and removing accounts |
+| `tests/e2e` | Backend tests: the security rules and every function, against a local database |
+| `tests/web` | A browser test that clicks through the main flows with two "phones" |
+
+A local copy of the whole backend runs in Docker:
+
+```bash
+npm run db:start
+```
+
+```bash
+npm test
+```
+
+`npm test` resets the local database and runs the backend tests. In `app/`, `npm run typecheck`,
+`npm test` (unit tests) and `npm run lint` check the app.
+
+The app also runs in a web browser, for trying changes on a computer. Point it at the local
+backend (the publishable key is shown by `npx supabase status`) and start it:
+
+```bash
+cd app && EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 EXPO_PUBLIC_SUPABASE_KEY=<publishable key> npx expo start --web
+```
+
+With that running on a freshly reset database (`npm run db:reset`), `npm run test:web` from the
+repository folder runs the browser test. It needs [Playwright](https://playwright.dev) with
+Chromium installed.
+
+### Security notes
+
+- The database's security rules decide who can see and do what. The app only shows it. Members see
+  only their own requests, the files shared with them, and the owner's location while they are
+  allowed to.
+- Members change data only through server-side functions that check every input. The owner edits
+  rooms, items and folders directly, under the same security rules.
+- Decisions and sensitive actions are written to an audit log (the `audit_log` table): approvals,
+  sharing, each time someone views your location, sign-ins and account changes.
+- A signed-out or replaced phone keeps no access, even while its old sign-in token has not
+  expired.
+- The secret key is only used inside Supabase (by the `admin-accounts` function). The app carries
+  only the publishable key.

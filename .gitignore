@@ -7,3 +7,7 @@ node_modules/
 supabase/.temp/
 supabase/.branches/
 supabase/functions/.env
+
+# Signing keys for the Android app (keep them, but never commit them)
+*.keystore
+*.jks
