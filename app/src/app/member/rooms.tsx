@@ -1,8 +1,8 @@
-import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { HeaderActions } from '@/components/HeaderActions';
 import { keys, listRooms } from '@/lib/api';
+import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import { Button, Empty, IconTile, ListSection, QueryView, Screen, Text, useColors } from '@/ui';
 
@@ -37,7 +37,7 @@ export default function MemberRooms() {
                     title="Request to Enter"
                     icon="enter-outline"
                     size="medium"
-                    onPress={() => router.push({ pathname: '/room-request', params: { roomId: room.id } })}
+                    onPress={() => openScreen({ pathname: '/room-request', params: { roomId: room.id } })}
                   />
                 </View>
               </ListSection>

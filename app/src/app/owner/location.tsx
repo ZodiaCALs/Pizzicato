@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
 import { Pressable } from 'react-native';
 
 import { HeaderActions } from '@/components/HeaderActions';
@@ -16,6 +15,7 @@ import {
 } from '@/lib/api';
 import { attempt } from '@/lib/attempt';
 import { fmtDateTime, fmtTimeLeft } from '@/lib/format';
+import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import type { SavedPlace } from '@/lib/types';
 import { Button, confirm, Icon, ListRow, ListSection, QueryView, Screen, useColors } from '@/ui';
@@ -60,7 +60,7 @@ export default function OwnerLocation() {
         }
       </QueryView>
       <ListSection>
-        <ListRow title="Set Location" icon="navigate" tint onPress={() => router.push('/set-location')} />
+        <ListRow title="Set Location" icon="navigate" tint onPress={() => openScreen('/set-location')} />
         {current ? (
           <ListRow
             title="Stop Sharing This Place"
@@ -85,7 +85,7 @@ export default function OwnerLocation() {
                 icon="person-add-outline"
                 variant="plain"
                 size="small"
-                onPress={() => router.push('/location-share')}
+                onPress={() => openScreen('/location-share')}
                 accessibilityLabel="Share with members"
               />
             }
@@ -103,7 +103,7 @@ export default function OwnerLocation() {
                   }
                   icon="eye"
                   iconColor={c.green}
-                  onPress={() => router.push({ pathname: '/request/[id]', params: { id: r.id } })}
+                  onPress={() => openScreen({ pathname: '/request/[id]', params: { id: r.id } })}
                   action={
                     <Button
                       title="Stop"

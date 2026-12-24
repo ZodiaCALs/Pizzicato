@@ -1,7 +1,8 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 
 import { FolderBrowser } from '@/components/FolderBrowser';
 import { getFolder, keys } from '@/lib/api';
+import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import { useProfile } from '@/lib/session';
 import { HeaderButton } from '@/ui';
@@ -22,7 +23,7 @@ export default function FolderScreen() {
           <HeaderButton
             icon="person-add-outline"
             accessibilityLabel="Share this folder"
-            onPress={() => router.push({ pathname: '/share', params: { folderId: id, name: title } })}
+            onPress={() => openScreen({ pathname: '/share', params: { folderId: id, name: title } })}
           />
         ) : undefined
       }

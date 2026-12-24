@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 
 import {
@@ -16,6 +15,7 @@ import { attempt } from '@/lib/attempt';
 import { errorMessage } from '@/lib/errors';
 import { pickFile, uploadFile } from '@/lib/files';
 import { fmtBytes } from '@/lib/format';
+import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import type { FileRow, Folder } from '@/lib/types';
 import {
@@ -100,7 +100,7 @@ export function FolderBrowser({
         {
           label: 'Share with members',
           icon: 'person-add-outline',
-          onPress: () => router.push({ pathname: '/share', params: { folderId: f.id, name: f.name } }),
+          onPress: () => openScreen({ pathname: '/share', params: { folderId: f.id, name: f.name } }),
         },
         { label: 'Rename', icon: 'pencil-outline', onPress: () => void rename('folder', f.id, f.name) },
         {
@@ -133,7 +133,7 @@ export function FolderBrowser({
             {
               label: 'Share with members',
               icon: 'person-add-outline',
-              onPress: () => router.push({ pathname: '/share', params: { fileId: f.id, name: f.name } }),
+              onPress: () => openScreen({ pathname: '/share', params: { fileId: f.id, name: f.name } }),
             },
             { label: 'Send to another app', icon: 'share-outline', onPress: () => opener.share(f) },
             { label: 'Rename', icon: 'pencil-outline', onPress: () => void rename('file', f.id, f.name) },

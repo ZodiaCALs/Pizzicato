@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { fmtAgo } from '@/lib/format';
+import { openScreen } from '@/lib/open-screen';
 import { requestState, requestTitle, requestWhen } from '@/lib/status';
 import type { RequestRow as Request } from '@/lib/types';
 import { IconTile, ListRow, StatusPill, Text, useColors } from '@/ui';
@@ -16,7 +16,7 @@ export function RequestRow({ request, showRequester }: { request: Request; showR
   const title = requestTitle(request);
   return (
     <ListRow
-      onPress={() => router.push({ pathname: '/request/[id]', params: { id: request.id } })}
+      onPress={() => openScreen({ pathname: '/request/[id]', params: { id: request.id } })}
       accessibilityLabel={`${title}, ${state.label}`}
       leading={<IconTile name={KIND_SYMBOL[request.kind]} color={kindColor(c, request.kind)} size={38} />}
       leadingWidth={38}

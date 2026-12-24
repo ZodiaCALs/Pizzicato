@@ -1,9 +1,8 @@
-import { router } from 'expo-router';
-
 import { Avatar } from '@/components/Avatar';
 import { HeaderActions } from '@/components/HeaderActions';
 import { deviceText, featureText } from '@/lib/account-text';
 import { keys, listAccounts } from '@/lib/api';
+import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import { Empty, HeaderButton, ListRow, ListSection, QueryView, Screen, StatusPill } from '@/ui';
 
@@ -19,7 +18,7 @@ export default function OwnerAccounts() {
           <HeaderButton
             icon="person-add"
             accessibilityLabel="New account"
-            onPress={() => router.push('/account/new')}
+            onPress={() => openScreen('/account/new')}
             prominent
           />
           <HeaderActions />
@@ -49,7 +48,7 @@ export default function OwnerAccounts() {
                   leadingWidth={44}
                   trailing={a.is_active ? undefined : <StatusPill label="Disabled" tone="danger" />}
                   accessory="chevron"
-                  onPress={() => router.push({ pathname: '/account/[id]', params: { id: a.id } })}
+                  onPress={() => openScreen({ pathname: '/account/[id]', params: { id: a.id } })}
                 />
               ))}
             </ListSection>

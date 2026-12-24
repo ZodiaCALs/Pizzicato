@@ -1,6 +1,5 @@
-import { router } from 'expo-router';
-
 import { keys, unreadCount } from '@/lib/api';
+import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import { HeaderButtonGroup } from '@/ui';
 
@@ -13,11 +12,11 @@ export function HeaderActions() {
       buttons={[
         {
           icon: count ? 'notifications' : 'notifications-outline',
-          onPress: () => router.push('/notifications'),
+          onPress: () => openScreen('/notifications'),
           accessibilityLabel: count ? `Notifications, ${count} unread` : 'Notifications',
           badge: count,
         },
-        { icon: 'settings-outline', onPress: () => router.push('/settings'), accessibilityLabel: 'Settings' },
+        { icon: 'settings-outline', onPress: () => openScreen('/settings'), accessibilityLabel: 'Settings' },
       ]}
     />
   );

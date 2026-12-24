@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { keys, listNotifications, markNotificationsRead } from '@/lib/api';
 import { fmtAgo } from '@/lib/format';
+import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import type { AppNotification } from '@/lib/types';
 import { Empty, HeaderTextButton, ListRow, ListSection, QueryView, Screen, Text, useColors } from '@/ui';
@@ -20,7 +20,7 @@ export default function NotificationsScreen() {
 
   const open = (n: AppNotification) => {
     if (!n.read_at) markRead.mutate([n.id]);
-    if (n.request_id) router.push({ pathname: '/request/[id]', params: { id: n.request_id } });
+    if (n.request_id) openScreen({ pathname: '/request/[id]', params: { id: n.request_id } });
   };
 
   return (

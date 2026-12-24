@@ -8,6 +8,7 @@ import { RequestRow } from '@/components/RequestCard';
 import { getItem, itemAvailability, keys, listActive, submitRentalRequest } from '@/lib/api';
 import { AppError } from '@/lib/errors';
 import { addMinutes, fmtDuration, nextFullHour, startOfDay } from '@/lib/format';
+import { openScreen } from '@/lib/open-screen';
 import { fromLists, useScreenQuery } from '@/lib/query';
 import { useProfile } from '@/lib/session';
 import type { Item } from '@/lib/types';
@@ -48,7 +49,7 @@ export default function ItemScreen() {
           <HeaderTextButton
             title="Edit"
             accessibilityLabel="Edit item"
-            onPress={() => router.push({ pathname: '/item-edit', params: { id } })}
+            onPress={() => openScreen({ pathname: '/item-edit', params: { id } })}
           />
         ) : undefined
       }

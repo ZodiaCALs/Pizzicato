@@ -1,8 +1,7 @@
-import { router } from 'expo-router';
-
 import { HeaderActions } from '@/components/HeaderActions';
 import { RequestRow } from '@/components/RequestCard';
 import { keys, listActive, listRooms } from '@/lib/api';
+import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import { Empty, HeaderButton, IconTile, ListRow, ListSection, QueryView, Screen, StatusPill, useColors } from '@/ui';
 
@@ -17,7 +16,7 @@ export default function OwnerRooms() {
       shows={[visits, rooms]}
       headerRight={
         <>
-          <HeaderButton icon="add" accessibilityLabel="Add room" onPress={() => router.push('/room-edit')} prominent />
+          <HeaderButton icon="add" accessibilityLabel="Add room" onPress={() => openScreen('/room-edit')} prominent />
           <HeaderActions />
         </>
       }
@@ -51,7 +50,7 @@ export default function OwnerRooms() {
                   leading={<IconTile name="key" color={room.is_active ? c.blue : c.gray} />}
                   trailing={room.is_active ? undefined : <StatusPill label="Hidden" tone="neutral" />}
                   accessory="chevron"
-                  onPress={() => router.push({ pathname: '/room-edit', params: { id: room.id } })}
+                  onPress={() => openScreen({ pathname: '/room-edit', params: { id: room.id } })}
                 />
               ))}
             </ListSection>

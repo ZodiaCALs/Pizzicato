@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -6,6 +5,7 @@ import { attempt } from '@/lib/attempt';
 import { openSharedFile, shareSharedFile } from '@/lib/files';
 import { fileKind } from '@/lib/files-core';
 import { fmtBytes, fmtDateTime, fmtDay } from '@/lib/format';
+import { openScreen } from '@/lib/open-screen';
 import type { FileRow, Folder } from '@/lib/types';
 import { confirm, Icon, ListRow, ListSection, ProgressBar, Text, useColors } from '@/ui';
 
@@ -92,7 +92,7 @@ export function FolderItem({ folder, subtitle, onMore }: { folder: Folder; subti
       leadingWidth={36}
       accessory={onMore ? 'none' : 'chevron'}
       action={onMore ? <MoreButton name={folder.name} onPress={onMore} /> : undefined}
-      onPress={() => router.push({ pathname: '/folder/[id]', params: { id: folder.id, name: folder.name } })}
+      onPress={() => openScreen({ pathname: '/folder/[id]', params: { id: folder.id, name: folder.name } })}
     />
   );
 }

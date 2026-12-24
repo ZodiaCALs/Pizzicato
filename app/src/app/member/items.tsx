@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { HeaderActions } from '@/components/HeaderActions';
 import { ItemPhoto } from '@/components/ItemPhoto';
 import { keys, listItems } from '@/lib/api';
+import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import type { Item } from '@/lib/types';
 import { Empty, font, Icon, ListRow, ListSection, QueryView, Screen, Text, useColors, WEB_INPUT } from '@/ui';
@@ -61,7 +61,7 @@ export default function MemberItems() {
                   leading={<ItemPhoto item={item} size={56} />}
                   leadingWidth={56}
                   accessory="chevron"
-                  onPress={() => router.push({ pathname: '/item/[id]', params: { id: item.id } })}
+                  onPress={() => openScreen({ pathname: '/item/[id]', params: { id: item.id } })}
                 >
                   {item.category ? (
                     <Text variant="subheadline" color="secondaryLabel" numberOfLines={1}>

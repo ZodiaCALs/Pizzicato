@@ -91,6 +91,11 @@ async function tap(page, name, exact = true) {
   await (await onTop(page, named(page, name, exact), `"${name}"`)).click();
 }
 
+// A fast double tap, which should do no more than one tap.
+async function tapTwice(page, name) {
+  await (await onTop(page, named(page, name, true), `"${name}"`)).dblclick();
+}
+
 // The last match on the screen, e.g. a form's Approve button below the
 // Approve/Decline switch.
 async function tapLast(page, name) {
@@ -210,6 +215,7 @@ module.exports = {
   fill,
   check,
   tap,
+  tapTwice,
   tapLast,
   see,
   tab,
