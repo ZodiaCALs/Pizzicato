@@ -431,11 +431,16 @@ class Phone:
         time.sleep(2.5)
         self.shot('recent-apps')
         x, y = self.width // 2, int(self.height * 0.55)
-        for _ in range(4):  # a swipe may only close a tip that Android shows
+        for turn in range(6):  # a swipe may only close a tip that Android shows
             # Before Android 9 the cards lie on top of each other and leave to the side, later upwards.
-            # It has to be one quick flick; after a slower swipe the card falls back.
-            to = f'{self.width - 5} {y}' if self.api < 28 else f'{x} 10'
-            self.sh(f'input swipe {x // 2 if self.api < 28 else x} {y} {to} 200')
+            # It has to be one quick flick; after a slower swipe the card falls back. A slow computer
+            # may never be quick enough, but older cards have a button too.
+            button = turn > 2 and next((n for n in self.nodes(None) if n.desc.startswith('Dismiss Pizzicato')), None)
+            if button:
+                self.ui.click(*button.middle)
+            else:
+                to = f'{self.width - 5} {y}' if self.api < 28 else f'{x} 10'
+                self.sh(f'input swipe {x // 2 if self.api < 28 else x} {y} {to} 200')
             time.sleep(2)
             if not self.cards():
                 break
