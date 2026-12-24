@@ -2,11 +2,15 @@
 # runners. Start it from the Actions tab ("Android APK" > Run workflow), or push
 # a tag such as v1.0.1. The APK appears under the run's Artifacts.
 #
-# Repository settings it needs (Settings > Secrets and variables > Actions):
-#   Variables: SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY (see README, step 4)
-#   Secrets (recommended, see README, step 5):
-#     ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
-#     ANDROID_KEY_ALIAS (default "pizzicato"), ANDROID_KEY_PASSWORD (default: the keystore password)
+# It builds without any settings, for a first try. For an APK that members can
+# use, set these in Settings > Secrets and variables > Actions:
+#
+#   Variables SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (README, step 5).
+#     Without them, the app opens on a page that says it is not set up yet.
+#   Secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (README,
+#     "Your signing key"). Without them, the APK has the test signature that
+#     every React Native project shares. If yours differ from the defaults, also
+#     ANDROID_KEY_ALIAS (pizzicato) and ANDROID_KEY_PASSWORD (the keystore's).
 name: Android APK
 
 on:
@@ -23,6 +27,7 @@ jobs:
     timeout-minutes: 60
     defaults:
       run:
+        shell: bash
         working-directory: app
     env:
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
@@ -33,13 +38,12 @@ jobs:
 
       - name: Check the server settings
         run: |
-          if [ -z "$EXPO_PUBLIC_SUPABASE_URL" ] || [ -z "$EXPO_PUBLIC_SUPABASE_KEY" ]; then
-            echo "::error::Add the repository variables SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (Settings > Secrets and variables > Actions > Variables)."
-            exit 1
-          fi
           case "$EXPO_PUBLIC_SUPABASE_KEY" in
             sb_secret_*) echo "::error::SUPABASE_PUBLISHABLE_KEY holds a secret key. Use the publishable key (sb_publishable_...)."; exit 1 ;;
           esac
+          if [ -z "$EXPO_PUBLIC_SUPABASE_URL" ] || [ -z "$EXPO_PUBLIC_SUPABASE_KEY" ]; then
+            echo "::warning title=No server yet::The variables SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are not set, so this app opens on a page that says it is not set up yet. Add them (README, step 5) and run this again."
+          fi
 
       - uses: actions/setup-node@v7
         with:
@@ -68,14 +72,17 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/pizzicato.keystore"
             echo "ORG_GRADLE_PROJECT_PIZZICATO_KEYSTORE=$RUNNER_TEMP/pizzicato.keystore" >> "$GITHUB_ENV"
+            echo "SIGNED_WITH=your own key" >> "$GITHUB_ENV"
           else
-            echo "::warning::No signing key is set (ANDROID_KEYSTORE_BASE64), so this APK is signed with the shared debug key. Fine for trying it out; phones must uninstall it before installing a build signed with your own key."
+            echo "SIGNED_WITH=the shared test key" >> "$GITHUB_ENV"
+            echo "::warning title=Test signature::No signing key is set, so this APK has the shared test signature. Fine for trying it out; phones must uninstall it before they can install a build signed with your own key."
           fi
 
       - name: Generate the native Android project
         run: npx expo prebuild --platform android --no-install
 
       - name: Build the APK
+        id: gradle
         working-directory: app/android
         env:
           ORG_GRADLE_PROJECT_PIZZICATO_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -85,11 +92,45 @@ jobs:
           ./gradlew assembleRelease --no-daemon
           -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
           "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
+          2>&1 | tee "$RUNNER_TEMP/gradle.log"
 
-      - name: Name the APK
+      # The part of the log that says what went wrong, on the run's own page.
+      - name: Explain a failed build
+        if: failure() && steps.gradle.outcome == 'failure'
+        run: |
+          log="$RUNNER_TEMP/gradle.log"
+          grep -nE '^e: |error: |CMake Error|OutOfMemory|Killed|No space left' "$log" > "$log.why" || true
+          text=$(head -n 30 "$log.why"; sed -n '/^FAILURE:/,$p' "$log" | sed -n '1,60p')
+          text=$(cut -c1-400 <<< "${text:-$(tail -n 60 "$log")}")
+          text="${text//'%'/%25}"
+          echo "::error title=The Android build failed::${text//$'\n'/%0A}"
+
+      - name: Name and check the APK
         run: |
           version=$(node -p "require('./app.json').expo.version")
-          cp android/app/build/outputs/apk/release/app-release.apk "pizzicato-${version}-build${GITHUB_RUN_NUMBER}.apk"
+          case "$SIGNED_WITH" in "your own key") suffix="" ;; *) suffix="-test" ;; esac
+          apk="pizzicato-${version}-build${GITHUB_RUN_NUMBER}${suffix}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$apk"
+
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$tools/apksigner" verify --print-certs "$apk"
+          badging=$("$tools/aapt2" dump badging "$apk")
+          echo "$badging"
+          size="$(( $(stat -c %s "$apk") / 1048576 )) MB"
+          abis=$(sed -n "s/^native-code: //p" <<< "$badging" | tr -d "'")
+          min=$(sed -nE "s/^(minSdkVersion|sdkVersion):'([0-9]+)'.*/\2/p" <<< "$badging" | head -n 1)
+          server="${EXPO_PUBLIC_SUPABASE_URL:-not set yet}"
+          {
+            echo "### $apk"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Size | $size |"
+            echo "| Server | $server |"
+            echo "| Signed with | $SIGNED_WITH |"
+            echo "| Runs on | Android API $min or newer, $abis |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=$apk::$size, server: $server, signed with $SIGNED_WITH, API $min or newer, $abis"
 
       - uses: actions/upload-artifact@v7
         with:
