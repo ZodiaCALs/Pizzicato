@@ -431,9 +431,8 @@ class Phone:
 
     def sign_in(self, username):
         self.see('Sign in with the account you were given.', 45)
-        low = min(n.box[1] for n in self.nodes())
-        if low > 0:
-            raise AssertionError(f'the app stands {low} pixels too low after its start')
+        if not self.until(lambda: not self.too_low(), 5):  # Android may still be moving it to its place
+            raise AssertionError(f'the app stands {self.too_low()} pixels too low after its start')
         self.fill('Username', username)
         self.fill('Password', f'{username}-password-1')
         self.tap('Sign In', last=True)
@@ -446,6 +445,14 @@ class Phone:
         self.see('Sign in with the account you were given.', 20)
 
     # --- What is kept of a run
+
+    def too_low(self):
+        """How far the app's page is from the top of the screen, where it belongs. Android itself may not know."""
+        picture = self.ui.screenshot().convert('RGB')
+        x = picture.width // 3
+        page = picture.getpixel((x, picture.height // 5))
+        return next(y for y in range(picture.height)
+                    if sum(abs(a - b) for a, b in zip(picture.getpixel((x, y)), page)) < 40)
 
     def shot(self, label):
         """A picture of the screen, and everything Android says is on it."""

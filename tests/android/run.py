@@ -344,8 +344,10 @@ def picture(p):
 
 def pick_file(p, name):
     """Android's own list of files."""
-    def there():
-        return next((n for n in p.nodes(None) if 'documentsui' in n.package and name in f'{n.text} {n.desc}'), None)
+    def there():  # in some lists only the description has the name, and so does the button for a preview
+        found = [n for n in p.nodes(None) if 'documentsui' in n.package and name in f'{n.text} {n.desc}'
+                 and not n.desc.startswith('Preview')]
+        return next((n for n in found if n.text == name), found[0] if found else None)
     file = p.still(there, 12)
     if not file:
         photo = name.endswith('.jpg')
