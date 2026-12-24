@@ -759,7 +759,7 @@ def colors_and_text(p):
 
 
 def on_its_own(p):
-    """Waits for the check that Android starts by itself. That takes up to an hour, so this part only runs when it is named."""
+    """Waits for the check that Android starts by itself. That can take an hour and a half, so this part only runs when it is named."""
     others('member', 'fay', 'Fay')
     for room in ('Studio C', 'Studio D'):
         others('room', room)
@@ -775,7 +775,7 @@ def on_its_own(p):
         p.home()
         p.end()
         others('approves', 'fay', 'Come in by the side door.')
-        arrives(p, 'Room request approved', 35)
+        arrives(p, 'Room request approved')
 
     with step(p, 'she swipes the app away, and the next answer arrives all the same'):
         p.launch()
@@ -783,11 +783,12 @@ def on_its_own(p):
         time.sleep(3)
         p.swipe_away()
         others('declines', 'fay', 'The room is being painted that day.')
-        arrives(p, 'Room request declined', 50)
+        arrives(p, 'Room request declined')
 
 
-def arrives(p, title, minutes):
-    """Leaves the phone alone, with its screen off, until a notification comes."""
+def arrives(p, title, minutes=50):
+    """Leaves the phone alone, with its screen off, until a notification comes. The check is due after 15
+    minutes. From Android 15 on, Android may hold it back for 31 more, until the phone uses its connection."""
     def look():
         words = r'Minimum latency|(?:Uns|S)atisfied constraints|Earliest run time|Ready|Standby bucket'
         jobs = ['; '.join(re.findall(rf'(?:{words})[^\n]*', job)) for _, _, job in planned(p)]

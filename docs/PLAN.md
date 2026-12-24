@@ -150,8 +150,8 @@ system keyboard.
 - Every event (new request, decision, share, reminder) creates a notification, listed under the
   bell button with an unread count.
 - While the app is open, updates arrive instantly and also show as phone notifications.
-- While it's closed, the app checks about every 15 minutes. Android decides the exact timing, and
-  battery saving can delay it.
+- While it's closed, the app checks about every 15 minutes. Android decides the exact timing: from
+  Android 15 on it can take 45 minutes, and battery saving can delay it further.
 - Tapping a notification opens the request.
 - Times in notifications use your phone's time zone.
 

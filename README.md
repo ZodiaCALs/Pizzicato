@@ -265,10 +265,11 @@ opens, and in Android's own settings, you always see the Note.
 
 ### Notifications
 
-The app checks for news while it is open, which is instant, and in the background about every 15
-minutes. Android decides the exact timing, and battery saving can delay it. Notifications are
-created on the phone itself, so no push service or extra account is involved. Every notification
-is also listed under the bell button at the top of each tab.
+While the app is open, news shows at once. While it is closed, the app looks for news about every 15
+minutes. Android decides the exact timing: from Android 15 on it can take 45 minutes, because Android
+likes to wait until the phone uses its connection anyway, and battery saving can delay it further.
+Notifications are created on the phone itself, so no push service or extra account is involved. Every
+notification is also listed under the bell button at the top of each tab.
 
 ## Limits of the free setup
 
