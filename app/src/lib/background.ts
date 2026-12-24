@@ -12,12 +12,16 @@ const CHECK_TASK = 'pizzicato-check-updates';
 const EVERY_MINUTES = 15;
 
 TaskManager.defineTask(CHECK_TASK, async () => {
-  try {
-    await showNewNotifications();
-    return BackgroundTask.BackgroundTaskResult.Success;
-  } catch {
-    return BackgroundTask.BackgroundTaskResult.Failed;
+  // A phone that has just woken up may not be quite connected yet, and the next check may be 45 minutes away.
+  for (const pause of [5_000, 20_000, 0]) {
+    try {
+      await showNewNotifications();
+      return BackgroundTask.BackgroundTaskResult.Success;
+    } catch {
+      if (pause) await new Promise((resolve) => setTimeout(resolve, pause));
+    }
   }
+  return BackgroundTask.BackgroundTaskResult.Failed;
 });
 
 export async function startBackgroundChecks(): Promise<void> {

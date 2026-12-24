@@ -33,7 +33,8 @@ export function takeNewNotifications(): Promise<AppNotification[]> {
 }
 
 async function take(): Promise<AppNotification[]> {
-  const { data: auth } = await supabase.auth.getSession();
+  const { data: auth, error: noSignIn } = await supabase.auth.getSession();
+  if (noSignIn) throw noSignIn;
   if (!auth.session) return [];
   const since = await AsyncStorage.getItem(WATERMARK_KEY);
   if (!since) {
@@ -47,7 +48,8 @@ async function take(): Promise<AppNotification[]> {
     .gt('created_at', since)
     .order('created_at', { ascending: true })
     .limit(20);
-  if (error || !data?.length) return [];
+  if (error) throw error;
+  if (!data.length) return [];
   await AsyncStorage.setItem(WATERMARK_KEY, data[data.length - 1].created_at as string);
   return data as AppNotification[];
 }
