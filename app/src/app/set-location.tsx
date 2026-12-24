@@ -137,8 +137,8 @@ function LocationForm({ initial }: { initial: SharedLocation | null }) {
         ) : null}
       </ListSection>
       <ListSection header="Place">
-        <FieldRow placeholder="Name, e.g. Home or Studio" value={label} onChangeText={setLabel} maxLength={120} />
-        <FieldRow placeholder="Address (optional)" value={address} onChangeText={setAddress} multiline maxLength={300} />
+        <FieldRow placeholder="Name, e.g. Home or Studio" value={label} onChangeText={setLabel} autoCorrect={false} maxLength={120} />
+        <FieldRow placeholder="Address (optional)" value={address} onChangeText={setAddress} autoCorrect={false} multiline maxLength={300} />
         {address.trim() ? (
           <ListRow title="Find Coordinates for This Address" icon="search-outline" tint onPress={() => void lookUp()} />
         ) : null}

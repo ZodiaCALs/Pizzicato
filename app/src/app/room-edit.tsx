@@ -79,7 +79,7 @@ function RoomForm({ room }: { room: Room | null }) {
       headerRight={<HeaderTextButton title="Save" prominent loading={save.isPending} onPress={() => save.mutate()} />}
     >
       <ListSection header="Room">
-        <FieldRow placeholder="Name" value={name} onChangeText={setName} maxLength={80} />
+        <FieldRow placeholder="Name" value={name} onChangeText={setName} autoCorrect={false} maxLength={80} />
         <FieldRow placeholder="Description (optional)" value={description} onChangeText={setDescription} multiline maxLength={2000} />
       </ListSection>
       <ListSection footer="Leave the capacity empty if there is no limit.">

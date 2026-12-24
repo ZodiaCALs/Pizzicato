@@ -109,6 +109,8 @@ function AccountForm({ account, query }: { account: Account; query: UseQueryResu
           accessibilityLabel="Name shown in the app"
           value={displayName}
           onChangeText={setDisplayName}
+          autoCapitalize="words"
+          autoCorrect={false}
           maxLength={80}
         />
       </ListSection>

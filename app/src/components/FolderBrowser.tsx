@@ -68,6 +68,7 @@ export function FolderBrowser({
       placeholder: 'Name',
       initial: name,
       confirmLabel: 'Rename',
+      isName: true,
     });
     if (next) await act(() => (kind === 'folder' ? renameFolder(id, next) : renameFile(id, next)), kind === 'folder' ? 'Folder renamed' : 'File renamed');
   };
@@ -89,7 +90,7 @@ export function FolderBrowser({
   };
 
   const newFolder = async () => {
-    const name = await prompt({ title: 'New Folder', placeholder: 'Folder name', confirmLabel: 'Create' });
+    const name = await prompt({ title: 'New Folder', placeholder: 'Folder name', confirmLabel: 'Create', isName: true });
     if (name) await act(() => createFolder(name, folderId), 'Folder created');
   };
 

@@ -111,8 +111,8 @@ function ItemForm({ item }: { item: Item | null }) {
         {hasPhoto ? <ListRow title="Remove Photo" icon="trash-outline" destructive onPress={() => setPhoto('remove')} /> : null}
       </ListSection>
       <ListSection header="Details">
-        <FieldRow placeholder="Name" value={name} onChangeText={setName} maxLength={120} />
-        <FieldRow placeholder="Category (optional)" value={category} onChangeText={setCategory} maxLength={60} />
+        <FieldRow placeholder="Name" value={name} onChangeText={setName} autoCorrect={false} maxLength={120} />
+        <FieldRow placeholder="Category (optional)" value={category} onChangeText={setCategory} autoCorrect={false} maxLength={60} />
         <FieldRow placeholder="Description (optional)" value={description} onChangeText={setDescription} multiline maxLength={2000} />
       </ListSection>
       <ListSection footer="Members see how many are free for the dates they choose.">

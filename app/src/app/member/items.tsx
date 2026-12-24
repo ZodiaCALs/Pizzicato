@@ -29,6 +29,7 @@ export default function MemberItems() {
           placeholder="Search items"
           placeholderTextColor={c.secondaryLabel}
           accessibilityLabel="Search items"
+          autoCorrect={false}
           returnKeyType="search"
           selectionColor={c.tint}
           cursorColor={c.tint}

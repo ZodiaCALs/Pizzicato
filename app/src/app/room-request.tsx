@@ -178,7 +178,15 @@ export default function RoomRequest() {
 
               <ListSection header="Visitors" footer={room?.capacity ? `${room.name} holds up to ${room.capacity}.` : undefined}>
                 <StepperRow label="Number of visitors" value={visitors} onChange={setVisitors} max={room?.capacity ?? 10000} />
-                <FieldRow placeholder="Names of visitors (optional)" value={names} onChangeText={setNames} multiline maxLength={2000} />
+                <FieldRow
+                  placeholder="Names of visitors (optional)"
+                  value={names}
+                  onChangeText={setNames}
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                  multiline
+                  maxLength={2000}
+                />
               </ListSection>
 
               <ListSection
@@ -243,6 +251,7 @@ function MovedItemRow({
           placeholder="Item"
           placeholderTextColor={c.tertiaryLabel}
           accessibilityLabel="Item"
+          autoCorrect={false}
           maxLength={120}
           selectionColor={c.tint}
           cursorColor={c.tint}

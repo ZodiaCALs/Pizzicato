@@ -32,7 +32,7 @@ export interface AlertOptions {
   message?: string;
   content?: ReactNode;
   buttons: AlertButton[];
-  input?: { placeholder: string; initial?: string; allowEmpty?: boolean };
+  input?: { placeholder: string; initial?: string; allowEmpty?: boolean; isName?: boolean };
 }
 
 export interface SheetAction {
@@ -102,11 +102,12 @@ export async function prompt(options: {
   initial?: string;
   confirmLabel: string;
   allowEmpty?: boolean;
+  isName?: boolean;
 }): Promise<string | null> {
   const result = await showAlert({
     title: options.title,
     message: options.message,
-    input: { placeholder: options.placeholder, initial: options.initial, allowEmpty: options.allowEmpty },
+    input: { placeholder: options.placeholder, initial: options.initial, allowEmpty: options.allowEmpty, isName: options.isName },
     buttons: [{ label: 'Cancel', style: 'cancel' }, { label: options.confirmLabel }],
   });
   return result && result.index === 1 ? result.text.trim() : null;
@@ -239,6 +240,7 @@ function AlertView({
                   placeholder={options.input.placeholder}
                   placeholderTextColor={c.tertiaryLabel}
                   accessibilityLabel={options.input.placeholder}
+                  autoCorrect={!options.input.isName}
                   autoFocus
                   selectionColor={c.tint}
                   cursorColor={c.tint}
