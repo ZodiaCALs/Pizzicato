@@ -201,10 +201,10 @@ key, put the `PIZZICATO_KEYSTORE` (absolute path), `PIZZICATO_KEYSTORE_PASSWORD`
 
 ### 7. Install it on phones
 
-Send the APK file to each phone, for example through a cloud drive or a chat app, and open it
-there. Android asks once to allow installing apps from that source. It may also warn that the
-app is from an unknown developer; choose to install anyway. To update later, install the new APK
-the same way. The app keeps its data and stays signed in.
+The app runs on Android 7 and newer. Send the APK file to each phone, for example through a cloud
+drive or a chat app, and open it there. Android asks once to allow installing apps from that
+source. It may also warn that the app is from an unknown developer; choose to install anyway. To
+update later, install the new APK the same way. The app keeps its data and stays signed in.
 
 ## Using Pizzicato
 
@@ -290,12 +290,13 @@ Check [supabase.com/pricing](https://supabase.com/pricing) for the current Free 
 | `app/src/lib` | Sign-in and the one-phone rule (`session.tsx`), server calls (`api.ts`), what is kept on the phone (`last-visit.ts`, `photo-cache.ts`), files, notifications |
 | `app/src/ui` | The iOS-style design kit: colors and type, lists, buttons, switches, date and time pickers, alerts, sheets, the tab bar |
 | `app/src/components` | Shared pieces of the screens |
-| `app/modules/app-icon` | The Android code that changes the icon on the home screen, and the icons' images |
+| `app/modules` | The app's own Android code: `app-icon` changes the icon on the home screen (the images are there too), `background-check` lets Android 7 look for news while the app is closed, `dark-mode` keeps the colors right after a change of Android's text size |
 | `design/icons` | The paintings of the icons, as Python scripts. `python3 design/icons/make.py` makes every image again; it needs numpy and Pillow |
 | `supabase/migrations` | The whole database: tables, security rules and functions |
 | `supabase/functions/admin-accounts` | The server function for creating and removing accounts |
 | `tests/e2e` | Backend tests: the security rules and every function, against a local database |
 | `tests/web` | A browser test that clicks through the main flows with two "phones" |
+| `tests/android` | A test that goes through the app on real Android systems, in emulators on GitHub |
 
 A local copy of the whole backend runs in Docker:
 
@@ -320,6 +321,12 @@ cd app && EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 EXPO_PUBLIC_SUPABASE_K
 With that running on a freshly reset database (`npm run db:reset`), `npm run test:web` from the
 repository folder runs the browser test. It needs [Playwright](https://playwright.dev) with
 Chromium installed.
+
+What a browser cannot show is tested on Android 7, 8, 10, 13 and 16: the phone's own file and photo
+pickers, GPS, notifications while the app is closed, the icon on the home screen, and more. On
+GitHub, open **Actions > Android test > Run workflow**. Most of it takes about half an hour, and its
+pictures are under the run's **Artifacts**. Two of the phones only wait for the background check that
+Android starts by itself, which can take an hour more.
 
 ### Security notes
 

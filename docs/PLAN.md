@@ -1,12 +1,12 @@
 # Pizzicato project plan
 
-**Where things stand:** the app and its server are built, tested on a local copy of the server,
-and pushed to this repository. The app follows the design of iPhone apps and is tuned for Android
-phones. Three things remain before anyone can use it:
+**Where things stand:** the app and its server are built and tested, with a local copy of the server
+and on every Android version from 7 to 16, in emulators. The first APK is on this repository's
+Releases page. It is a test build that is not connected to a server yet. Two things remain before
+anyone can use the app:
 
-- compiling the Android APK, which has never been done: GitHub refused to start the first build
-  because of the account's billing settings (section 13, phase 3)
-- setting up your free Supabase project
+- setting up your free Supabase project, and building the APK again with its address (section 13,
+  phases 2 and 3)
 - testing on real phones
 
 ## 1. Goal and scope
@@ -35,7 +35,7 @@ approval only sends a notification.
 | App | React Native 0.88, Expo SDK 58, Expo Router | A real Android app, built for free |
 | Look | Pizzicato's own components in the iOS style (`app/src/ui`), light and dark | The iPhone look, on Android |
 | Server | Supabase Free plan: Postgres database, sign-in, live updates, scheduled jobs, one server function | Everything the app needs for $0 |
-| Builds | GitHub Actions free minutes, or your own computer | No paid build service |
+| Builds | GitHub Actions, or your own computer | No paid build service |
 
 ## 3. How the parts fit together
 
@@ -203,7 +203,8 @@ system keyboard.
 - **Server calls:** only the screen in front loads anything, and changes that arrive together cause
   one reload.
 - **Animations:** Android runs most of them by itself, so they stay smooth while the app is busy.
-- **APK:** the fonts are built in, and unused code, symbols and libraries are left out.
+- **APK:** the fonts are built in, unused code, symbols and libraries are left out, and the native
+  code is compressed.
 
 **What was measured**
 
@@ -239,12 +240,13 @@ other numbers; that test is part of phase 4.
 - [x] iOS-style design kit, every screen redesigned, light and dark
 - [x] Black and gold piggy icons: the Note as the app's icon, and 12 to choose from in Settings
 - [x] Tuned for Android phones, and made to cope with lost connections (section 11)
-- [x] 33 server tests, 68 app tests, type and lint checks, all passing
+- [x] 33 server tests, 78 app tests, type and lint checks, all passing
 - [x] Browser run-through of every flow with two "phones", including lost connections and a paused
   server, in light and dark mode, all passing
 - [x] Setup guide (`README.md`) and the GitHub workflow that builds the APK
 - [x] Pushed to GitHub
-- [ ] Compiled into an APK
+- [x] Compiled into an APK, which is on the Releases page as a test build
+- [x] Run-through on every Android version from 7 to 16, in emulators on GitHub (`tests/android`)
 - [ ] Your Supabase project set up
 - [ ] Tested on real phones
 
@@ -262,27 +264,21 @@ The times are rough estimates.
 - [ ] Run `supabase link`, `supabase db push` and `supabase functions deploy admin-accounts`.
 - [ ] Create your owner account in the dashboard and check that reminders are on.
 
-**Phase 3: first APK (about an hour, mostly waiting)**
+**Phase 3: APK (about 20 minutes, mostly waiting)**
 
-- [ ] Let GitHub run builds again. It refused the first one because "recent account payments have
-  failed or your spending limit needs to be increased". Your GitHub account's settings, under
-  **Billing & plans**, show which. Or build on your own computer (README step 6, option B).
+- [x] First APK, without a server, to see that it builds, installs and opens.
 - [ ] Add the GitHub variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, then run the "Android
-  APK" workflow. It needs no signing key yet.
-- [ ] If the build fails, the run's page says why.
+  APK" workflow again. It needs no signing key yet. If the build fails, the run's page says why.
 
 **Phase 4: test on your phone (1 to 2 hours)**
 
 - [ ] Use a second phone for a test member account.
 - [ ] Try each function from request to decision to notification.
-- [ ] Check what the browser test couldn't cover:
-  - the date and time wheels, GPS and the photo picker
-  - opening files in other apps
-  - notifications while the app is closed
-  - the back gesture, dark mode and large text sizes
-  - changing the app icon, and what your phone's home screen does with it
-  - how quickly it opens and how smoothly it scrolls
-  - the one-phone rule
+- [ ] Check what emulators can't show:
+  - how quickly it opens, how smoothly it scrolls, and how the time wheels feel under a finger
+  - how late notifications come while the app is closed: some phone makers save battery strictly
+  - what your phone's home screen does after you change the app icon
+  - GPS, indoors and outdoors
 
 **Phase 5: pilot (about a week)**
 
@@ -311,8 +307,7 @@ The times are rough estimates.
 
 | Risk | Plan |
 |---|---|
-| GitHub keeps refusing to build | Build on your own computer (README step 6, option B) |
-| The first Android build fails | Fix it from the build log |
+| GitHub refuses to build | Build on your own computer (README step 6, option B) |
 | Shrinking the APK removes something the app needs | The phone test (phase 4) would show it; shrinking can be turned off in `app/app.json` |
 | You lose the signing key | Updates can't install over the old app, so keep two copies |
 | The database fills up (500 MB) | Storage meter, 25 MB per-file limit, delete old files |
