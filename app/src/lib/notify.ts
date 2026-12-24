@@ -60,8 +60,9 @@ export function useNotificationTaps(enabled: boolean): void {
     const open = (response: Notifications.NotificationResponse | null) => {
       if (!response) return;
       const data = response.notification.request.content.data as { requestId?: string | null } | undefined;
-      if (data?.requestId) router.push({ pathname: '/request/[id]', params: { id: data.requestId } });
-      else router.push('/notifications');
+      // Not push: the app may have been left on this very page, which would then be there twice.
+      if (data?.requestId) router.navigate({ pathname: '/request/[id]', params: { id: data.requestId } });
+      else router.navigate('/notifications');
       Notifications.clearLastNotificationResponse();
     };
     open(Notifications.getLastNotificationResponse());

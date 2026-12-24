@@ -127,7 +127,6 @@ function AppNavigator() {
           <Stack.Screen name="app-icon" options={{ title: 'App Icon' }} />
         </Stack.Protected>
       </Stack>
-      {/* After the screens, so a tapped notification opens on top of the home screen. */}
       {signedIn ? <NotificationTaps /> : null}
     </>
   );
@@ -161,10 +160,14 @@ function CannotConnect({ message }: { message: string }) {
   );
 }
 
-// Takes the splash screen away once a screen is drawn under it. The start page
-// itself is empty: it only leads to the first screen.
+// The start page is empty. It only leads to the first screen.
+function useHasStarted(): boolean {
+  return usePathname() !== '/';
+}
+
+// Takes the splash screen away once a screen is drawn under it.
 function SplashEnd() {
-  const started = usePathname() !== '/';
+  const started = useHasStarted();
   useEffect(() => {
     if (!started) return;
     const frame = requestAnimationFrame(() => SplashScreen.hide());
@@ -173,8 +176,10 @@ function SplashEnd() {
   return null;
 }
 
+// Opens what was tapped on top of the first screen. Any earlier, and the start
+// page would put the first screen in its place.
 function NotificationTaps() {
-  useNotificationTaps(true);
+  useNotificationTaps(useHasStarted());
   return null;
 }
 
