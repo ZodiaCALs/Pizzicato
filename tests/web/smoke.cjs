@@ -271,7 +271,9 @@ async function locationRentalsFiles(browser) {
     await shot(owner, 'rental-done');
     await ui.back(owner);
 
-    step('owner uploads a file and shares it with Alice');
+    step('owner uploads a file and shares it with Alice, who has the page of files open');
+    await tab(alice, 'Files');
+    await see(alice, 'Nothing Shared Yet');
     const content = crypto.randomBytes(900_000).toString('base64'); // 1.2 MB of text, 3 chunks
     await tab(owner, 'Files');
     await tap(owner, 'Add');
@@ -289,8 +291,7 @@ async function locationRentalsFiles(browser) {
 
     step('Alice opens the file and gets the same bytes');
     current = alice;
-    await tab(alice, 'Files');
-    await see(alice, 'setlist.txt', 70000);
+    await see(alice, 'setlist.txt', 20000); // it came by itself
     const popup = alice.context().waitForEvent('page');
     await tap(alice, 'setlist.txt');
     const tabPage = await popup;

@@ -16,7 +16,7 @@ export function useLiveUpdates(userId: string): void {
       if (soon) return;
       soon = setTimeout(() => {
         soon = null;
-        for (const queryKey of [keys.notifications, keys.requests, keys.location]) {
+        for (const queryKey of [keys.notifications, keys.requests, keys.location, keys.shared]) {
           void queryClient.invalidateQueries({ queryKey });
         }
       }, 250);
