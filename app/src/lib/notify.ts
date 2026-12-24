@@ -49,8 +49,10 @@ export async function showNewNotifications(): Promise<number> {
   return list.length;
 }
 
-export async function clearShownNotifications(): Promise<void> {
-  await Notifications.dismissAllNotificationsAsync().catch(() => undefined);
+// Android does this when it gets to it, which can take a minute right after the phone was switched on.
+// Nothing should wait for that.
+export function clearShownNotifications(): void {
+  void Notifications.dismissAllNotificationsAsync().catch(() => undefined);
 }
 
 // Opens the related request when a notification is tapped.

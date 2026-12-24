@@ -80,13 +80,8 @@ const registerDevice = async () =>
 async function clearLocalData(): Promise<void> {
   queryClient.clear();
   forgetVisit();
-  await Promise.allSettled([
-    clearFileCache(),
-    clearPhotoCache(),
-    clearWatermark(),
-    clearShownNotifications(),
-    stopBackgroundChecks(),
-  ]);
+  clearShownNotifications();
+  await Promise.allSettled([clearFileCache(), clearPhotoCache(), clearWatermark(), stopBackgroundChecks()]);
 }
 
 const SessionContext = createContext<SessionValue | null>(null);

@@ -8,6 +8,6 @@ export async function showNewNotifications(): Promise<number> {
   return (await takeNewNotifications()).length;
 }
 
-export async function clearShownNotifications(): Promise<void> {}
+export function clearShownNotifications(): void {}
 
 export function useNotificationTaps(_enabled: boolean): void {}
