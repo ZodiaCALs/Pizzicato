@@ -6,6 +6,7 @@ Needs a phone or emulator with the app installed, the local server (npm run db:s
 empty database, and the packages in requirements.txt. .github/workflows/android-test.yml sets all
 of that up on GitHub. Pictures and logs go to $OUT."""
 import hashlib
+import itertools
 import json
 import os
 import random
@@ -206,6 +207,17 @@ def minute_wheel(p, row):
     p.tap(f'{row} time')
 
 
+def planned(p):
+    """The checks that Android has on its list: whose, their numbers, and what Android writes about them."""
+    lines, found = p.sh('dumpsys jobscheduler').splitlines(), []
+    for i, line in enumerate(lines):
+        head = re.match(rf'( *)JOB (\S*)/(-?\d+): .*{re.escape(APP)}', line)
+        if head:
+            about = itertools.takewhile(lambda l: l.startswith(head.group(1) + ' '), lines[i + 1:])
+            found.append((head.group(2), head.group(3), '\n'.join(about)))
+    return found
+
+
 def background_check(p, title):
     """Starts the check that Android would start by itself after 15 minutes or so, and waits for its news."""
     early = p.api < 26  # on Android 7 the check keeps to its time, so the time has to come sooner
@@ -213,9 +225,9 @@ def background_check(p, title):
         p.move_clock(16)
     try:
         for _ in range(3):  # when an app was swiped away, its first start only plans the check anew
-            planned = re.findall(rf'JOB (\S*)/(-?\d+): [^\n]*{re.escape(APP)}', p.sh('dumpsys jobscheduler'))
-            check(planned, f'Android has the check on its list ({len(set(planned))})')
-            for owner, number in dict.fromkeys(planned):
+            checks = [job[:2] for job in planned(p)]
+            check(checks, f'Android has the check on its list ({len(set(checks))})')
+            for owner, number in dict.fromkeys(checks):
                 space = '-n androidx.work.systemjobscheduler ' if 'systemjobscheduler' in owner else ''  # from Android 14 on
                 print('   ' + p.sh(f'cmd jobscheduler run -f {space}{APP} {number}'), flush=True)
             news = p.until(lambda: [n for n in p.notifications() if n['title'] == title], 25)
@@ -334,7 +346,7 @@ def pick_file(p, name):
     """Android's own list of files."""
     def there():
         return next((n for n in p.nodes(None) if 'documentsui' in n.package and name in f'{n.text} {n.desc}'), None)
-    file = p.until(there, 12)
+    file = p.still(there, 12)
     if not file:
         photo = name.endswith('.jpg')
         p.tap('Show roots', package='documentsui', scroll=False)
@@ -343,16 +355,22 @@ def pick_file(p, name):
         p.tap('Images' if photo else 'Downloads', package='documentsui', scroll=False, last=True)
         if photo and not p.until(there, 3):
             p.tap('Pictures', package='documentsui', scroll=False)
-        file = p.until(there, 12)
+        file = p.still(there, 12)
     if not file:
         p.shot('no-file')
         raise Missing(f'{name} is not in the list of files')
-    p.ui.click(*file.middle)
-    time.sleep(1.5)
-    for n in p.nodes(None):  # newer versions only mark it, and want to hear that this is all
-        if 'documentsui' in n.package and re.fullmatch(r'(?i)select|open', n.text or n.desc) and n.flags['enabled']:
-            p.ui.click(*n.middle)
-            break
+    for _ in range(3):
+        p.ui.click(*file.middle)
+        time.sleep(1.5)
+        for n in p.nodes(None):  # newer versions only mark it, and want to hear that this is all
+            if 'documentsui' in n.package and re.fullmatch(r'(?i)select|open', n.text or n.desc) and n.flags['enabled']:
+                p.ui.click(*n.middle)
+                break
+        if p.until(lambda: 'documentsui' not in p.front(), 6):
+            return
+        p.shot('files-still-open')
+        file = p.still(there, 5) or file
+    raise Missing(f'the list of files stays open after a tap on {name}')
 
 
 def pick_photo(p):
@@ -735,7 +753,7 @@ def on_its_own(p):
         p.sign_in('fay')
         p.answer('Allow')
         p.see('Studio C', 30)
-        time.sleep(3)
+        check(p.until(lambda: planned(p), 30), 'Android has the check on its list')
 
     with step(p, 'Android closes the app after she left it, and the answer arrives all the same'):
         p.home()
@@ -754,13 +772,21 @@ def on_its_own(p):
 
 def arrives(p, title, minutes):
     """Leaves the phone alone, with its screen off, until a notification comes."""
+    def look():
+        words = r'Minimum latency|(?:Uns|S)atisfied constraints|Earliest run time|Ready|Standby bucket'
+        jobs = ['; '.join(re.findall(rf'(?:{words})[^\n]*', job)) for _, _, job in planned(p)]
+        return f'{(time.time() - started) / 60:4.1f} min | running: {p.running() or "no"} | {" || ".join(jobs) or "no check planned"}'
+
     p.key(223)
-    started = time.time()
-    came = p.until(lambda: any(n['title'] == title for n in p.notifications()), minutes * 60, every=10)
+    started, came, states = time.time(), None, []
+    while not came and time.time() - started < minutes * 60:
+        states.append(look())
+        print(f'   {states[-1]}', flush=True)
+        came = p.until(lambda: any(n['title'] == title for n in p.notifications()), 120, every=10)
     after = (time.time() - started) / 60
     p.key(224)
     p.sh('wm dismiss-keyguard')
-    check(came, f'"{title}" arrives within {minutes} minutes')
+    check(came, f'"{title}" arrives within {minutes} minutes. ' + ' / '.join(states[:1] + states[7:9] + [look()]))
     note(f'"{title}" arrived {after:.0f} minutes later')
 
 

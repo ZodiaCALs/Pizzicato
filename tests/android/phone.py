@@ -64,6 +64,7 @@ class Phone:
         self.width, self.height = self.ui.window_size()
         self.floor = self.height  # where Android's own buttons start, if there are any
         self.banner = []  # what Android shows on top of everything, such as a notification that has just come
+        self.banner_says = ''
         self.dp = int(re.findall(r'(\d+)\s*$', self.sh('wm density').strip())[-1]) / 160
         self.wake()
 
@@ -176,14 +177,19 @@ class Phone:
         buttons = [n.box[1] for n in found if 'systemui' in n.package and n.desc in ('Back', 'Home', 'Overview', 'Recents')]
         self.floor = min((y for y in buttons if y > self.height * 0.85), default=self.height)
         self.banner = [n for n in found if 'systemui' in n.package and n.flags['clickable'] and n.box[3] < self.height * 0.5]
+        self.banner_says = ' / '.join(n.text or n.desc for n in found if 'systemui' in n.package and (n.text or n.desc)
+                                      and any(b.holds(*n.middle) for b in self.banner))
         return found
 
     def covered(self, node, nodes):
-        """Whether a tap in the middle would hit something that lies on top, such as a bar at the bottom."""
+        """What a tap in the middle would hit instead, such as a bar at the bottom."""
         x, y = node.middle
         if not (0 <= x < self.width and 0 <= y < self.floor):
-            return True
-        return any(n.order > node.end and n.flags['clickable'] and n.holds(x, y) for n in nodes)
+            return 'the edge of the screen'
+        return next((n for n in nodes if n.order > node.end and n.flags['clickable'] and n.holds(x, y)), None)
+
+    def under_banner(self, node):
+        return next((f'Android: {self.banner_says or b}' for b in self.banner if b.holds(*node.middle)), None)
 
     def page(self, nodes):
         """The list that fills the screen, if it can be scrolled."""
@@ -211,19 +217,27 @@ class Phone:
                 return
             before = now
 
-    def find(self, match, what, timeout=15, last=False, package=APP, scroll=True, any_order=False):
+    def find(self, match, what, timeout=15, last=False, package=APP, scroll=True):
         """The first (or last) match that a person could tap, scrolling to it if needed."""
-        end, looks, down, before = time.time() + timeout, 0, True, None
+        end, looks, down, before, banner_since = time.time() + timeout, 0, True, None, None
         while True:
             nodes = self.nodes(package)
             hits = [n for n in nodes if match(n)]
-            free = [n for n in hits if not self.covered(n, nodes)
-                    and not (package and any(b.holds(*n.middle) for b in self.banner))]
+            over = [self.covered(n, nodes) or (package and self.under_banner(n)) for n in hits]
+            free = [n for n, cover in zip(hits, over) if not cover]
+            banner = next((n for n in hits if package and self.under_banner(n)), None)
+            banner_since = (banner_since or time.time()) if banner else None
             if free:
                 hit = free[-1] if last else free[0]
                 again = [n for n in self.nodes(package) if match(n)]
                 if any(n.box == hit.box for n in again):  # it has stopped moving
                     return hit
+            elif banner and time.time() - banner_since > 6:  # it does not leave by itself: up with it, as people do
+                print(f'    (away with a notification: {self.banner_says[:200]})', flush=True)
+                x, y = banner.middle
+                self.sh(f'input swipe {x} {y} {x} 0 120')
+                time.sleep(1)
+                banner_since = None
             elif scroll and looks >= 2:
                 now = [(n.text, n.box) for n in nodes if n.text]
                 if now == before:
@@ -233,7 +247,9 @@ class Phone:
             looks += 1
             if time.time() > end:
                 seen = ' | '.join(dict.fromkeys(n.text or n.desc for n in nodes if n.text or n.desc))
-                raise Missing(f'{what} is not there{" (only covered)" if hits else ""}. On the screen: {seen[:900]}')
+                front = self.front()
+                where = '' if front.startswith(APP + '/') else f' ({front} is in front)'
+                raise Missing(f'{what} is not there{f" (only under {over[0]})" if hits else ""}{where}. On the screen: {seen[:900]}')
             time.sleep(0.3)
 
     # --- What a person does
@@ -408,12 +424,16 @@ class Phone:
             if not self.cards():
                 break
         self.shot('swiped-away')
+        cards = self.cards()
         self.home()
         if not self.until(lambda: not self.running(), 30):
-            raise Missing('the app is still running after it was swiped away')
+            raise Missing(f'the app is still running after it was swiped away (cards left: {cards})')
 
     def sign_in(self, username):
         self.see('Sign in with the account you were given.', 45)
+        low = min(n.box[1] for n in self.nodes())
+        if low > 0:
+            raise AssertionError(f'the app stands {low} pixels too low after its start')
         self.fill('Username', username)
         self.fill('Password', f'{username}-password-1')
         self.tap('Sign In', last=True)
