@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 
 import { rpc, withRetry } from './api';
 import { AppError, toAppError } from './errors';
-import { bytesToBase64, CHUNK_BYTES, chunkCount, guessMimeType, MAX_FILE_BYTES, safeFileName } from './files-core.ts';
+import { bytesToBase64, CHUNK_BYTES, chunkCount, guessMimeType, MAX_FILE_BYTES, PICKER_CACHES, safeFileName } from './files-core.ts';
 import { supabase } from './supabase';
 import type { FileRow } from './types';
 
@@ -18,6 +18,8 @@ export interface PickedFile {
 
 export type Progress = (fraction: number) => void;
 
+const OPENED_FILES = 'shared-files'; // in the app's cache
+
 export async function pickFile(): Promise<PickedFile | null> {
   const result = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
   if (result.canceled || !result.assets?.length) return null;
@@ -27,6 +29,15 @@ export async function pickFile(): Promise<PickedFile | null> {
 }
 
 export async function uploadFile(picked: PickedFile, folderId: string | null, onProgress: Progress): Promise<string> {
+  const copy = new File(picked.uri); // made by the file picker, in the app's cache
+  try {
+    return await uploadCopy(copy, picked, folderId, onProgress);
+  } finally {
+    if (copy.exists) copy.delete();
+  }
+}
+
+async function uploadCopy(copy: File, picked: PickedFile, folderId: string | null, onProgress: Progress): Promise<string> {
   if (picked.size < 1) throw new AppError('empty_file', 'This file is empty.');
   if (picked.size > MAX_FILE_BYTES) throw new AppError('file_too_large', 'Files can be up to 25 MB.');
   const count = chunkCount(picked.size);
@@ -37,7 +48,7 @@ export async function uploadFile(picked: PickedFile, folderId: string | null, on
     p_chunk_count: count,
     p_folder_id: folderId,
   });
-  const handle = new File(picked.uri).open(FileMode.ReadOnly);
+  const handle = copy.open(FileMode.ReadOnly);
   try {
     for (let idx = 0; idx < count; idx++) {
       const bytes = await handle.readBytes(CHUNK_BYTES);
@@ -55,12 +66,8 @@ export async function uploadFile(picked: PickedFile, folderId: string | null, on
   return fileId;
 }
 
-function cacheRoot(): Directory {
-  return new Directory(Paths.cache, 'shared-files');
-}
-
 async function download(f: FileRow, onProgress: Progress): Promise<File> {
-  const folder = new Directory(cacheRoot(), f.id);
+  const folder = new Directory(Paths.cache, OPENED_FILES, f.id);
   const target = new File(folder, safeFileName(f.name));
   if (target.exists) {
     if (target.size === f.size_bytes) {
@@ -103,6 +110,8 @@ export async function shareSharedFile(f: FileRow, onProgress: Progress): Promise
 }
 
 export async function clearFileCache(): Promise<void> {
-  const root = cacheRoot();
-  if (root.exists) root.delete();
+  for (const name of [OPENED_FILES, ...PICKER_CACHES]) {
+    const folder = new Directory(Paths.cache, name);
+    if (folder.exists) folder.delete();
+  }
 }

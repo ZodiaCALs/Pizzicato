@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import {
@@ -9,6 +10,7 @@ import {
   chunkCount,
   fileKind,
   guessMimeType,
+  PICKER_CACHES,
   safeFileName,
 } from '../src/lib/files-core.ts';
 
@@ -67,5 +69,19 @@ describe('file names and types', () => {
     assert.equal(fileKind('image/png'), 'image');
     assert.equal(fileKind('application/pdf'), 'pdf');
     assert.equal(fileKind('application/x-unknown'), 'other');
+  });
+});
+
+describe('the copies that pickers leave behind', () => {
+  it('are in the folders that the libraries use', () => {
+    const code = (path: string) => readFileSync(new URL(`../node_modules/${path}`, import.meta.url), 'utf8');
+    const android = 'android/src/main/java/expo/modules';
+    const [files, photos, smaller] = PICKER_CACHES;
+    assert.match(
+      code(`expo-document-picker/${android}/documentpicker/DocumentPickerModule.kt`),
+      new RegExp(`cacheDir,\\s*"${files}"`),
+    );
+    assert.match(code(`expo-image-picker/${android}/imagepicker/ImagePickerConstants.kt`), new RegExp(`CACHE_DIR_NAME = "${photos}"`));
+    assert.match(code(`expo-image-manipulator/${android}/imagemanipulator/FileUtils.kt`), new RegExp(`cacheDirectory, "${smaller}"`));
   });
 });

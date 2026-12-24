@@ -5,6 +5,10 @@
 export const CHUNK_BYTES = 524286; // 3 × 174762, just under 512 KiB
 export const MAX_FILE_BYTES = 26214400; // 25 MiB, as in the database
 
+// The folders in the app's cache where Android's pickers for files and photos
+// leave their copies.
+export const PICKER_CACHES = ['DocumentPicker', 'ImagePicker', 'ImageManipulator'];
+
 export function chunkCount(size: number): number {
   return Math.max(1, Math.ceil(size / CHUNK_BYTES));
 }
