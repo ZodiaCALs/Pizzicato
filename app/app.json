@@ -15,7 +15,7 @@
       "package": "com.pizzicato.app",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#6750A4",
+        "backgroundColor": "#5856D6",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -38,21 +38,24 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#6750A4",
+          "backgroundColor": "#F2F2F7",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 96
+          "imageWidth": 100,
+          "dark": {
+            "backgroundColor": "#000000",
+            "image": "./assets/images/splash-icon.png"
+          }
         }
       ],
       "expo-secure-store",
       "expo-sharing",
       "expo-background-task",
-      "@react-native-community/datetimepicker",
       [
         "expo-location",
         {
           "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": false,
-          "locationWhenInUsePermission": "Pizzicato uses your position only when you tap “Use where I am now”."
+          "locationWhenInUsePermission": "Pizzicato uses your position only when you tap “Use Where I Am Now”."
         }
       ],
       [
@@ -67,7 +70,7 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#6750A4"
+          "color": "#5856D6"
         }
       ],
       "./plugins/withReleaseSigning"

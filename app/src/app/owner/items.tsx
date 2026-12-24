@@ -1,15 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
-import { Card, FAB, Text, useTheme } from 'react-native-paper';
 
+import { HeaderActions } from '@/components/HeaderActions';
 import { ItemPhoto } from '@/components/ItemPhoto';
-import { RequestCard } from '@/components/RequestCard';
-import { Empty, QueryView, Screen, Section, StatusChip, styles } from '@/components/ui';
+import { RequestRow } from '@/components/RequestCard';
 import { keys, listActive, listItems } from '@/lib/api';
+import { Empty, HeaderButton, ListRow, ListSection, QueryView, Screen, StatusPill } from '@/ui';
 
 export default function OwnerItems() {
-  const theme = useTheme();
   const items = useQuery({ queryKey: keys.items, queryFn: () => listItems(true) });
   const rentals = useQuery({ queryKey: keys.active('rental'), queryFn: () => listActive('rental') });
   const refresh = () => {
@@ -17,55 +15,53 @@ export default function OwnerItems() {
     void rentals.refetch();
   };
   return (
-    <View style={styles.flex}>
-      <Screen refreshing={items.isRefetching || rentals.isRefetching} onRefresh={refresh}>
-        <Section title="Lent out and to pick up">
-          <QueryView query={rentals}>
-            {(list) =>
-              list.length ? (
-                list.map((r) => <RequestCard key={r.id} request={r} showRequester />)
+    <Screen
+      largeTitle="Items"
+      tabs
+      refreshing={items.isRefetching || rentals.isRefetching}
+      onRefresh={refresh}
+      headerRight={
+        <>
+          <HeaderButton icon="add" accessibilityLabel="Add item" onPress={() => router.push('/item-edit')} prominent />
+          <HeaderActions />
+        </>
+      }
+    >
+      <QueryView query={rentals}>
+        {(list) =>
+          list.length || items.data?.length ? (
+            <ListSection header="Lent Out and to Pick Up" prominent>
+              {list.length ? (
+                list.map((r) => <RequestRow key={r.id} request={r} showRequester />)
               ) : (
-                <Text style={{ color: theme.colors.onSurfaceVariant }}>Nothing is lent out.</Text>
-              )
-            }
-          </QueryView>
-        </Section>
-        <Section title="Catalog">
-          <QueryView query={items}>
-            {(list) =>
-              list.length ? (
-                list.map((item) => (
-                  <Card
-                    key={item.id}
-                    mode="outlined"
-                    style={styles.card}
-                    onPress={() => router.push({ pathname: '/item/[id]', params: { id: item.id } })}
-                  >
-                    <Card.Content style={local.row}>
-                      <ItemPhoto item={item} size={56} />
-                      <View style={local.body}>
-                        <Text variant="titleMedium">{item.name}</Text>
-                        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                          {[item.category, `${item.available_now} of ${item.quantity} free now`].filter(Boolean).join(' · ')}
-                        </Text>
-                        {item.is_visible ? null : <StatusChip label="Hidden from members" tone="neutral" />}
-                      </View>
-                    </Card.Content>
-                  </Card>
-                ))
-              ) : (
-                <Empty icon="package-variant" title="No items yet" message="Add the things members can borrow." />
-              )
-            }
-          </QueryView>
-        </Section>
-      </Screen>
-      <FAB icon="plus" label="Add item" style={styles.fab} onPress={() => router.push('/item-edit')} />
-    </View>
+                <ListRow title="Nothing is lent out." disabled />
+              )}
+            </ListSection>
+          ) : null
+        }
+      </QueryView>
+      <QueryView query={items}>
+        {(list) =>
+          list.length ? (
+            <ListSection header="Catalog" prominent>
+              {list.map((item) => (
+                <ListRow
+                  key={item.id}
+                  title={item.name}
+                  subtitle={[item.category, `${item.available_now} of ${item.quantity} free now`].filter(Boolean).join(' · ')}
+                  leading={<ItemPhoto item={item} size={46} />}
+                  leadingWidth={46}
+                  trailing={item.is_visible ? undefined : <StatusPill label="Hidden" tone="neutral" />}
+                  accessory="chevron"
+                  onPress={() => router.push({ pathname: '/item/[id]', params: { id: item.id } })}
+                />
+              ))}
+            </ListSection>
+          ) : (
+            <Empty icon="cube-outline" title="No Items Yet" message="Add the things members can borrow with the + button." />
+          )
+        }
+      </QueryView>
+    </Screen>
   );
 }
-
-const local = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 14, alignItems: 'center' },
-  body: { flex: 1, gap: 4 },
-});

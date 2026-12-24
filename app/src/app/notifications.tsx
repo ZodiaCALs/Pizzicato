@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, Stack } from 'expo-router';
-import { Button, List, useTheme } from 'react-native-paper';
+import { router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
 
-import { Empty, QueryView, Screen } from '@/components/ui';
 import { keys, listNotifications, markNotificationsRead } from '@/lib/api';
 import { fmtAgo } from '@/lib/format';
 import type { AppNotification } from '@/lib/types';
+import { Empty, HeaderTextButton, ListRow, ListSection, QueryView, Screen, Text, useColors } from '@/ui';
 
 export default function NotificationsScreen() {
-  const theme = useTheme();
+  const c = useColors();
   const queryClient = useQueryClient();
   const list = useQuery({ queryKey: keys.notifications, queryFn: listNotifications });
   const markRead = useMutation({
@@ -23,43 +23,49 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <Screen refreshing={list.isRefetching} onRefresh={() => void list.refetch()} padded={false}>
-      <Stack.Screen
-        options={{
-          headerRight: unread.length
-            ? () => (
-                <Button compact onPress={() => markRead.mutate(undefined)}>
-                  Mark all read
-                </Button>
-              )
-            : undefined,
-        }}
-      />
+    <Screen
+      title="Notifications"
+      refreshing={list.isRefetching}
+      onRefresh={() => void list.refetch()}
+      headerRight={unread.length ? <HeaderTextButton title="Read All" accessibilityLabel="Mark all read" onPress={() => markRead.mutate(undefined)} /> : undefined}
+    >
       <QueryView query={list}>
         {(items) =>
           items.length ? (
-            items.map((n) => (
-              <List.Item
-                key={n.id}
-                title={n.title}
-                titleStyle={n.read_at ? undefined : { fontWeight: '700' }}
-                description={`${n.body ? `${n.body}\n` : ''}${fmtAgo(n.created_at)}`}
-                descriptionNumberOfLines={6}
-                left={(props) => (
-                  <List.Icon
-                    {...props}
-                    icon={n.read_at ? 'bell-outline' : 'bell-badge-outline'}
-                    color={n.read_at ? props.color : theme.colors.primary}
-                  />
-                )}
-                onPress={() => open(n)}
-              />
-            ))
+            <ListSection>
+              {items.map((n) => (
+                <ListRow
+                  key={n.id}
+                  onPress={() => open(n)}
+                  accessory={n.request_id ? 'chevron' : 'none'}
+                  leading={<View style={[styles.dot, { backgroundColor: n.read_at ? 'transparent' : c.tint }]} />}
+                  leadingWidth={10}
+                  title={
+                    <View style={styles.top}>
+                      <Text variant="body" weight={n.read_at ? 'regular' : 'semibold'} style={styles.flex} numberOfLines={2}>
+                        {n.title}
+                      </Text>
+                      <Text variant="footnote" color="secondaryLabel">
+                        {fmtAgo(n.created_at)}
+                      </Text>
+                    </View>
+                  }
+                  subtitle={n.body ?? undefined}
+                  subtitleLines={6}
+                />
+              ))}
+            </ListSection>
           ) : (
-            <Empty icon="bell-sleep-outline" title="No notifications" message="Answers to your requests and other news appear here." />
+            <Empty icon="notifications-off-outline" title="No Notifications" message="Answers to your requests and other news appear here." />
           )
         }
       </QueryView>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  top: { flexDirection: 'row', gap: 8, alignItems: 'baseline' },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+});

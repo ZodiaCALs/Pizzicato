@@ -1,5 +1,6 @@
-// Helpers for driving the Pizzicato web build like a person would: find fields
-// by their label, tap what is on screen, and wait for text to show.
+// Helpers for driving the Pizzicato web build like a person would: find buttons
+// and fields by the names a screen reader would read, tap only what is really on
+// top (screens underneath stay in the page), and wait for text to show.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -8,19 +9,28 @@ const { chromium } = require('playwright');
 const SHOTS = process.env.SHOTS ?? path.join(os.tmpdir(), 'pizzicato-web-smoke');
 fs.mkdirSync(SHOTS, { recursive: true });
 const BASE = process.env.BASE ?? 'http://localhost:8081';
+const SCHEME = process.env.SCHEME === 'dark' ? 'dark' : 'light';
 let shotNo = 0;
 
 async function phone(browser, name) {
-  const context = await browser.newContext({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 1, acceptDownloads: true });
+  const context = await browser.newContext({
+    viewport: { width: 412, height: 860 },
+    deviceScaleFactor: 1,
+    acceptDownloads: true,
+    colorScheme: SCHEME,
+  });
   const page = await context.newPage();
   page.name = name;
   page.on('pageerror', (e) => console.log(`[${name}] PAGE ERROR:`, e.message));
   page.on('console', (m) => {
     const t = m.text();
-    if ((m.type() === 'error' || m.type() === 'warning') && !/useNativeDriver|"lock" option|DevTools/.test(t)) console.log(`[${name}] console.${m.type()}:`, t.slice(0, 400));
+    if ((m.type() === 'error' || m.type() === 'warning') && !/useNativeDriver|"lock" option|DevTools/.test(t)) {
+      console.log(`[${name}] console.${m.type()}:`, t.slice(0, 400));
+    }
   });
+  // The app draws its own alerts; a browser dialog would mean something slipped through.
   page.on('dialog', async (d) => {
-    console.log(`[${name}] DIALOG:`, d.message());
+    console.log(`[${name}] UNEXPECTED BROWSER DIALOG:`, d.message());
     await d.accept();
   });
   return page;
@@ -33,104 +43,102 @@ async function shot(page, label) {
   return file;
 }
 
-async function field(page, label) {
-  for (let i = 0; i < 40; i++) {
-    const found = await findField(page, label);
-    if (found) return found;
-    await page.waitForTimeout(250);
-  }
-  throw new Error(`[${page.name}] no field "${label}"`);
-}
-
-async function findField(page, label) {
-  const id = await page.evaluate((label) => {
-    for (const el of document.querySelectorAll('input:not([type=checkbox]), textarea')) {
-      if (!el.checkVisibility()) continue;
-      let n = el;
-      for (let i = 0; i < 4 && n; i++) {
-        n = n.parentElement;
-        if (n && n.innerText.trim()) {
-          if (n.innerText.trim().split('\n')[0] === label) {
-            const id = 'f' + Math.random().toString(36).slice(2);
-            el.setAttribute('data-smoke', id);
-            return id;
-          }
-          break;
-        }
+// The matches of `locator` that are on screen and not covered by anything,
+// scrolling each into the middle of its list first if needed.
+async function onTop(page, locator, what, { last = false, timeout = 15000 } = {}) {
+  const until = Date.now() + timeout;
+  while (true) {
+    const found = [];
+    const n = await locator.count();
+    for (let i = 0; i < n; i++) {
+      const el = locator.nth(i);
+      const hit = await el
+        .evaluate((node) => {
+          if (!node.checkVisibility()) return false;
+          const test = () => {
+            const r = node.getBoundingClientRect();
+            if (!r.width || !r.height) return false;
+            const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return !!top && (node === top || node.contains(top));
+          };
+          if (test()) return true;
+          node.scrollIntoView({ block: 'center' });
+          return test();
+        })
+        .catch(() => false);
+      if (hit) {
+        found.push(el);
+        if (!last) break;
       }
     }
-    return null;
-  }, label);
-  return id ? page.locator(`[data-smoke="${id}"]`) : null;
+    if (found.length) return last ? found[found.length - 1] : found[0];
+    if (Date.now() > until) throw new Error(`[${page.name}] nothing on screen for ${what}`);
+    await page.waitForTimeout(250);
+  }
+}
+
+// Anything a person could tap that reads `name`: its label, or its text.
+function named(page, name, exact) {
+  let loc = page.getByText(name, { exact });
+  for (const role of ['button', 'link', 'tab', 'checkbox', 'radio', 'switch']) {
+    loc = loc.or(page.getByRole(role, { name, exact }));
+  }
+  return loc;
+}
+
+async function tap(page, name, exact = true) {
+  await (await onTop(page, named(page, name, exact), `"${name}"`)).click();
+}
+
+// The last match on the screen, e.g. a form's Approve button below the
+// Approve/Decline switch.
+async function tapLast(page, name) {
+  await (await onTop(page, named(page, name, true), `"${name}"`, { last: true })).click();
+}
+
+// A text box, found by its label (fields without a visible label are labelled
+// with their placeholder).
+async function field(page, label) {
+  const boxes = page.locator('input, textarea').and(page.getByLabel(label, { exact: true }));
+  return onTop(page, boxes, `the field "${label}"`);
 }
 
 async function fill(page, label, value) {
-  const box = await field(page, label);
-  await box.fill(value);
+  await (await field(page, label)).fill(value);
+}
+
+async function check(page, role, name) {
+  await (await onTop(page, page.getByRole(role, { name, exact: true }), `the ${role} "${name}"`)).click();
 }
 
 function visibleText(page, text, exact = true) {
   return page.getByText(text, { exact }).filter({ visible: true }).first();
 }
 
-async function tap(page, text, exact = true) {
-  const target = visibleText(page, text, exact);
-  await target.waitFor({ timeout: 15000 });
-  await target.click();
-}
-
-// The last match on the screen, e.g. a form's submit button below a same-named tab.
-async function tapLast(page, text) {
-  const target = page.getByText(text, { exact: true }).filter({ visible: true }).last();
-  await target.waitFor({ timeout: 15000 });
-  await target.click();
-}
-
 async function see(page, text, timeout = 15000) {
   await visibleText(page, text, false).waitFor({ timeout });
 }
 
+// Tab names gain ", 2 new" when there is something new, so match the start.
 async function tab(page, name) {
-  const target = page.getByRole('tab', { name }).filter({ visible: true }).first();
-  await target.click();
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  await (await onTop(page, page.getByRole('tab', { name: new RegExp(`^${escaped}(,|$)`) }), `the ${name} tab`)).click();
 }
 
 async function signIn(page, username, password) {
   await page.goto(`${BASE}/`);
-  await visibleText(page, 'Sign in').waitFor({ timeout: 30000 });
+  await visibleText(page, 'Sign In').waitFor({ timeout: 60000 });
   await fill(page, 'Username', username);
   await fill(page, 'Password', password);
-  await tap(page, 'Sign in');
-}
-
-// Clicks the element with this accessible label that is really on top (tabs keep
-// hidden copies of their headers).
-async function tapLabel(page, label) {
-  const all = page.getByLabel(label, { exact: true });
-  for (let attempt = 0; attempt < 40; attempt++) {
-    const n = await all.count();
-    for (let i = 0; i < n; i++) {
-      const el = all.nth(i);
-      const onTop = await el.evaluate((node) => {
-        const r = node.getBoundingClientRect();
-        if (!r.width || !r.height) return false;
-        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-        return !!hit && (node === hit || node.contains(hit));
-      }).catch(() => false);
-      if (onTop) return el.click();
-    }
-    await page.waitForTimeout(250);
-  }
-  throw new Error(`[${page.name}] nothing labelled "${label}" on top`);
+  await tap(page, 'Sign In');
 }
 
 async function back(page) {
-  const button = page.getByRole('link', { name: /back$/i }).or(page.getByRole('button', { name: /back$/i })).filter({ visible: true }).first();
-  await button.click();
+  await (await onTop(page, page.getByRole('button', { name: 'Back', exact: true }), 'the Back button')).click();
 }
 
 function step(name) {
   console.log(`\n== ${name}`);
 }
 
-module.exports = { chromium, phone, shot, field, fill, tap, tapLast, tapLabel, see, tab, back, signIn, step, visibleText, BASE };
+module.exports = { chromium, phone, shot, onTop, field, fill, check, tap, tapLast, see, tab, back, signIn, step, visibleText, BASE };

@@ -1,23 +1,49 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Button, Chip, IconButton, SegmentedButtons, Text, TextInput, useTheme } from 'react-native-paper';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { DateTimeField } from '@/components/DateTimeField';
-import { Stepper } from '@/components/pickers';
-import { useToast } from '@/components/toast';
-import { Empty, FormError, Notice, QueryView, Row, Screen, Section } from '@/components/ui';
 import { keys, listRooms, roomBusySlots, submitRoomRequest } from '@/lib/api';
 import { AppError } from '@/lib/errors';
-import { addMinutes, endOfDay, fmtDuration, fmtMinutes, fmtRange, minutesBetween, nextFullHour, overlaps, startOfDay } from '@/lib/format';
+import {
+  addMinutes,
+  endOfDay,
+  fmtDuration,
+  fmtMinutes,
+  fmtRange,
+  minutesBetween,
+  nextFullHour,
+  overlaps,
+  startOfDay,
+} from '@/lib/format';
 import type { MovedItem } from '@/lib/types';
+import {
+  CheckRow,
+  DateTimeRow,
+  Empty,
+  FieldRow,
+  font,
+  FormError,
+  HeaderTextButton,
+  Icon,
+  ListRow,
+  ListSection,
+  Notice,
+  QueryView,
+  RowSeparator,
+  Screen,
+  Segmented,
+  StepperRow,
+  Text,
+  toast,
+  useColors,
+  WEB_INPUT,
+} from '@/ui';
 
 const QUICK_DURATIONS = [30, 60, 120, 180, 240, 480];
 
 export default function RoomRequest() {
-  const theme = useTheme();
-  const toast = useToast();
+  const c = useColors();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ roomId?: string }>();
   const rooms = useQuery({ queryKey: keys.rooms, queryFn: () => listRooms(false) });
@@ -72,130 +98,119 @@ export default function RoomRequest() {
   const updateItem = (index: number, change: Partial<MovedItem>) =>
     setItems(items.map((item, i) => (i === index ? { ...item, ...change } : item)));
 
+  const length = minutesBetween(start, end);
+
   return (
-    <Screen>
+    <Screen
+      title="Request a Room"
+      modal
+      headerRight={
+        <HeaderTextButton
+          title="Send"
+          accessibilityLabel="Send request"
+          prominent
+          loading={submit.isPending}
+          onPress={() => submit.mutate()}
+        />
+      }
+    >
       <QueryView query={rooms}>
         {(list) =>
           list.length === 0 ? (
-            <Empty icon="door-closed" title="No rooms available" />
+            <Empty icon="key-outline" title="No Rooms Available" />
           ) : (
             <>
-              <Section title="Room">
-                <Row>
-                  {list.map((r) => (
-                    <Chip key={r.id} selected={room?.id === r.id} showSelectedOverlay onPress={() => setRoomId(r.id)}>
-                      {r.name}
-                    </Chip>
-                  ))}
-                </Row>
-                {room?.description ? <Text variant="bodyMedium">{room.description}</Text> : null}
-              </Section>
-
-              <Section title="When">
-                <DateTimeField label="Start" value={start} onChange={changeStart} minimumDate={startOfDay(new Date())} />
-                <DateTimeField label="End" value={end} onChange={setEnd} minimumDate={startOfDay(start)} />
-                <Row>
-                  {QUICK_DURATIONS.map((m) => (
-                    <Chip
-                      key={m}
-                      compact
-                      selected={minutesBetween(start, end) === m}
-                      onPress={() => setEnd(addMinutes(start, m))}
-                    >
-                      {fmtMinutes(m)}
-                    </Chip>
-                  ))}
-                </Row>
-                {validRange ? (
-                  <Text variant="bodyMedium">{`Duration: ${fmtDuration(start, end)}`}</Text>
-                ) : (
-                  <Notice tone="danger">The end must be after the start, and a visit can last 30 days at most.</Notice>
-                )}
-                {clashing.length ? (
-                  <Notice tone="warning" icon="calendar-alert">
-                    {`Already booked: ${clashing.map((s) => fmtRange(s.unlock_from, s.unlock_until)).join('; ')}. You can still ask.`}
-                  </Notice>
-                ) : busy.data?.length ? (
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                    {`Booked on these days: ${busy.data.map((s) => fmtRange(s.unlock_from, s.unlock_until)).join('; ')}`}
-                  </Text>
-                ) : null}
-              </Section>
-
-              <Section title="Visitors">
-                <Stepper label="Number of visitors" value={visitors} onChange={setVisitors} max={room?.capacity ?? 10000} />
-                {room?.capacity ? (
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                    {`${room.name} holds up to ${room.capacity}.`}
-                  </Text>
-                ) : null}
-                <TextInput mode="outlined" label="Names of visitors (optional)" value={names} onChangeText={setNames} multiline maxLength={2000} />
-              </Section>
-
-              <Section
-                title="Items moved in or out"
-                right={
-                  <Button compact icon="plus" onPress={() => setItems([...items, { name: '', quantity: 1, direction: 'in' }])}>
-                    Add item
-                  </Button>
-                }
-              >
-                {items.length === 0 ? (
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                    None. Add the things you will bring in or take out.
-                  </Text>
-                ) : null}
-                {items.map((item, index) => (
-                  <View key={index} style={[styles.item, { borderColor: theme.colors.outlineVariant }]}>
-                    <View style={styles.itemTop}>
-                      <TextInput
-                        mode="outlined"
-                        dense
-                        label="Item"
-                        value={item.name}
-                        onChangeText={(name) => updateItem(index, { name })}
-                        style={styles.flex}
-                        maxLength={120}
-                      />
-                      <TextInput
-                        mode="outlined"
-                        dense
-                        label="Qty"
-                        value={String(item.quantity)}
-                        keyboardType="number-pad"
-                        onChangeText={(text) => updateItem(index, { quantity: Math.max(1, parseInt(text.replace(/\D/g, ''), 10) || 1) })}
-                        style={styles.qty}
-                      />
-                      <IconButton icon="delete-outline" onPress={() => setItems(items.filter((_, i) => i !== index))} accessibilityLabel="Remove item" />
-                    </View>
-                    <SegmentedButtons
-                      density="small"
-                      value={item.direction}
-                      onValueChange={(v) => updateItem(index, { direction: v as MovedItem['direction'] })}
-                      buttons={[
-                        { value: 'in', label: 'Bringing in' },
-                        { value: 'out', label: 'Taking out' },
-                      ]}
-                    />
-                  </View>
+              <ListSection header="Room" footer={room?.description ?? undefined}>
+                {list.map((r) => (
+                  <CheckRow
+                    key={r.id}
+                    title={r.name}
+                    subtitle={r.capacity ? `Up to ${r.capacity} ${r.capacity === 1 ? 'person' : 'people'}` : undefined}
+                    checked={room?.id === r.id}
+                    multiple={false}
+                    onPress={() => setRoomId(r.id)}
+                  />
                 ))}
-              </Section>
+              </ListSection>
 
-              <Section title="Purpose">
-                <TextInput
-                  mode="outlined"
-                  label="What is the visit for?"
+              <ListSection
+                header="When"
+                footer={validRange ? `Duration: ${fmtDuration(start, end)}` : undefined}
+              >
+                <DateTimeRow label="Starts" value={start} onChange={changeStart} minimumDate={startOfDay(new Date())} />
+                <DateTimeRow label="Ends" value={end} onChange={setEnd} minimumDate={startOfDay(start)} />
+                <View>
+                  <RowSeparator />
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quick}>
+                    {QUICK_DURATIONS.map((m) => {
+                      const on = length === m;
+                      return (
+                        <Pressable
+                          key={m}
+                          onPress={() => setEnd(addMinutes(start, m))}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: on }}
+                          style={[styles.quickChip, { backgroundColor: on ? c.tintFill : c.tertiaryFill }]}
+                        >
+                          <Text variant="subheadline" weight="semibold" color={on ? c.onTint : c.label}>
+                            {fmtMinutes(m)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              </ListSection>
+              {!validRange ? (
+                <Notice tone="danger" style={styles.notice}>
+                  The end must be after the start, and a visit can last 30 days at most.
+                </Notice>
+              ) : clashing.length ? (
+                <Notice tone="warning" style={styles.notice}>
+                  {`Already booked: ${clashing.map((s) => fmtRange(s.unlock_from, s.unlock_until)).join('; ')}. You can still ask.`}
+                </Notice>
+              ) : busy.data?.length ? (
+                <Notice tone="neutral" icon="calendar-outline" style={styles.notice}>
+                  {`Booked on these days: ${busy.data.map((s) => fmtRange(s.unlock_from, s.unlock_until)).join('; ')}`}
+                </Notice>
+              ) : null}
+
+              <ListSection header="Visitors" footer={room?.capacity ? `${room.name} holds up to ${room.capacity}.` : undefined}>
+                <StepperRow label="Number of visitors" value={visitors} onChange={setVisitors} max={room?.capacity ?? 10000} />
+                <FieldRow placeholder="Names of visitors (optional)" value={names} onChangeText={setNames} multiline maxLength={2000} />
+              </ListSection>
+
+              <ListSection
+                header="Items Moved In or Out"
+                footer={items.length ? undefined : 'Add the things you will bring in or take out.'}
+              >
+                {items.map((item, index) => (
+                  <MovedItemRow
+                    key={index}
+                    item={item}
+                    onChange={(change) => updateItem(index, change)}
+                    onRemove={() => setItems(items.filter((_, i) => i !== index))}
+                  />
+                ))}
+                <ListRow
+                  title="Add Item"
+                  tint
+                  leading={<Icon name="add-circle" size={26} color={c.green} />}
+                  leadingWidth={26}
+                  onPress={() => setItems([...items, { name: '', quantity: 1, direction: 'in' }])}
+                />
+              </ListSection>
+
+              <ListSection header="Purpose">
+                <FieldRow
+                  placeholder="What is the visit for?"
                   value={purpose}
                   onChangeText={setPurpose}
                   multiline
                   maxLength={2000}
                 />
-              </Section>
-
+              </ListSection>
               <FormError error={submit.error} />
-              <Button mode="contained" icon="send" onPress={() => submit.mutate()} loading={submit.isPending} disabled={submit.isPending}>
-                Send request
-              </Button>
             </>
           )
         }
@@ -204,9 +219,66 @@ export default function RoomRequest() {
   );
 }
 
+function MovedItemRow({
+  item,
+  onChange,
+  onRemove,
+}: {
+  item: MovedItem;
+  onChange: (change: Partial<MovedItem>) => void;
+  onRemove: () => void;
+}) {
+  const c = useColors();
+  return (
+    <View style={styles.item}>
+      <RowSeparator />
+      <View style={styles.itemTop}>
+        <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel="Remove item" hitSlop={8}>
+          <Icon name="remove-circle" size={26} color={c.red} />
+        </Pressable>
+        <TextInput
+          value={item.name}
+          onChangeText={(name) => onChange({ name })}
+          placeholder="Item"
+          placeholderTextColor={c.tertiaryLabel}
+          accessibilityLabel="Item"
+          maxLength={120}
+          selectionColor={c.tint}
+          cursorColor={c.tint}
+          underlineColorAndroid="transparent"
+          style={[font('body'), styles.itemName, { color: c.label }, WEB_INPUT]}
+        />
+        <TextInput
+          value={String(item.quantity)}
+          onChangeText={(text) => onChange({ quantity: Math.max(1, parseInt(text.replace(/\D/g, ''), 10) || 1) })}
+          keyboardType="number-pad"
+          accessibilityLabel="Quantity"
+          selectionColor={c.tint}
+          cursorColor={c.tint}
+          underlineColorAndroid="transparent"
+          style={[font('body'), styles.itemQty, { color: c.label, backgroundColor: c.tertiaryFill }, WEB_INPUT]}
+        />
+      </View>
+      <Segmented
+        value={item.direction}
+        onChange={(direction) => onChange({ direction })}
+        options={[
+          { value: 'in', label: 'Bringing in' },
+          { value: 'out', label: 'Taking out' },
+        ]}
+        style={styles.itemDirection}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  item: { borderWidth: 1, borderRadius: 12, padding: 8, gap: 8 },
-  itemTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  qty: { width: 70 },
+  quick: { gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  quickChip: { height: 34, borderRadius: 17, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  notice: { marginHorizontal: 16, marginTop: 12 },
+  item: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
+  itemTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  itemName: { flex: 1, minWidth: 0, paddingVertical: 6, includeFontPadding: false },
+  itemQty: { width: 60, height: 36, borderRadius: 10, textAlign: 'center', paddingVertical: 0, includeFontPadding: false },
+  itemDirection: { marginLeft: 38 },
 });

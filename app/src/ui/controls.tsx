@@ -1,0 +1,442 @@
+// iOS controls drawn in React Native, so they look the same on Android: the
+// switch, the segmented control, the stepper and text fields in list rows.
+import { useEffect, useState, type ReactNode } from 'react';
+import {
+  Animated,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+  type KeyboardTypeOptions,
+  type StyleProp,
+  type TextInputProps,
+  type ViewStyle,
+} from 'react-native';
+
+import { Icon, type IconName } from './icon';
+import { ListRow, MARGIN, ROW_HEIGHT, RowSeparator, type ListRowProps } from './list';
+import { showActions } from './overlay';
+import { NATIVE_DRIVER, useAnimatedValue } from './anim';
+import { font, Text, WEB_INPUT } from './text';
+import { useColors } from './theme';
+
+// --- Switch ------------------------------------------------------------------
+
+export function Switch({
+  value,
+  onValueChange,
+  disabled,
+  accessibilityLabel,
+}: {
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+}) {
+  const c = useColors();
+  const position = useAnimatedValue(value ? 1 : 0);
+
+  useEffect(() => {
+    Animated.spring(position, {
+      toValue: value ? 1 : 0,
+      useNativeDriver: false,
+      speed: 24,
+      bounciness: 4,
+    }).start();
+  }, [position, value]);
+
+  return (
+    <Pressable
+      onPress={() => onValueChange(!value)}
+      disabled={disabled}
+      accessibilityRole="switch"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ checked: value, disabled: Boolean(disabled) }}
+      hitSlop={8}
+      style={{ opacity: disabled ? 0.45 : 1 }}
+    >
+      <Animated.View
+        style={[
+          switchStyles.track,
+          {
+            backgroundColor: position.interpolate({ inputRange: [0, 1], outputRange: [c.switchOff, c.green] }),
+          },
+        ]}
+      >
+        <Animated.View
+          style={[
+            switchStyles.thumb,
+            { transform: [{ translateX: position.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }] },
+          ]}
+        />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+const switchStyles = StyleSheet.create({
+  track: { width: 51, height: 31, borderRadius: 16, padding: 2 },
+  thumb: {
+    width: 27,
+    height: 27,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    boxShadow: '0 3px 8px rgba(0,0,0,0.15), 0 1px 1px rgba(0,0,0,0.16)',
+  },
+});
+
+// A row with a switch at its end.
+export function SwitchRow({
+  value,
+  onValueChange,
+  disabled,
+  ...row
+}: Omit<ListRowProps, 'trailing' | 'onPress'> & {
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+}) {
+  const label = row.accessibilityLabel ?? (typeof row.title === 'string' ? row.title : undefined);
+  return (
+    <ListRow
+      {...row}
+      accessibilityLabel={undefined}
+      trailing={<Switch value={value} onValueChange={onValueChange} disabled={disabled} accessibilityLabel={label} />}
+    />
+  );
+}
+
+// --- Selection rows ----------------------------------------------------------
+
+// A row that is chosen or not, with a round check at its start (several can be
+// chosen) or a checkmark at its end (one is chosen).
+export function CheckRow({
+  checked,
+  onPress,
+  multiple = true,
+  disabled,
+  title,
+  subtitle,
+  accessibilityLabel,
+}: {
+  checked: boolean;
+  onPress: () => void;
+  multiple?: boolean;
+  disabled?: boolean;
+  title: string;
+  subtitle?: string;
+  accessibilityLabel?: string;
+}) {
+  const c = useColors();
+  return (
+    <ListRow
+      title={title}
+      subtitle={subtitle}
+      disabled={disabled}
+      onPress={onPress}
+      accessibilityRole={multiple ? 'checkbox' : 'radio'}
+      accessibilityState={{ checked }}
+      accessibilityLabel={accessibilityLabel ?? title}
+      leading={
+        multiple ? (
+          <Icon
+            name={checked ? 'checkmark-circle' : 'ellipse-outline'}
+            size={26}
+            color={disabled ? c.quaternaryLabel : checked ? c.tint : c.tertiaryLabel}
+          />
+        ) : undefined
+      }
+      leadingWidth={multiple ? 26 : undefined}
+      accessory={!multiple && checked ? 'check' : 'none'}
+    />
+  );
+}
+
+// --- Segmented control -------------------------------------------------------
+
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  style,
+}: {
+  value: T;
+  onChange: (value: T) => void;
+  options: { value: T; label: string }[];
+  style?: StyleProp<ViewStyle>;
+}) {
+  const c = useColors();
+  const [width, setWidth] = useState(0);
+  const index = Math.max(0, options.findIndex((o) => o.value === value));
+  const position = useAnimatedValue(index);
+  const segment = width ? (width - 4) / options.length : 0;
+
+  useEffect(() => {
+    Animated.spring(position, { toValue: index, useNativeDriver: NATIVE_DRIVER, speed: 20, bounciness: 2 }).start();
+  }, [index, position]);
+
+  return (
+    <View
+      style={[segStyles.track, { backgroundColor: c.tertiaryFill }, style]}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      accessibilityRole="tablist"
+    >
+      {segment ? (
+        <Animated.View
+          style={[
+            segStyles.thumb,
+            {
+              width: segment,
+              backgroundColor: c.segmentThumb,
+              transform: [{ translateX: Animated.multiply(position, segment) }],
+            },
+          ]}
+        />
+      ) : null}
+      {options.map((o) => {
+        const selected = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            onPress={() => onChange(o.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            style={segStyles.option}
+          >
+            <Text variant="footnote" weight={selected ? 'semibold' : 'medium'} numberOfLines={1}>
+              {o.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const segStyles = StyleSheet.create({
+  track: { flexDirection: 'row', height: 36, borderRadius: 18, padding: 2 },
+  thumb: {
+    position: 'absolute',
+    top: 2,
+    left: 2,
+    bottom: 2,
+    borderRadius: 16,
+    boxShadow: '0 3px 8px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04)',
+  },
+  option: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+});
+
+// --- Stepper -----------------------------------------------------------------
+
+export function StepperRow({
+  label,
+  value,
+  onChange,
+  min = 1,
+  max = 10000,
+  subtitle,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+  max?: number;
+  subtitle?: string;
+}) {
+  const c = useColors();
+  const clamp = (n: number) => Math.min(max, Math.max(min, n));
+  const [text, setText] = useState(String(value));
+  const [shown, setShown] = useState(value);
+  if (shown !== value) {
+    setShown(value);
+    setText(String(value));
+  }
+  const lower = label.toLowerCase();
+  return (
+    <ListRow
+      title={label}
+      subtitle={subtitle}
+      trailing={
+        <View style={stepStyles.end}>
+          <TextInput
+            value={text}
+            onChangeText={(t) => {
+              const digits = t.replace(/\D/g, '');
+              setText(digits);
+              const n = parseInt(digits, 10);
+              if (Number.isFinite(n)) onChange(clamp(n));
+            }}
+            onBlur={() => setText(String(value))}
+            keyboardType="number-pad"
+            accessibilityLabel={label}
+            selectionColor={c.tint}
+            cursorColor={c.tint}
+            maxLength={6}
+            style={[font('body'), stepStyles.number, { color: c.label }, WEB_INPUT]}
+          />
+          <View style={[stepStyles.stepper, { backgroundColor: c.tertiaryFill }]}>
+            <Pressable
+              onPress={() => onChange(clamp(value - 1))}
+              disabled={value <= min}
+              accessibilityRole="button"
+              accessibilityLabel={`Fewer ${lower}`}
+              style={({ pressed }) => [stepStyles.half, pressed ? { backgroundColor: c.fill } : null]}
+            >
+              <Icon name="remove" size={22} color={value <= min ? c.tertiaryLabel : c.label} />
+            </Pressable>
+            <View style={[stepStyles.divider, { backgroundColor: c.separator }]} />
+            <Pressable
+              onPress={() => onChange(clamp(value + 1))}
+              disabled={value >= max}
+              accessibilityRole="button"
+              accessibilityLabel={`More ${lower}`}
+              style={({ pressed }) => [stepStyles.half, pressed ? { backgroundColor: c.fill } : null]}
+            >
+              <Icon name="add" size={22} color={value >= max ? c.tertiaryLabel : c.label} />
+            </Pressable>
+          </View>
+        </View>
+      }
+    />
+  );
+}
+
+const stepStyles = StyleSheet.create({
+  end: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  number: { width: 64, textAlign: 'right', paddingVertical: 4, includeFontPadding: false },
+  stepper: { flexDirection: 'row', alignItems: 'center', height: 34, borderRadius: 17, overflow: 'hidden' },
+  half: { width: 48, height: 34, alignItems: 'center', justifyContent: 'center' },
+  divider: { width: StyleSheet.hairlineWidth, height: 18 },
+});
+
+// --- Text fields ---------------------------------------------------------------
+
+export interface FieldRowProps extends Omit<TextInputProps, 'style'> {
+  placeholder: string;
+  label?: string; // shown at the start of the row, as in Settings
+  accessibilityLabel?: string;
+  trailing?: ReactNode;
+  keyboardType?: KeyboardTypeOptions;
+  invalid?: boolean;
+}
+
+// A text field filling a list row. Without a label, the placeholder says what
+// goes in it.
+export function FieldRow({ placeholder, label, accessibilityLabel, trailing, multiline, invalid, ...input }: FieldRowProps) {
+  const c = useColors();
+  return (
+    <View style={[fieldStyles.row, multiline ? fieldStyles.multiline : null]}>
+      <RowSeparator inset={MARGIN} />
+      {label ? (
+        <Text variant="body" style={fieldStyles.label} numberOfLines={1}>
+          {label}
+        </Text>
+      ) : null}
+      <TextInput
+        placeholder={placeholder}
+        placeholderTextColor={c.tertiaryLabel}
+        accessibilityLabel={accessibilityLabel ?? label ?? placeholder}
+        multiline={multiline}
+        selectionColor={c.tint}
+        cursorColor={c.tint}
+        underlineColorAndroid="transparent"
+        textAlignVertical={multiline ? 'top' : 'center'}
+        {...input}
+        style={[
+          font('body'),
+          fieldStyles.input,
+          { color: invalid ? c.redText : c.label },
+          label ? fieldStyles.inputWithLabel : null,
+          multiline ? fieldStyles.inputMultiline : null,
+          WEB_INPUT,
+        ]}
+      />
+      {trailing}
+    </View>
+  );
+}
+
+const fieldStyles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: ROW_HEIGHT, paddingHorizontal: MARGIN, gap: 10 },
+  multiline: { alignItems: 'flex-start' },
+  label: { width: 112, flexShrink: 0 },
+  input: { flex: 1, minWidth: 0, paddingVertical: 13, paddingHorizontal: 0, includeFontPadding: false },
+  inputWithLabel: { textAlign: 'right' },
+  inputMultiline: { minHeight: 96, paddingTop: 14 },
+});
+
+// A small round button for the end of a field, e.g. show the password.
+export function FieldButton({
+  icon,
+  onPress,
+  accessibilityLabel,
+}: {
+  icon: IconName;
+  onPress: () => void;
+  accessibilityLabel: string;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      hitSlop={10}
+      style={({ pressed }) => [buttonStyle.button, { opacity: pressed ? 0.5 : 1 }]}
+    >
+      <Icon name={icon} size={22} color={c.secondaryLabel} />
+    </Pressable>
+  );
+}
+
+const buttonStyle = StyleSheet.create({
+  button: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+});
+
+// --- Pickers -----------------------------------------------------------------
+
+// A row showing the chosen option; tapping it lists the options in a sheet.
+export function PickerRow<T extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+  icon,
+  iconColor,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+  icon?: IconName;
+  iconColor?: string;
+}) {
+  const c = useColors();
+  const chosen = options.find((o) => o.value === value);
+  return (
+    <ListRow
+      title={label}
+      icon={icon}
+      iconColor={iconColor}
+      accessibilityLabel={`${label}: ${chosen?.label ?? ''}`}
+      onPress={async () => {
+        const index = await showActions({
+          title: label,
+          actions: options.map((o) => ({ label: o.label, selected: o.value === value })),
+        });
+        if (index !== null) onChange(options[index].value);
+      }}
+      trailing={
+        <View style={pickerStyles.value}>
+          <Text variant="body" color="secondaryLabel" numberOfLines={1}>
+            {chosen?.label ?? ''}
+          </Text>
+          <Icon name="chevron-expand" size={17} color={c.tertiaryLabel} />
+        </View>
+      }
+    />
+  );
+}
+
+const pickerStyles = StyleSheet.create({
+  value: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '60%' },
+});

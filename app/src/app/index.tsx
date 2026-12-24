@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router';
 
-import { Loading } from '@/components/ui';
 import { useSession } from '@/lib/session';
+import { Loading } from '@/ui';
 
 export default function Index() {
   const { state } = useSession();

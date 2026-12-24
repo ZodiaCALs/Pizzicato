@@ -8,11 +8,12 @@
 //
 // Needs Playwright with Chromium: npm install -g playwright && npx playwright install chromium
 // Screenshots go to $SHOTS (default: a pizzicato-web-smoke folder in the temp directory).
+// SCHEME=dark runs it with the phone in dark mode.
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { createClient } = require('@supabase/supabase-js');
 const ui = require('./ui.cjs');
-const { step, tap, tapLast, fill, see, tab, shot } = ui;
+const { step, tap, tapLast, fill, check, see, tab, shot } = ui;
 
 function localStatus() {
   const out = execFileSync('npx', ['supabase', 'status', '-o', 'json'], {
@@ -46,7 +47,7 @@ async function roomsAndDevices(browser) {
     step('owner signs in');
     await ui.signIn(owner, 'owner', 'owner-password-1');
     await owner.waitForURL('**/owner');
-    await see(owner, 'Nothing to decide');
+    await see(owner, 'Nothing to Decide');
     await shot(owner, 'inbox');
 
     step('owner creates an account for Alice');
@@ -81,11 +82,11 @@ async function roomsAndDevices(browser) {
     await shot(alice, 'home');
     await tab(alice, 'Rooms');
     await see(alice, 'Studio A');
-    await tap(alice, 'Request to enter');
+    await tap(alice, 'Request to Enter');
     await see(alice, 'Number of visitors');
     await fill(alice, 'What is the visit for?', 'Band rehearsal');
     await fill(alice, 'Names of visitors (optional)', 'Bea, Cal');
-    await tap(alice, 'Add item');
+    await tap(alice, 'Add Item');
     await fill(alice, 'Item', 'Amplifier');
     await shot(alice, 'room-request');
     await tap(alice, 'Send request');
@@ -99,11 +100,9 @@ async function roomsAndDevices(browser) {
     await shot(owner, 'inbox-pending');
     await tap(owner, 'Studio A', false);
     await see(owner, 'Band rehearsal');
-    await fill(owner, 'Message to the member (optional)', 'The key is in the box by the door.').catch(async (e) => {
-      console.log('message field:', e.message);
-    });
+    await fill(owner, 'Message to the member (optional)', 'The key is in the box by the door.');
     await shot(owner, 'decide');
-    await ui.tapLast(owner, 'Approve');
+    await tapLast(owner, 'Approve');
     await see(owner, 'Approved. The member has been notified.');
     await shot(owner, 'approved');
 
@@ -144,7 +143,7 @@ async function locationRentalsFiles(browser) {
 
     step('owner sets the location to share');
     await tab(owner, 'Location');
-    await tap(owner, 'Set location');
+    await tap(owner, 'Set Location');
     await fill(owner, 'Name, e.g. Home or Studio', 'Studio');
     await fill(owner, 'Address (optional)', '12 Main St, Springfield');
     await fill(owner, 'Latitude', '40.7128');
@@ -158,12 +157,12 @@ async function locationRentalsFiles(browser) {
     step('Alice cannot see it yet, and asks');
     current = alice;
     await tab(alice, 'Location');
-    await see(alice, "Ask to see the owner's location");
+    await see(alice, "Ask to See the Owner's Location");
     await alice.getByText('12 Main St').filter({ visible: true }).count().then((n) => {
       if (n) throw new Error('location visible before approval');
     });
     await fill(alice, 'Reason (optional)', 'Dropping off the amplifier');
-    await tap(alice, 'Send request');
+    await tap(alice, 'Send Request');
     await see(alice, 'Waiting');
     await shot(alice, 'location-asked');
 
@@ -203,11 +202,9 @@ async function locationRentalsFiles(browser) {
     await tap(alice, 'Cello', false);
     await see(alice, 'Return it in its case.');
     await fill(alice, 'What do you need it for?', 'Concert on Friday');
-    const agree = alice.getByRole('checkbox', { name: 'I agree to the rules above' }).filter({ visible: true }).first();
-    console.log('agree checkbox found:', await agree.count());
-    await agree.click();
+    await check(alice, 'checkbox', 'I agree to the rules above');
     await shot(alice, 'rent-form');
-    await tap(alice, 'Send application');
+    await tap(alice, 'Send Application');
     await see(alice, 'Waiting');
     await shot(alice, 'rent-sent');
     await ui.back(alice);
@@ -219,10 +216,11 @@ async function locationRentalsFiles(browser) {
     await see(owner, 'Concert on Friday');
     await tapLast(owner, 'Approve');
     await see(owner, 'Approved. The member has been notified.');
-    await tap(owner, 'Mark as picked up');
+    await tap(owner, 'Mark as Picked Up');
     await see(owner, 'Marked as picked up');
-    await tap(owner, 'Mark as returned');
-    await tapLast(owner, 'Returned');
+    await tap(owner, 'Mark as Returned');
+    await see(owner, 'You can add a note');
+    await tap(owner, 'Returned');
     await see(owner, 'Marked as returned');
     await shot(owner, 'rental-done');
     await ui.back(owner);
@@ -230,15 +228,15 @@ async function locationRentalsFiles(browser) {
     step('owner uploads a file and shares it with Alice');
     const content = crypto.randomBytes(900_000).toString('base64'); // 1.2 MB of text, 3 chunks
     await tab(owner, 'Files');
-    await owner.getByLabel('Add', { exact: true }).filter({ visible: true }).first().click();
+    await tap(owner, 'Add');
     const chooser = owner.waitForEvent('filechooser');
     await tap(owner, 'Upload a file (up to 25 MB)');
     await (await chooser).setFiles({ name: 'setlist.txt', mimeType: 'text/plain', buffer: Buffer.from(content) });
     await see(owner, 'setlist.txt', 60000);
     await shot(owner, 'files');
-    await owner.getByLabel('More for setlist.txt', { exact: true }).filter({ visible: true }).first().click();
+    await tap(owner, 'More for setlist.txt');
     await tap(owner, 'Share with members');
-    await owner.getByRole('checkbox', { name: 'Alice' }).filter({ visible: true }).first().click();
+    await check(owner, 'checkbox', 'Alice');
     await tapLast(owner, 'Share');
     await see(owner, 'Shared with', 15000);
     await shot(owner, 'shared');
@@ -288,7 +286,7 @@ async function declineAndSignOut(browser) {
     await ui.signIn(alice, 'alice', 'alice-password-1');
     await alice.waitForURL('**/member');
     await tab(alice, 'Rooms');
-    await tap(alice, 'Request to enter');
+    await tap(alice, 'Request to Enter');
     await fill(alice, 'What is the visit for?', 'Recording');
     await tap(alice, 'Send request');
     await see(alice, 'Waiting');
@@ -306,8 +304,10 @@ async function declineAndSignOut(browser) {
 
     step('Alice signs out; a reload keeps her signed out');
     await ui.back(alice);
-    await ui.tapLabel(alice, 'Settings');
-    await tapLast(alice, 'Sign out');
+    await tap(alice, 'Settings');
+    await tap(alice, 'Sign Out');
+    await see(alice, 'Sign Out?');
+    await tapLast(alice, 'Sign Out'); // the button in the confirmation
     await see(alice, 'Sign in with the account you were given.');
     await alice.reload();
     await see(alice, 'Sign in with the account you were given.', 30000);

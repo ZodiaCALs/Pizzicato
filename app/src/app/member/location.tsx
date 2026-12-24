@@ -1,19 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button, Text, TextInput } from 'react-native-paper';
+import { StyleSheet } from 'react-native';
 
+import { HeaderActions } from '@/components/HeaderActions';
 import { LocationCard } from '@/components/LocationCard';
 import { DurationPicker } from '@/components/pickers';
-import { RequestCard } from '@/components/RequestCard';
-import { useToast } from '@/components/toast';
-import { Empty, FormError, Gap, Notice, QueryView, Screen, Section } from '@/components/ui';
+import { RequestRow } from '@/components/RequestCard';
 import { getOwnerLocation, keys, listMyRequests, submitLocationRequest } from '@/lib/api';
 import { fmtDateTime, fmtTimeLeft } from '@/lib/format';
 import { useProfile } from '@/lib/session';
+import { Button, Empty, FieldRow, FormError, ListSection, Notice, QueryView, Screen, toast } from '@/ui';
 
 export default function MemberLocation() {
   const profile = useProfile();
-  const toast = useToast();
   const queryClient = useQueryClient();
   const location = useQuery({ queryKey: keys.location, queryFn: getOwnerLocation, refetchInterval: 60_000 });
   const requests = useQuery({ queryKey: keys.myRequests, queryFn: () => listMyRequests(profile.id) });
@@ -38,56 +37,59 @@ export default function MemberLocation() {
   };
 
   return (
-    <Screen refreshing={location.isRefetching} onRefresh={refresh}>
+    <Screen
+      largeTitle="Location"
+      tabs
+      headerRight={<HeaderActions />}
+      refreshing={location.isRefetching}
+      onRefresh={refresh}
+    >
       <QueryView query={location}>
         {(result) => {
           if (result.status === 'not_allowed') {
-            return <Empty icon="map-marker-off-outline" title="Location is not turned on for your account" />;
+            return <Empty icon="location-outline" title="Location Is Off" message="Location is not turned on for your account." />;
           }
           if (result.status === 'no_access') {
             if (result.pending) {
               return (
-                <Notice tone="warning" icon="timer-sand">
+                <Notice tone="warning" icon="hourglass-outline" style={styles.notice}>
                   Your request is waiting for the owner. You will get a notification when it is answered.
                 </Notice>
               );
             }
             return (
-              <Section title="Ask to see the owner's location">
-                <Text variant="bodyMedium">
-                  The owner chooses which place to share. You can see it for the time they allow.
-                </Text>
-                <Text variant="labelLarge">For how long?</Text>
-                <DurationPicker value={minutes} onChange={setMinutes} />
-                <TextInput
-                  mode="outlined"
-                  label="Reason (optional)"
-                  value={reason}
-                  onChangeText={setReason}
-                  multiline
-                  maxLength={2000}
-                />
+              <>
+                <ListSection
+                  header="Ask to See the Owner's Location"
+                  footer="The owner chooses which place to share. You can see it for the time they allow."
+                >
+                  <DurationPicker label="For how long" value={minutes} onChange={setMinutes} />
+                  <FieldRow placeholder="Reason (optional)" value={reason} onChangeText={setReason} multiline maxLength={2000} />
+                </ListSection>
                 <FormError error={send.error} />
-                <Button mode="contained" icon="send" loading={send.isPending} disabled={send.isPending} onPress={() => send.mutate()}>
-                  Send request
-                </Button>
-              </Section>
+                <Button
+                  title="Send Request"
+                  icon="paper-plane-outline"
+                  loading={send.isPending}
+                  onPress={() => send.mutate()}
+                  style={styles.button}
+                />
+              </>
             );
           }
           return (
             <>
               {result.access_until ? (
-                <Notice tone="success" icon="eye-outline">
+                <Notice tone="success" icon="eye" style={styles.notice}>
                   {`You can see this until ${fmtDateTime(result.access_until)} (${fmtTimeLeft(result.access_until)}).`}
                 </Notice>
               ) : null}
-              <Gap />
               {result.location ? (
-                <LocationCard location={result.location} title="The owner is at" />
+                <LocationCard location={result.location} header="The Owner Is At" />
               ) : (
                 <Empty
-                  icon="map-marker-question-outline"
-                  title="No location shared right now"
+                  icon="help-circle-outline"
+                  title="No Location Shared"
                   message="You have access, but the owner has not set a location. Pull down to check again."
                 />
               )}
@@ -96,12 +98,17 @@ export default function MemberLocation() {
         }}
       </QueryView>
       {history.length ? (
-        <Section title="Your location requests" style={{ marginTop: 24 }}>
+        <ListSection header="Your Location Requests">
           {history.map((r) => (
-            <RequestCard key={r.id} request={r} />
+            <RequestRow key={r.id} request={r} />
           ))}
-        </Section>
+        </ListSection>
       ) : null}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  notice: { marginHorizontal: 16, marginTop: 14 },
+  button: { marginHorizontal: 16, marginTop: 20 },
+});

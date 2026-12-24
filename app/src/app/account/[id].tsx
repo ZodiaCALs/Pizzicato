@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Button, Switch, Text, TextInput, useTheme } from 'react-native-paper';
+import { StyleSheet, View } from 'react-native';
 
-import { CredentialsDialog } from '@/components/CredentialsDialog';
-import { RequestCard } from '@/components/RequestCard';
-import { useToast } from '@/components/toast';
-import { Empty, FormError, Loading, Notice, QueryView, Row, Screen, Section } from '@/components/ui';
+import { Avatar } from '@/components/Avatar';
+import { showCredentials } from '@/components/CredentialsDialog';
+import { RequestRow } from '@/components/RequestCard';
+import { FEATURE_SYMBOL, featureColor } from '@/components/symbols';
+import { deviceText } from '@/lib/account-text';
 import {
   deleteAccount,
   getAccount,
@@ -17,33 +18,49 @@ import {
   signOutAccount,
   updateAccount,
 } from '@/lib/api';
-import { deviceText } from '@/lib/account-text';
-import { confirm } from '@/lib/confirm';
 import { errorMessage } from '@/lib/errors';
 import { randomPassword } from '@/lib/random-password';
 import { FEATURES, type Account, type Feature } from '@/lib/types';
+import {
+  Button,
+  confirm,
+  Empty,
+  FieldRow,
+  FormError,
+  ListRow,
+  ListSection,
+  Loading,
+  QueryView,
+  Screen,
+  StatusPill,
+  SwitchRow,
+  Text,
+  toast,
+  useColors,
+} from '@/ui';
 
 export default function AccountScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const account = useQuery({ queryKey: keys.account(id), queryFn: () => getAccount(id) });
-  if (account.isPending) return <Loading />;
-  if (!account.data) {
+  if (account.isPending || !account.data) {
     return (
-      <QueryView query={account}>
-        {() => <Empty icon="account-question-outline" title="This account does not exist" />}
-      </QueryView>
+      <Screen title="Account" scroll={false}>
+        {account.isPending ? (
+          <Loading />
+        ) : (
+          <QueryView query={account}>{() => <Empty icon="help-circle-outline" title="Account Not Found" />}</QueryView>
+        )}
+      </Screen>
     );
   }
   return <AccountForm key={account.data.id} account={account.data} />;
 }
 
 function AccountForm({ account }: { account: Account }) {
-  const theme = useTheme();
-  const toast = useToast();
+  const c = useColors();
   const queryClient = useQueryClient();
   const [displayName, setDisplayName] = useState(account.display_name);
   const [features, setFeatures] = useState<Feature[]>(account.features);
-  const [credentials, setCredentials] = useState<{ username: string; password: string } | null>(null);
   const requests = useQuery({ queryKey: keys.memberRequests(account.id), queryFn: () => listMemberRequests(account.id) });
 
   const refresh = () => {
@@ -70,132 +87,140 @@ function AccountForm({ account }: { account: Account }) {
   });
 
   const changed =
-    displayName.trim() !== account.display_name ||
-    [...features].sort().join() !== [...account.features].sort().join();
+    displayName.trim() !== account.display_name || [...features].sort().join() !== [...account.features].sort().join();
 
   return (
-    <Screen>
-      <Stack.Screen options={{ title: account.display_name }} />
-      <Text variant="bodyLarge">@{account.username}</Text>
-      <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 16 }}>
-        {deviceText(account)}
-      </Text>
-      {!account.is_active ? (
-        <Notice tone="danger" icon="account-off-outline">
-          This account is disabled. It cannot sign in.
-        </Notice>
-      ) : null}
+    <Screen title={account.display_name}>
+      <View style={styles.header}>
+        <Avatar name={account.display_name} size={84} dimmed={!account.is_active} />
+        <Text variant="title2" align="center">
+          {account.display_name}
+        </Text>
+        <Text variant="subheadline" color="secondaryLabel" align="center">
+          {`@${account.username} · ${deviceText(account)}`}
+        </Text>
+        {!account.is_active ? <StatusPill label="Disabled: cannot sign in" tone="danger" /> : null}
+      </View>
 
-      <Section title="Profile and functions" style={{ marginTop: 12 }}>
-        <TextInput mode="outlined" label="Name shown in the app" value={displayName} onChangeText={setDisplayName} maxLength={80} />
+      <ListSection header="Profile">
+        <FieldRow
+          label="Name"
+          placeholder="Shown in the app"
+          accessibilityLabel="Name shown in the app"
+          value={displayName}
+          onChangeText={setDisplayName}
+          maxLength={80}
+        />
+      </ListSection>
+      <ListSection header="What They Can Use">
         {FEATURES.map((f) => {
           const on = features.includes(f.key);
           return (
-            <Row key={f.key} style={{ justifyContent: 'space-between' }}>
-              <Text variant="bodyLarge" style={{ flex: 1 }}>
-                {f.label}
-                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{`  ${f.description}`}</Text>
-              </Text>
-              <Switch
-                value={on}
-                onValueChange={() => setFeatures(on ? features.filter((x) => x !== f.key) : [...features, f.key])}
-                accessibilityLabel={f.label}
-              />
-            </Row>
+            <SwitchRow
+              key={f.key}
+              title={f.label}
+              subtitle={f.description}
+              icon={FEATURE_SYMBOL[f.key]}
+              iconColor={featureColor(c, f.key)}
+              value={on}
+              onValueChange={() => setFeatures(on ? features.filter((x) => x !== f.key) : [...features, f.key])}
+            />
           );
         })}
-        <FormError error={save.error} />
-        <Button mode="contained" disabled={!changed || save.isPending} loading={save.isPending} onPress={() => save.mutate()}>
-          Save changes
-        </Button>
-      </Section>
+      </ListSection>
+      <FormError error={save.error} />
+      <Button
+        title="Save Changes"
+        disabled={!changed}
+        loading={save.isPending}
+        onPress={() => save.mutate()}
+        style={styles.button}
+      />
 
-      <Section title="Sign-in">
+      <ListSection header="Sign-In">
         {account.device ? (
-          <Button
-            mode="outlined"
-            icon="cellphone-remove"
+          <ListRow
+            title="Sign Out of Their Phone"
+            icon="log-out-outline"
+            tint
             onPress={async () => {
-              if (await confirm('Sign out this phone?', `${account.display_name} must sign in again.`, 'Sign out')) {
+              if (await confirm('Sign Out This Phone?', `${account.display_name} must sign in again.`, 'Sign Out')) {
                 await act(() => signOutAccount(account.id), 'Signed out');
               }
             }}
-          >
-            Sign out of their phone
-          </Button>
+          />
         ) : null}
-        <Button
-          mode="outlined"
-          icon="lock-reset"
+        <ListRow
+          title="Set a New Password"
+          icon="key-outline"
+          tint
           onPress={async () => {
-            if (!(await confirm('Set a new password?', 'They will be signed out and need the new password.', 'Continue'))) return;
+            if (!(await confirm('Set a New Password?', 'They will be signed out and need the new password.', 'Continue'))) return;
             const password = randomPassword();
             try {
               await resetPassword(account.id, password);
-              setCredentials({ username: account.username, password });
+              refresh();
+              await showCredentials({ username: account.username, password });
             } catch (e) {
               toast(errorMessage(e));
-            } finally {
-              refresh();
             }
           }}
-        >
-          Set a new password
-        </Button>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Text variant="bodyLarge">Account enabled</Text>
-          <Switch
-            accessibilityLabel="Account enabled"
-            value={account.is_active}
-            onValueChange={async (active) => {
-              if (!active && !(await confirm('Disable this account?', 'They are signed out and cannot sign in until you enable it again.', 'Disable', true))) {
-                return;
-              }
-              await act(() => setAccountActive(account.id, active), active ? 'Account enabled' : 'Account disabled');
-            }}
-          />
-        </Row>
-      </Section>
+        />
+        <SwitchRow
+          title="Account enabled"
+          value={account.is_active}
+          onValueChange={async (active) => {
+            if (
+              !active &&
+              !(await confirm('Disable This Account?', 'They are signed out and cannot sign in until you enable it again.', 'Disable', true))
+            ) {
+              return;
+            }
+            await act(() => setAccountActive(account.id, active), active ? 'Account enabled' : 'Account disabled');
+          }}
+        />
+      </ListSection>
 
-      <Section title="Recent requests">
-        <QueryView query={requests}>
-          {(list) =>
-            list.length ? (
-              list.map((r) => <RequestCard key={r.id} request={r} />)
-            ) : (
-              <Text style={{ color: theme.colors.onSurfaceVariant }}>No requests yet.</Text>
-            )
-          }
-        </QueryView>
-      </Section>
+      <QueryView query={requests}>
+        {(list) => (
+          <ListSection header="Recent Requests">
+            {list.length ? list.map((r) => <RequestRow key={r.id} request={r} />) : <ListRow title="No requests yet." disabled />}
+          </ListSection>
+        )}
+      </QueryView>
 
-      <Button
-        icon="delete-outline"
-        textColor={theme.colors.error}
-        onPress={async () => {
-          if (
-            !(await confirm(
-              'Delete this account?',
-              `${account.display_name} and all their requests are deleted. This cannot be undone.`,
-              'Delete',
-              true,
-            ))
-          ) {
-            return;
-          }
-          try {
-            await deleteAccount(account.id);
-            toast('Account deleted');
-            refresh();
-            router.back();
-          } catch (e) {
-            toast(errorMessage(e));
-          }
-        }}
-      >
-        Delete account
-      </Button>
-      <CredentialsDialog credentials={credentials} onDismiss={() => setCredentials(null)} />
+      <ListSection footer="Deletes the account and all its requests. This cannot be undone.">
+        <ListRow
+          title="Delete Account"
+          destructive
+          centered
+          onPress={async () => {
+            if (
+              !(await confirm(
+                'Delete This Account?',
+                `${account.display_name} and all their requests are deleted. This cannot be undone.`,
+                'Delete',
+                true,
+              ))
+            ) {
+              return;
+            }
+            try {
+              await deleteAccount(account.id);
+              toast('Account deleted');
+              refresh();
+              router.back();
+            } catch (e) {
+              toast(errorMessage(e));
+            }
+          }}
+        />
+      </ListSection>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  header: { alignItems: 'center', gap: 4, paddingHorizontal: 24, paddingTop: 4 },
+  button: { marginHorizontal: 16, marginTop: 16 },
+});

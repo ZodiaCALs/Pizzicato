@@ -1,44 +1,66 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Button, Card, Text } from 'react-native-paper';
+import { StyleSheet, View } from 'react-native';
 
-import { Empty, QueryView, Screen, styles } from '@/components/ui';
+import { HeaderActions } from '@/components/HeaderActions';
 import { keys, listRooms } from '@/lib/api';
+import { Button, Empty, IconTile, ListSection, QueryView, Screen, Text, useColors } from '@/ui';
 
 export default function MemberRooms() {
+  const c = useColors();
   const rooms = useQuery({ queryKey: keys.rooms, queryFn: () => listRooms(false) });
   return (
-    <Screen refreshing={rooms.isRefetching} onRefresh={() => void rooms.refetch()}>
+    <Screen
+      largeTitle="Rooms"
+      tabs
+      headerRight={<HeaderActions />}
+      refreshing={rooms.isRefetching}
+      onRefresh={() => void rooms.refetch()}
+    >
       <QueryView query={rooms}>
         {(list) =>
           list.length ? (
             list.map((room) => (
-              <Card key={room.id} mode="outlined" style={styles.card}>
-                <Card.Title
-                  title={room.name}
-                  subtitle={room.capacity ? `Up to ${room.capacity} ${room.capacity === 1 ? 'person' : 'people'}` : undefined}
-                />
-                {room.description ? (
-                  <Card.Content>
-                    <Text variant="bodyMedium">{room.description}</Text>
-                  </Card.Content>
-                ) : null}
-                <Card.Actions>
+              <ListSection key={room.id} style={styles.card}>
+                <View style={styles.room}>
+                  <IconTile name="key" color={c.blue} size={44} />
+                  <View style={styles.text}>
+                    <Text variant="title3">{room.name}</Text>
+                    {room.capacity ? (
+                      <Text variant="subheadline" color="secondaryLabel">
+                        {`Up to ${room.capacity} ${room.capacity === 1 ? 'person' : 'people'}`}
+                      </Text>
+                    ) : null}
+                    {room.description ? (
+                      <Text variant="body" style={styles.description}>
+                        {room.description}
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+                <View style={styles.action}>
                   <Button
-                    mode="contained"
-                    icon="door-open"
+                    title="Request to Enter"
+                    icon="enter-outline"
+                    size="medium"
                     onPress={() => router.push({ pathname: '/room-request', params: { roomId: room.id } })}
-                  >
-                    Request to enter
-                  </Button>
-                </Card.Actions>
-              </Card>
+                  />
+                </View>
+              </ListSection>
             ))
           ) : (
-            <Empty icon="door-closed" title="No rooms yet" message="The owner has not added any rooms." />
+            <Empty icon="key-outline" title="No Rooms Yet" message="The owner has not added any rooms." />
           )
         }
       </QueryView>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  card: { marginTop: 14 },
+  room: { flexDirection: 'row', gap: 14, padding: 16, paddingBottom: 12 },
+  text: { flex: 1, gap: 2 },
+  description: { marginTop: 6 },
+  action: { paddingHorizontal: 16, paddingBottom: 16, alignItems: 'flex-start' },
+});

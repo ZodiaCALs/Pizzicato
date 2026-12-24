@@ -1,17 +1,14 @@
 import * as Clipboard from 'expo-clipboard';
-import { Linking, Platform } from 'react-native';
-import { Button, Card, Text, useTheme } from 'react-native-paper';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { fmtAgo } from '@/lib/format';
 import { fmtCoordinates, mapsUrl } from '@/lib/places';
 import type { SharedLocation } from '@/lib/types';
+import { IconTile, ListRow, ListSection, RowSeparator, Text, toast, useColors } from '@/ui';
 
-import { useToast } from './toast';
-import { styles } from './ui';
-
-export function LocationCard({ location, title }: { location: SharedLocation; title?: string }) {
-  const theme = useTheme();
-  const toast = useToast();
+// A shared place as a list section, with rows to open it in maps or copy it.
+export function LocationCard({ location, header, footer }: { location: SharedLocation; header?: string; footer?: string }) {
+  const c = useColors();
   const url = mapsUrl(location, Platform.OS);
   const coordinates = fmtCoordinates(location);
 
@@ -30,30 +27,36 @@ export function LocationCard({ location, title }: { location: SharedLocation; ti
   };
 
   return (
-    <Card mode="outlined" style={styles.card}>
-      <Card.Title title={title ?? location.label} subtitle={title ? location.label : undefined} />
-      <Card.Content style={{ gap: 4 }}>
-        {location.address ? <Text variant="bodyLarge">{location.address}</Text> : null}
-        {coordinates ? (
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            {coordinates}
+    <ListSection header={header} footer={footer}>
+      <View style={styles.place}>
+        <RowSeparator />
+        <IconTile name="location" color={c.red} size={44} />
+        <View style={styles.text}>
+          <Text variant="title3">{location.label}</Text>
+          {location.address ? <Text variant="body">{location.address}</Text> : null}
+          {coordinates ? (
+            <Text variant="footnote" color="secondaryLabel" tabular selectable>
+              {coordinates}
+            </Text>
+          ) : null}
+          {location.note ? (
+            <Text variant="subheadline" style={styles.note}>
+              {location.note}
+            </Text>
+          ) : null}
+          <Text variant="footnote" color="secondaryLabel">
+            {`Updated ${fmtAgo(location.updated_at)}`}
           </Text>
-        ) : null}
-        {location.note ? <Text variant="bodyMedium">{location.note}</Text> : null}
-        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-          Updated {fmtAgo(location.updated_at)}
-        </Text>
-      </Card.Content>
-      <Card.Actions>
-        <Button icon="content-copy" onPress={() => void copy()}>
-          Copy
-        </Button>
-        {url ? (
-          <Button mode="contained" icon="map-outline" onPress={() => void openMaps()}>
-            Open in maps
-          </Button>
-        ) : null}
-      </Card.Actions>
-    </Card>
+        </View>
+      </View>
+      {url ? <ListRow title="Open in Maps" icon="map-outline" tint onPress={() => void openMaps()} /> : null}
+      <ListRow title="Copy Address" icon="copy-outline" tint onPress={() => void copy()} accessibilityLabel="Copy" />
+    </ListSection>
   );
 }
+
+const styles = StyleSheet.create({
+  place: { flexDirection: 'row', gap: 14, padding: 16, alignItems: 'flex-start' },
+  text: { flex: 1, gap: 3 },
+  note: { marginTop: 4 },
+});

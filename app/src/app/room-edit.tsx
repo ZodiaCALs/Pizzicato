@@ -1,24 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Button, Switch, Text, TextInput } from 'react-native-paper';
 
-import { useToast } from '@/components/toast';
-import { FormError, Loading, Row, Screen, Section } from '@/components/ui';
 import { deleteRoom, getRoom, keys, saveRoom } from '@/lib/api';
-import { confirm } from '@/lib/confirm';
 import { AppError } from '@/lib/errors';
 import type { Room } from '@/lib/types';
+import { confirm, FieldRow, FormError, HeaderTextButton, ListRow, ListSection, Loading, Screen, SwitchRow, toast } from '@/ui';
 
 export default function RoomEditScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const room = useQuery({ queryKey: keys.room(id ?? 'new'), queryFn: () => getRoom(id ?? ''), enabled: Boolean(id) });
-  if (id && room.isPending) return <Loading />;
+  if (id && room.isPending) {
+    return (
+      <Screen title="Edit Room" modal scroll={false}>
+        <Loading />
+      </Screen>
+    );
+  }
   return <RoomForm room={room.data ?? null} />;
 }
 
 function RoomForm({ room }: { room: Room | null }) {
-  const toast = useToast();
   const queryClient = useQueryClient();
   const [name, setName] = useState(room?.name ?? '');
   const [description, setDescription] = useState(room?.description ?? '');
@@ -48,40 +50,38 @@ function RoomForm({ room }: { room: Room | null }) {
   });
 
   return (
-    <Screen>
-      <Stack.Screen options={{ title: room ? 'Edit room' : 'New room' }} />
-      <Section>
-        <TextInput mode="outlined" label="Name" value={name} onChangeText={setName} maxLength={80} />
-        <TextInput mode="outlined" label="Description (optional)" value={description} onChangeText={setDescription} multiline maxLength={2000} />
-        <TextInput
-          mode="outlined"
-          label="Capacity, people (optional)"
+    <Screen
+      title={room ? 'Edit Room' : 'New Room'}
+      modal
+      headerRight={<HeaderTextButton title="Save" prominent loading={save.isPending} onPress={() => save.mutate()} />}
+    >
+      <ListSection header="Room">
+        <FieldRow placeholder="Name" value={name} onChangeText={setName} maxLength={80} />
+        <FieldRow placeholder="Description (optional)" value={description} onChangeText={setDescription} multiline maxLength={2000} />
+      </ListSection>
+      <ListSection footer="Leave the capacity empty if there is no limit.">
+        <FieldRow
+          label="Capacity"
+          placeholder="People"
+          accessibilityLabel="Capacity, people (optional)"
           value={capacity}
           onChangeText={(t) => setCapacity(t.replace(/\D/g, ''))}
           keyboardType="number-pad"
         />
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Text variant="bodyLarge">Members can request it</Text>
-          <Switch accessibilityLabel="Members can request it" value={active} onValueChange={setActive} />
-        </Row>
-      </Section>
+        <SwitchRow title="Members can request it" value={active} onValueChange={setActive} />
+      </ListSection>
       <FormError error={save.error ?? remove.error} />
-      <Button mode="contained" onPress={() => save.mutate()} loading={save.isPending} disabled={save.isPending}>
-        Save
-      </Button>
       {room ? (
-        <Button
-          style={{ marginTop: 12 }}
-          icon="delete-outline"
-          textColor="#B3261E"
-          onPress={async () => {
-            if (await confirm('Delete room?', 'Past requests keep the room name. To keep it but stop new requests, turn it off instead.', 'Delete', true)) {
-              remove.mutate();
-            }
-          }}
-        >
-          Delete room
-        </Button>
+        <ListSection footer="Past requests keep the room name. To keep the room but stop new requests, turn it off instead.">
+          <ListRow
+            title="Delete Room"
+            destructive
+            centered
+            onPress={async () => {
+              if (await confirm('Delete Room?', 'This cannot be undone.', 'Delete', true)) remove.mutate();
+            }}
+          />
+        </ListSection>
       ) : null}
     </Screen>
   );

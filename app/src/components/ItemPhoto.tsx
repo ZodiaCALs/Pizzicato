@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Image, StyleSheet, View, type StyleProp, type ImageStyle } from 'react-native';
-import { Icon, useTheme } from 'react-native-paper';
+import { Image, StyleSheet, View, type ImageStyle, type StyleProp } from 'react-native';
 
 import { getItemPhoto, keys } from '@/lib/api';
 import type { Item } from '@/lib/types';
+import { Icon, useColors } from '@/ui';
 
 export function ItemPhoto({
   item,
@@ -14,7 +14,7 @@ export function ItemPhoto({
   style?: StyleProp<ImageStyle>;
   size?: number | 'full';
 }) {
-  const theme = useTheme();
+  const c = useColors();
   const version = item.photo?.updated_at ?? '';
   const photo = useQuery({
     queryKey: keys.photo(item.id, version),
@@ -22,26 +22,20 @@ export function ItemPhoto({
     enabled: Boolean(item.photo),
     staleTime: Infinity,
   });
-  const box: ImageStyle = size === 'full' ? { width: '100%', aspectRatio: 4 / 3 } : { width: size, height: size };
+  const full = size === 'full';
+  const box: ImageStyle = full
+    ? { width: '100%', aspectRatio: 4 / 3, borderRadius: 22 }
+    : { width: size, height: size, borderRadius: Math.round(size * 0.22) };
   if (item.photo && photo.data) {
-    return <Image source={{ uri: photo.data }} style={[box, styles.image, style]} resizeMode="cover" />;
+    return <Image source={{ uri: photo.data }} style={[box, style]} resizeMode="cover" accessibilityIgnoresInvertColors />;
   }
   return (
-    <View
-      style={[
-        box,
-        { backgroundColor: theme.colors.surfaceVariant },
-        styles.image,
-        styles.placeholder,
-        style,
-      ]}
-    >
-      <Icon source="package-variant-closed" size={size === 'full' ? 64 : size / 2} color={theme.colors.onSurfaceVariant} />
+    <View style={[box, styles.placeholder, { backgroundColor: c.tertiaryFill }, style]}>
+      <Icon name="cube-outline" size={full ? 64 : Math.round((size as number) * 0.48)} color="secondaryLabel" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  image: { borderRadius: 12 },
   placeholder: { alignItems: 'center', justifyContent: 'center' },
 });

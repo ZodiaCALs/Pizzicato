@@ -1,77 +1,118 @@
 import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Button, SegmentedButtons, Text } from 'react-native-paper';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { RequestCard } from '@/components/RequestCard';
-import { Empty, Notice, QueryView, Screen, Section } from '@/components/ui';
+import { HeaderActions } from '@/components/HeaderActions';
+import { RequestRow } from '@/components/RequestCard';
+import { FEATURE_SYMBOL, featureColor } from '@/components/symbols';
 import { keys, listMyRequests } from '@/lib/api';
 import { useProfile } from '@/lib/session';
 import { requestState } from '@/lib/status';
+import type { Feature } from '@/lib/types';
+import { Empty, Icon, IconTile, ListSection, Notice, QueryView, Screen, Segmented, Text, useColors } from '@/ui';
 
-const SHORTCUTS = [
-  { feature: 'rooms', label: 'Request a room', icon: 'door', href: '/member/rooms' },
-  { feature: 'rentals', label: 'Rent an item', icon: 'package-variant-closed', href: '/member/items' },
-  { feature: 'files', label: 'Shared files', icon: 'folder-account-outline', href: '/member/files' },
-  { feature: 'location', label: 'Location', icon: 'map-marker-outline', href: '/member/location' },
-] as const;
+const SHORTCUTS: { feature: Feature; label: string; detail: string; href: Href }[] = [
+  { feature: 'rooms', label: 'Request a Room', detail: 'Ask to get in', href: '/member/rooms' },
+  { feature: 'rentals', label: 'Rent an Item', detail: 'Borrow things', href: '/member/items' },
+  { feature: 'files', label: 'Shared Files', detail: 'Open documents', href: '/member/files' },
+  { feature: 'location', label: 'Location', detail: 'See where to go', href: '/member/location' },
+];
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+function today(): string {
+  const d = new Date();
+  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
 
 export default function MemberHome() {
+  const c = useColors();
   const profile = useProfile();
   const [show, setShow] = useState<'active' | 'past'>('active');
   const requests = useQuery({ queryKey: keys.myRequests, queryFn: () => listMyRequests(profile.id) });
   const shortcuts = SHORTCUTS.filter((s) => profile.features.includes(s.feature));
 
   return (
-    <Screen refreshing={requests.isRefetching} onRefresh={() => void requests.refetch()}>
-      <Text variant="headlineSmall" style={styles.hello}>
-        Hi, {profile.display_name}
-      </Text>
+    <Screen
+      title="Home"
+      largeTitle={`Hi, ${profile.display_name}`}
+      eyebrow={today()}
+      tabs
+      headerRight={<HeaderActions />}
+      refreshing={requests.isRefetching}
+      onRefresh={() => void requests.refetch()}
+    >
       {shortcuts.length ? (
-        <View style={styles.shortcuts}>
+        <View style={styles.grid}>
           {shortcuts.map((s) => (
-            <Button key={s.feature} mode="contained-tonal" icon={s.icon} onPress={() => router.navigate(s.href)} style={styles.shortcut}>
-              {s.label}
-            </Button>
+            <Pressable
+              key={s.feature}
+              onPress={() => router.navigate(s.href)}
+              accessibilityRole="button"
+              accessibilityLabel={s.label}
+              style={({ pressed }) => [styles.tile, { backgroundColor: pressed ? c.cellPressed : c.cell }]}
+            >
+              <View style={styles.tileTop}>
+                <IconTile name={FEATURE_SYMBOL[s.feature]} color={featureColor(c, s.feature)} size={36} />
+                <Icon name="chevron-forward" size={18} color={c.tertiaryLabel} />
+              </View>
+              <Text variant="headline" numberOfLines={1}>
+                {s.label}
+              </Text>
+              <Text variant="footnote" color="secondaryLabel" numberOfLines={1}>
+                {s.detail}
+              </Text>
+            </Pressable>
           ))}
         </View>
       ) : (
-        <Notice tone="warning" icon="information-outline">
+        <Notice tone="warning" style={styles.notice}>
           Your account has no functions turned on yet. Ask the owner to turn them on.
         </Notice>
       )}
-      <Section title="My requests">
-        <SegmentedButtons
-          value={show}
-          onValueChange={(v) => setShow(v as 'active' | 'past')}
-          buttons={[
-            { value: 'active', label: 'Open' },
-            { value: 'past', label: 'Past' },
-          ]}
-        />
-        <QueryView query={requests}>
-          {(list) => {
-            const shown = list.filter((r) => requestState(r).active === (show === 'active'));
-            if (!shown.length) {
-              return (
-                <Empty
-                  icon="inbox-outline"
-                  title={show === 'active' ? 'Nothing open' : 'No past requests'}
-                  message={show === 'active' ? 'Requests you send appear here until they are over.' : undefined}
-                />
-              );
-            }
-            return shown.map((r) => <RequestCard key={r.id} request={r} />);
-          }}
-        </QueryView>
-      </Section>
+      <ListSection header="My Requests" prominent />
+      <Segmented
+        value={show}
+        onChange={setShow}
+        options={[
+          { value: 'active', label: 'Open' },
+          { value: 'past', label: 'Past' },
+        ]}
+        style={styles.segments}
+      />
+      <QueryView query={requests}>
+        {(list) => {
+          const shown = list.filter((r) => requestState(r).active === (show === 'active'));
+          if (!shown.length) {
+            return (
+              <Empty
+                compact
+                icon="file-tray-outline"
+                title={show === 'active' ? 'Nothing Open' : 'No Past Requests'}
+                message={show === 'active' ? 'Requests you send appear here until they are over.' : undefined}
+              />
+            );
+          }
+          return (
+            <ListSection style={styles.list}>
+              {shown.map((r) => (
+                <RequestRow key={r.id} request={r} />
+              ))}
+            </ListSection>
+          );
+        }}
+      </QueryView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  hello: { marginBottom: 16 },
-  shortcuts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 24 },
-  shortcut: { flexGrow: 1 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: 16, marginTop: 14 },
+  tile: { flexBasis: '46%', flexGrow: 1, borderRadius: 22, padding: 14, gap: 2 },
+  tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 },
+  notice: { marginHorizontal: 16, marginTop: 14 },
+  segments: { marginHorizontal: 16 },
+  list: { marginTop: 14 },
 });

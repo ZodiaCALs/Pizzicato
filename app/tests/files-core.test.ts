@@ -7,7 +7,7 @@ import {
   bytesToBase64,
   CHUNK_BYTES,
   chunkCount,
-  fileIcon,
+  fileKind,
   guessMimeType,
   safeFileName,
 } from '../src/lib/files-core.ts';
@@ -64,8 +64,8 @@ describe('file names and types', () => {
     assert.equal(guessMimeType('Score.PDF'), 'application/pdf');
     assert.equal(guessMimeType('photo.jpeg'), 'image/jpeg');
     assert.equal(guessMimeType('noextension'), 'application/octet-stream');
-    assert.equal(fileIcon('image/png'), 'file-image-outline');
-    assert.equal(fileIcon('application/pdf'), 'file-pdf-box');
-    assert.equal(fileIcon('application/x-unknown'), 'file-outline');
+    assert.equal(fileKind('image/png'), 'image');
+    assert.equal(fileKind('application/pdf'), 'pdf');
+    assert.equal(fileKind('application/x-unknown'), 'other');
   });
 });

@@ -1,16 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { IconButton, List, ProgressBar, Text, useTheme } from 'react-native-paper';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { confirm } from '@/lib/confirm';
 import { errorMessage } from '@/lib/errors';
 import { openSharedFile, shareSharedFile } from '@/lib/files';
-import { fileIcon } from '@/lib/files-core';
+import { fileKind } from '@/lib/files-core';
 import { fmtBytes, fmtDateTime, fmtDay } from '@/lib/format';
 import type { FileRow, Folder } from '@/lib/types';
+import { confirm, Icon, ListRow, ListSection, ProgressBar, Text, toast, useColors } from '@/ui';
 
-import { useToast } from './toast';
+import { fileSymbol } from './symbols';
 
 export interface Transfer {
   label: string;
@@ -18,21 +17,26 @@ export interface Transfer {
 }
 
 export function TransferBar({ transfer }: { transfer: Transfer | null }) {
-  const theme = useTheme();
   if (!transfer) return null;
   return (
-    <View style={[styles.transfer, { backgroundColor: theme.colors.secondaryContainer }]}>
-      <Text variant="bodyMedium" numberOfLines={1} style={{ color: theme.colors.onSecondaryContainer }}>
-        {transfer.label} {Math.round(transfer.fraction * 100)}%
-      </Text>
-      <ProgressBar progress={transfer.fraction} />
-    </View>
+    <ListSection>
+      <View style={styles.transfer}>
+        <View style={styles.transferText}>
+          <Text variant="subheadline" numberOfLines={1} style={styles.flex}>
+            {transfer.label}
+          </Text>
+          <Text variant="subheadline" color="secondaryLabel" tabular>
+            {`${Math.round(transfer.fraction * 100)}%`}
+          </Text>
+        </View>
+        <ProgressBar fraction={transfer.fraction} />
+      </View>
+    </ListSection>
   );
 }
 
 // Downloads a shared file and opens it, showing progress.
 export function useFileOpener() {
-  const toast = useToast();
   const [transfer, setTransfer] = useState<Transfer | null>(null);
 
   const run = async (file: FileRow, action: 'open' | 'share') => {
@@ -46,7 +50,7 @@ export function useFileOpener() {
       } else if (!(await openSharedFile(file, onProgress))) {
         setTransfer(null);
         const send = await confirm(
-          'No app can open this file',
+          'No App Can Open This File',
           'No app on this phone can show this type of file. Send it to another app instead?',
           'Send to…',
         );
@@ -66,25 +70,31 @@ export function useFileOpener() {
   };
 }
 
-export function FolderItem({
-  folder,
-  subtitle,
-  onMore,
-}: {
-  folder: Folder;
-  subtitle?: string;
-  onMore?: () => void;
-}) {
+function MoreButton({ name, onPress }: { name: string; onPress: () => void }) {
+  const c = useColors();
   return (
-    <List.Item
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`More for ${name}`}
+      hitSlop={10}
+      style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+    >
+      <Icon name="ellipsis-horizontal-circle" size={28} color={c.tint} />
+    </Pressable>
+  );
+}
+
+export function FolderItem({ folder, subtitle, onMore }: { folder: Folder; subtitle?: string; onMore?: () => void }) {
+  const c = useColors();
+  return (
+    <ListRow
       title={folder.name}
-      description={subtitle}
-      left={(props) => <List.Icon {...props} icon="folder-outline" />}
-      right={
-        onMore
-          ? () => <IconButton icon="dots-vertical" onPress={onMore} accessibilityLabel={`More for ${folder.name}`} />
-          : (props) => <List.Icon {...props} icon="chevron-right" />
-      }
+      subtitle={subtitle}
+      leading={<Icon name="folder" size={34} color={c.blue} />}
+      leadingWidth={36}
+      accessory={onMore ? 'none' : 'chevron'}
+      action={onMore ? <MoreButton name={folder.name} onPress={onMore} /> : undefined}
       onPress={() => router.push({ pathname: '/folder/[id]', params: { id: folder.id, name: folder.name } })}
     />
   );
@@ -101,28 +111,28 @@ export function FileItem({
   onPress: () => void;
   onMore?: () => void;
 }) {
-  const theme = useTheme();
-  const parts = file.is_complete
-    ? [fmtBytes(file.size_bytes), fmtDay(file.created_at)]
-    : ['Upload not finished'];
+  const c = useColors();
+  const symbol = fileSymbol(c, fileKind(file.mime_type));
+  const parts = file.is_complete ? [fmtBytes(file.size_bytes), fmtDay(file.created_at)] : ['Upload not finished'];
   if (expiresAt) parts.push(`shared until ${fmtDateTime(expiresAt)}`);
   return (
-    <List.Item
+    <ListRow
       title={file.name}
-      titleNumberOfLines={2}
-      description={parts.join(' · ')}
-      descriptionStyle={file.is_complete ? undefined : { color: theme.colors.error }}
-      left={(props) => <List.Icon {...props} icon={fileIcon(file.mime_type)} />}
-      right={
-        onMore
-          ? () => <IconButton icon="dots-vertical" onPress={onMore} accessibilityLabel={`More for ${file.name}`} />
-          : undefined
+      subtitle={
+        <Text variant="subheadline" color={file.is_complete ? 'secondaryLabel' : 'redText'} numberOfLines={2}>
+          {parts.join(' · ')}
+        </Text>
       }
+      leading={<Icon name={symbol.name} size={30} color={symbol.color} />}
+      leadingWidth={36}
+      action={onMore ? <MoreButton name={file.name} onPress={onMore} /> : undefined}
       onPress={file.is_complete ? onPress : onMore}
     />
   );
 }
 
 const styles = StyleSheet.create({
-  transfer: { padding: 12, borderRadius: 12, gap: 8, marginBottom: 12 },
+  flex: { flex: 1 },
+  transfer: { padding: 16, gap: 10 },
+  transferText: { flexDirection: 'row', gap: 8 },
 });

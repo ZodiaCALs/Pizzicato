@@ -1,30 +1,43 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Image, StyleSheet } from 'react-native';
-import { Button, Switch, Text, TextInput } from 'react-native-paper';
+import { Image, StyleSheet, View } from 'react-native';
 
 import { ItemPhoto } from '@/components/ItemPhoto';
-import { Stepper } from '@/components/pickers';
-import { useToast } from '@/components/toast';
-import { FormError, Loading, Row, Screen, Section } from '@/components/ui';
 import { deleteItem, getItem, keys, removeItemPhoto, saveItem, setItemPhoto } from '@/lib/api';
-import { confirm } from '@/lib/confirm';
 import { AppError, errorMessage } from '@/lib/errors';
 import { pickItemPhoto } from '@/lib/photos';
 import type { Item } from '@/lib/types';
+import {
+  confirm,
+  FieldRow,
+  FormError,
+  HeaderTextButton,
+  ListRow,
+  ListSection,
+  Loading,
+  Screen,
+  StepperRow,
+  SwitchRow,
+  toast,
+} from '@/ui';
 
 export default function ItemEditScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const item = useQuery({ queryKey: keys.item(id ?? 'new'), queryFn: () => getItem(id ?? ''), enabled: Boolean(id) });
-  if (id && item.isPending) return <Loading />;
+  if (id && item.isPending) {
+    return (
+      <Screen title="Edit Item" modal scroll={false}>
+        <Loading />
+      </Screen>
+    );
+  }
   return <ItemForm item={item.data ?? null} />;
 }
 
 type PhotoChange = { base64: string; mimeType: string } | 'remove' | null;
 
 function ItemForm({ item }: { item: Item | null }) {
-  const toast = useToast();
   const queryClient = useQueryClient();
   const [name, setName] = useState(item?.name ?? '');
   const [category, setCategory] = useState(item?.category ?? '');
@@ -66,65 +79,60 @@ function ItemForm({ item }: { item: Item | null }) {
   const hasPhoto = photo ? photo !== 'remove' : Boolean(item?.photo);
 
   return (
-    <Screen>
-      <Stack.Screen options={{ title: item ? 'Edit item' : 'New item' }} />
-      <Section title="Photo">
-        {photo && photo !== 'remove' ? (
-          <Image source={{ uri: `data:${photo.mimeType};base64,${photo.base64}` }} style={styles.photo} />
-        ) : item?.photo && photo !== 'remove' ? (
-          <ItemPhoto item={item} size="full" />
-        ) : null}
-        <Row>
-          <Button mode="outlined" icon="image-outline" onPress={() => void choosePhoto()}>
-            {hasPhoto ? 'Change photo' : 'Add photo'}
-          </Button>
-          {hasPhoto ? (
-            <Button icon="image-remove" onPress={() => setPhoto('remove')}>
-              Remove
-            </Button>
+    <Screen
+      title={item ? 'Edit Item' : 'New Item'}
+      modal
+      headerRight={<HeaderTextButton title="Save" prominent loading={save.isPending} onPress={() => save.mutate()} />}
+    >
+      {hasPhoto ? (
+        <View style={styles.photoWrap}>
+          {photo && photo !== 'remove' ? (
+            <Image source={{ uri: `data:${photo.mimeType};base64,${photo.base64}` }} style={styles.photo} />
+          ) : item ? (
+            <ItemPhoto item={item} size="full" />
           ) : null}
-        </Row>
-      </Section>
-      <Section title="Details">
-        <TextInput mode="outlined" label="Name" value={name} onChangeText={setName} maxLength={120} />
-        <TextInput mode="outlined" label="Category (optional)" value={category} onChangeText={setCategory} maxLength={60} />
-        <TextInput mode="outlined" label="Description (optional)" value={description} onChangeText={setDescription} multiline maxLength={2000} />
-        <Stepper label="How many you have" value={quantity} onChange={setQuantity} min={0} max={100000} />
-        <TextInput
-          mode="outlined"
-          label="Rules members must agree to (optional)"
+        </View>
+      ) : null}
+      <ListSection>
+        <ListRow title={hasPhoto ? 'Change Photo' : 'Add Photo'} icon="image-outline" tint onPress={() => void choosePhoto()} />
+        {hasPhoto ? <ListRow title="Remove Photo" icon="trash-outline" destructive onPress={() => setPhoto('remove')} /> : null}
+      </ListSection>
+      <ListSection header="Details">
+        <FieldRow placeholder="Name" value={name} onChangeText={setName} maxLength={120} />
+        <FieldRow placeholder="Category (optional)" value={category} onChangeText={setCategory} maxLength={60} />
+        <FieldRow placeholder="Description (optional)" value={description} onChangeText={setDescription} multiline maxLength={2000} />
+      </ListSection>
+      <ListSection footer="Members see how many are free for the dates they choose.">
+        <StepperRow label="How many you have" value={quantity} onChange={setQuantity} min={0} max={100000} />
+        <SwitchRow title="Show to members" value={visible} onValueChange={setVisible} />
+      </ListSection>
+      <ListSection header="Rules" footer="Members must agree to these before they apply.">
+        <FieldRow
+          placeholder="Rules members must agree to (optional)"
           value={rules}
           onChangeText={setRules}
           multiline
           maxLength={2000}
         />
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Text variant="bodyLarge">Show to members</Text>
-          <Switch accessibilityLabel="Show to members" value={visible} onValueChange={setVisible} />
-        </Row>
-      </Section>
+      </ListSection>
       <FormError error={save.error ?? remove.error} />
-      <Button mode="contained" onPress={() => save.mutate()} loading={save.isPending} disabled={save.isPending}>
-        Save
-      </Button>
       {item ? (
-        <Button
-          style={{ marginTop: 12 }}
-          icon="delete-outline"
-          textColor="#B3261E"
-          onPress={async () => {
-            if (await confirm('Delete item?', 'Past rentals keep the item name. To keep it but hide it, turn off “Show to members”.', 'Delete', true)) {
-              remove.mutate();
-            }
-          }}
-        >
-          Delete item
-        </Button>
+        <ListSection footer="Past rentals keep the item name. To keep the item but hide it, turn off “Show to members”.">
+          <ListRow
+            title="Delete Item"
+            destructive
+            centered
+            onPress={async () => {
+              if (await confirm('Delete Item?', 'This cannot be undone.', 'Delete', true)) remove.mutate();
+            }}
+          />
+        </ListSection>
       ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 12 },
+  photoWrap: { paddingHorizontal: 16, paddingTop: 8 },
+  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 22 },
 });

@@ -1,25 +1,45 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Button, Checkbox, Chip, Text, TextInput } from 'react-native-paper';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { useToast } from '@/components/toast';
-import { FormError, Loading, Row, Screen, Section } from '@/components/ui';
 import { addSavedPlace, getOwnerLocation, keys, listSavedPlaces, setOwnerLocation } from '@/lib/api';
 import { AppError, errorMessage } from '@/lib/errors';
 import { currentPlace, findCoordinates } from '@/lib/geo';
 import { parseCoordinate } from '@/lib/places';
 import type { Place, SharedLocation } from '@/lib/types';
+import {
+  FieldRow,
+  FormError,
+  HeaderTextButton,
+  Icon,
+  ListRow,
+  ListSection,
+  Loading,
+  RowSeparator,
+  Screen,
+  Spinner,
+  SwitchRow,
+  Text,
+  toast,
+  useColors,
+} from '@/ui';
 
 export default function SetLocationScreen() {
   const current = useQuery({ queryKey: keys.location, queryFn: getOwnerLocation });
-  if (current.isPending) return <Loading />;
+  if (current.isPending) {
+    return (
+      <Screen title="Your Location" modal scroll={false}>
+        <Loading />
+      </Screen>
+    );
+  }
   const location = current.data && 'location' in current.data ? current.data.location : null;
   return <LocationForm initial={location} />;
 }
 
 function LocationForm({ initial }: { initial: SharedLocation | null }) {
-  const toast = useToast();
+  const c = useColors();
   const queryClient = useQueryClient();
   const places = useQuery({ queryKey: keys.places, queryFn: listSavedPlaces });
   const [label, setLabel] = useState(initial?.label ?? '');
@@ -79,48 +99,86 @@ function LocationForm({ initial }: { initial: SharedLocation | null }) {
   });
 
   return (
-    <Screen>
-      <Section title="Pick">
-        <Button mode="contained-tonal" icon="crosshairs-gps" loading={locating} disabled={locating} onPress={() => void fillFromGps()}>
-          Use where I am now
-        </Button>
-        {places.data?.length ? (
-          <Row>
-            {places.data.map((p) => (
-              <Chip key={p.id} icon="map-marker-outline" onPress={() => fill(p)}>
-                {p.label}
-              </Chip>
-            ))}
-          </Row>
-        ) : null}
-        <Text variant="bodySmall">Your position is read only when you tap the button. It is never tracked.</Text>
-      </Section>
-      <Section title="Place">
-        <TextInput mode="outlined" label="Name, e.g. Home or Studio" value={label} onChangeText={setLabel} maxLength={120} />
-        <TextInput mode="outlined" label="Address (optional)" value={address} onChangeText={setAddress} multiline maxLength={300} />
-        {address.trim() ? (
-          <Button icon="map-search-outline" onPress={() => void lookUp()} style={{ alignSelf: 'flex-start' }}>
-            Find coordinates for this address
-          </Button>
-        ) : null}
-        <Row>
-          <TextInput mode="outlined" label="Latitude" value={latitude} onChangeText={setLatitude} keyboardType="numbers-and-punctuation" style={{ flex: 1 }} />
-          <TextInput mode="outlined" label="Longitude" value={longitude} onChangeText={setLongitude} keyboardType="numbers-and-punctuation" style={{ flex: 1 }} />
-        </Row>
-        <TextInput mode="outlined" label="Note for members (optional)" value={note} onChangeText={setNote} multiline maxLength={500} />
-        <Checkbox.Item
-          label="Save to my places"
-          status={savePlace ? 'checked' : 'unchecked'}
-          onPress={() => setSavePlace(!savePlace)}
-          mode="android"
-          position="leading"
-          labelStyle={{ textAlign: 'left' }}
+    <Screen
+      title="Your Location"
+      modal
+      headerRight={
+        <HeaderTextButton
+          title="Share"
+          accessibilityLabel="Share this location"
+          prominent
+          loading={save.isPending}
+          onPress={() => save.mutate()}
         />
-      </Section>
+      }
+    >
+      <ListSection footer="Your position is read only when you tap this. It is never tracked.">
+        <ListRow
+          title="Use Where I Am Now"
+          icon="locate-outline"
+          tint
+          disabled={locating}
+          trailing={locating ? <Spinner size={18} /> : undefined}
+          onPress={() => void fillFromGps()}
+        />
+        {places.data?.length ? (
+          <View>
+            <RowSeparator />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.places}>
+              {places.data.map((p) => (
+                <Pressable
+                  key={p.id}
+                  onPress={() => fill(p)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.place, { backgroundColor: c.tertiaryFill, opacity: pressed ? 0.6 : 1 }]}
+                >
+                  <Icon name="bookmark" size={14} color={c.tint} />
+                  <Text variant="subheadline" weight="medium">
+                    {p.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+      </ListSection>
+      <ListSection header="Place">
+        <FieldRow placeholder="Name, e.g. Home or Studio" value={label} onChangeText={setLabel} maxLength={120} />
+        <FieldRow placeholder="Address (optional)" value={address} onChangeText={setAddress} multiline maxLength={300} />
+        {address.trim() ? (
+          <ListRow title="Find Coordinates for This Address" icon="search-outline" tint onPress={() => void lookUp()} />
+        ) : null}
+      </ListSection>
+      <ListSection header="Coordinates" footer="Optional. With coordinates, members can open the place in a maps app.">
+        <FieldRow
+          label="Latitude"
+          placeholder="40.7128"
+          accessibilityLabel="Latitude"
+          value={latitude}
+          onChangeText={setLatitude}
+          keyboardType="numbers-and-punctuation"
+        />
+        <FieldRow
+          label="Longitude"
+          placeholder="-74.0060"
+          accessibilityLabel="Longitude"
+          value={longitude}
+          onChangeText={setLongitude}
+          keyboardType="numbers-and-punctuation"
+        />
+      </ListSection>
+      <ListSection header="Note">
+        <FieldRow placeholder="Note for members (optional)" value={note} onChangeText={setNote} multiline maxLength={500} />
+      </ListSection>
+      <ListSection>
+        <SwitchRow title="Save to My Places" value={savePlace} onValueChange={setSavePlace} />
+      </ListSection>
       <FormError error={save.error} />
-      <Button mode="contained" icon="map-marker-check-outline" onPress={() => save.mutate()} loading={save.isPending} disabled={save.isPending}>
-        Share this location
-      </Button>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  places: { gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  place: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, borderRadius: 17, paddingHorizontal: 14 },
+});

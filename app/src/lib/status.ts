@@ -79,12 +79,6 @@ export function requestWhen(r: RequestLike, now: Date = new Date()): string | nu
   return null;
 }
 
-export const KIND_ICON: Record<RequestRow['kind'], string> = {
-  room: 'door',
-  rental: 'package-variant-closed',
-  location: 'map-marker-outline',
-};
-
 export const KIND_LABEL: Record<RequestRow['kind'], string> = {
   room: 'Room',
   rental: 'Rental',

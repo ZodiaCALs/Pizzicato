@@ -17,6 +17,16 @@ The owner gives out accounts. People with an account (members) can:
 Each account can be signed in on **one phone at a time**. Signing in on a new phone signs the old
 one out.
 
+## How it looks
+
+The app follows the design of iPhone apps (Apple's Human Interface Guidelines) instead of
+Android's usual Material look: large titles, rounded grouped lists like the Settings app, a
+floating tab bar, round glass buttons at the top, iOS colors, switches and steppers, an inline
+calendar and time wheels, and alerts and action sheets in the iOS style. It follows the phone's
+light or dark mode. The font is Inter and the symbols are Ionicons, because Apple's own SF Pro
+font and SF Symbols may only be used on Apple's platforms. Android still provides the back
+gesture, notifications and permission prompts.
+
 ## How it is built, and what it costs
 
 | Part | What | Cost |
@@ -188,14 +198,16 @@ the same way. The app keeps its data and stays signed in.
 ### First steps as the owner
 
 1. Sign in with your owner username and password.
-2. **People > New account**: choose a username, keep or change the suggested password, and tick
-   what the person may use (Rooms, Rentals, Files, Location). The app shows the username and
-   password once, ready to copy and send.
-3. **Rooms > Add room**, **Items > Add item** (with an optional photo, quantity and rules), and
-   **Files** (+ to add folders and upload files; the ⋮ menu shares them).
-4. **Location > Set location**: type a place or use where you are at that moment. Members only see
+2. **People**, then the person button at the top: choose a username, keep or change the suggested
+   password, and switch on what the person may use (Rooms, Rentals, Files, Location). The app shows
+   the username and password once, ready to copy and send.
+3. **Rooms** and **Items**: the **+** button at the top adds a room, or an item with an optional
+   photo, quantity and rules. In **Files**, **+** adds folders and uploads files, and the **•••**
+   button next to a file or folder shares it.
+4. **Location > Set Location**: type a place or use where you are at that moment. Members only see
    it after you approve their request, or after you share it with them yourself (**Share**), and
-   only for the time you choose. **Stop sharing now** ends it early.
+   only for the time you choose. **Stop**, next to each person under **Who Can See It**, ends it
+   early.
 
 New requests appear under **Requests > To decide**. Open one to approve it, with a message, or to
 decline it, with a reason. Pizzicato warns you if a room is already booked for that time, or if
@@ -219,14 +231,14 @@ where email = '<your-username>@pizzicato.invalid';
 
 The newest sign-in wins. When an account signs in on another phone, the old phone loses access at
 once, and shows that it was signed out the next time it checks: within a minute while it is open,
-or when it is opened again. **Sign out** in Settings ends the sign-in on that phone.
+or when it is opened again. **Sign Out** in Settings (the gear button) ends the sign-in on that phone.
 
 ### Notifications
 
 The app checks for news while it is open, which is instant, and in the background about every 15
 minutes. Android decides the exact timing, and battery saving can delay it. Notifications are
 created on the phone itself, so no push service or extra account is involved. Every notification
-is also listed under the bell icon.
+is also listed under the bell button at the top of each tab.
 
 ## Limits of the free setup
 
@@ -244,6 +256,7 @@ Check [supabase.com/pricing](https://supabase.com/pricing) for the current Free 
 | --- | --- |
 | `app/src/app` | The screens (Expo Router: every file is a screen; `_layout.tsx` files hold the navigation) |
 | `app/src/lib` | Sign-in and the one-phone rule (`session.tsx`), server calls (`api.ts`), files, notifications |
+| `app/src/ui` | The iOS-style design kit: colors and type, lists, buttons, switches, date and time pickers, alerts, sheets, the tab bar |
 | `app/src/components` | Shared pieces of the screens |
 | `supabase/migrations` | The whole database: tables, security rules and functions |
 | `supabase/functions/admin-accounts` | The server function for creating and removing accounts |

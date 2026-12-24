@@ -121,17 +121,18 @@ export function guessMimeType(name: string): string {
   return MIME_TYPES[ext] ?? 'application/octet-stream';
 }
 
-export function fileIcon(mimeType: string): string {
-  if (mimeType.startsWith('image/')) return 'file-image-outline';
-  if (mimeType.startsWith('video/')) return 'file-video-outline';
-  if (mimeType.startsWith('audio/')) return 'file-music-outline';
-  if (mimeType === 'application/pdf') return 'file-pdf-box';
-  if (mimeType.includes('spreadsheet') || mimeType.includes('excel') || mimeType === 'text/csv') {
-    return 'file-excel-outline';
-  }
-  if (mimeType.includes('presentation') || mimeType.includes('powerpoint')) return 'file-powerpoint-outline';
-  if (mimeType.includes('word')) return 'file-word-outline';
-  if (mimeType.startsWith('text/') || mimeType === 'application/json') return 'file-document-outline';
-  if (mimeType.includes('zip')) return 'folder-zip-outline';
-  return 'file-outline';
+export type FileKind = 'image' | 'video' | 'audio' | 'pdf' | 'sheet' | 'slides' | 'doc' | 'text' | 'archive' | 'other';
+
+// What kind of document a file is, for its icon.
+export function fileKind(mimeType: string): FileKind {
+  if (mimeType.startsWith('image/')) return 'image';
+  if (mimeType.startsWith('video/')) return 'video';
+  if (mimeType.startsWith('audio/')) return 'audio';
+  if (mimeType === 'application/pdf') return 'pdf';
+  if (mimeType.includes('spreadsheet') || mimeType.includes('excel') || mimeType === 'text/csv') return 'sheet';
+  if (mimeType.includes('presentation') || mimeType.includes('powerpoint')) return 'slides';
+  if (mimeType.includes('word')) return 'doc';
+  if (mimeType.startsWith('text/') || mimeType === 'application/json') return 'text';
+  if (mimeType.includes('zip')) return 'archive';
+  return 'other';
 }

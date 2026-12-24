@@ -1,8 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
-import { FAB } from 'react-native-paper';
+import { useState, type ReactNode } from 'react';
 
 import {
   createFolder,
@@ -14,36 +12,45 @@ import {
   renameFolder,
   storageUsage,
 } from '@/lib/api';
-import { confirm } from '@/lib/confirm';
 import { errorMessage } from '@/lib/errors';
 import { pickFile, uploadFile } from '@/lib/files';
 import { fmtBytes } from '@/lib/format';
 import type { FileRow, Folder } from '@/lib/types';
+import {
+  confirm,
+  Empty,
+  HeaderButton,
+  ListSection,
+  prompt,
+  QueryView,
+  Screen,
+  showActions,
+  toast,
+  type SheetAction,
+} from '@/ui';
 
-import { ActionsDialog, PromptDialog, type Action } from './dialogs';
 import { FileItem, FolderItem, TransferBar, useFileOpener, type Transfer } from './FileList';
-import { useToast } from './toast';
-import { Empty, Notice, QueryView, Screen, styles } from './ui';
 
-interface Prompt {
-  title: string;
-  label: string;
-  initial: string;
-  confirmLabel: string;
-  submit: (value: string) => Promise<unknown>;
-  done: string;
-}
-
-export function FolderBrowser({ folderId, canManage }: { folderId: string | null; canManage: boolean }) {
+export function FolderBrowser({
+  folderId,
+  canManage,
+  title,
+  largeTitle,
+  tabs,
+  headerRight,
+}: {
+  folderId: string | null;
+  canManage: boolean;
+  title?: string;
+  largeTitle?: string;
+  tabs?: boolean;
+  headerRight?: ReactNode;
+}) {
   const queryClient = useQueryClient();
-  const toast = useToast();
   const listing = useQuery({ queryKey: keys.folder(folderId), queryFn: () => listFolder(folderId) });
   const usage = useQuery({ queryKey: keys.usage, queryFn: storageUsage, enabled: canManage && folderId === null });
   const opener = useFileOpener();
   const [upload, setUpload] = useState<Transfer | null>(null);
-  const [menu, setMenu] = useState<{ title: string; actions: Action[] } | null>(null);
-  const [prompt, setPrompt] = useState<Prompt | null>(null);
-  const [fabOpen, setFabOpen] = useState(false);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.files });
 
@@ -56,6 +63,16 @@ export function FolderBrowser({ folderId, canManage }: { folderId: string | null
     } finally {
       void refresh();
     }
+  };
+
+  const rename = async (kind: 'folder' | 'file', id: string, name: string) => {
+    const next = await prompt({
+      title: kind === 'folder' ? 'Rename Folder' : 'Rename File',
+      placeholder: 'Name',
+      initial: name,
+      confirmLabel: 'Rename',
+    });
+    if (next) await act(() => (kind === 'folder' ? renameFolder(id, next) : renameFile(id, next)), kind === 'folder' ? 'Folder renamed' : 'File renamed');
   };
 
   const startUpload = async () => {
@@ -77,152 +94,115 @@ export function FolderBrowser({ folderId, canManage }: { folderId: string | null
     }
   };
 
-  const folderActions = (f: Folder): Action[] => [
-    {
-      label: 'Share with members',
-      icon: 'account-multiple-plus-outline',
-      onPress: () => router.push({ pathname: '/share', params: { folderId: f.id, name: f.name } }),
-    },
-    {
-      label: 'Rename',
-      icon: 'pencil-outline',
-      onPress: () =>
-        setPrompt({
-          title: 'Rename folder',
-          label: 'Name',
-          initial: f.name,
-          confirmLabel: 'Rename',
-          submit: (name) => renameFolder(f.id, name),
-          done: 'Folder renamed',
-        }),
-    },
-    {
-      label: 'Delete',
-      icon: 'delete-outline',
-      destructive: true,
-      onPress: async () => {
-        const ok = await confirm('Delete folder?', `"${f.name}" and everything in it will be deleted.`, 'Delete', true);
-        if (ok) await act(() => deleteFolder(f.id), 'Folder deleted');
-      },
-    },
-  ];
+  const newFolder = async () => {
+    const name = await prompt({ title: 'New Folder', placeholder: 'Folder name', confirmLabel: 'Create' });
+    if (name) await act(() => createFolder(name, folderId), 'Folder created');
+  };
 
-  const fileActions = (f: FileRow): Action[] => {
-    const remove: Action = {
+  const folderMenu = (f: Folder) =>
+    void showActions({
+      title: f.name,
+      actions: [
+        {
+          label: 'Share with members',
+          icon: 'person-add-outline',
+          onPress: () => router.push({ pathname: '/share', params: { folderId: f.id, name: f.name } }),
+        },
+        { label: 'Rename', icon: 'pencil-outline', onPress: () => void rename('folder', f.id, f.name) },
+        {
+          label: 'Delete',
+          icon: 'trash-outline',
+          destructive: true,
+          onPress: async () => {
+            const ok = await confirm('Delete Folder?', `"${f.name}" and everything in it will be deleted.`, 'Delete', true);
+            if (ok) await act(() => deleteFolder(f.id), 'Folder deleted');
+          },
+        },
+      ],
+    });
+
+  const fileMenu = (f: FileRow) => {
+    const remove: SheetAction = {
       label: f.is_complete ? 'Delete' : 'Delete unfinished upload',
-      icon: 'delete-outline',
+      icon: 'trash-outline',
       destructive: true,
       onPress: async () => {
-        const ok = await confirm('Delete file?', `"${f.name}" will be deleted.`, 'Delete', true);
+        const ok = await confirm('Delete File?', `"${f.name}" will be deleted.`, 'Delete', true);
         if (ok) await act(() => deleteFile(f.id), 'File deleted');
       },
     };
-    if (!f.is_complete) return [remove];
-    return [
-      { label: 'Open', icon: 'open-in-app', onPress: () => opener.open(f) },
-      {
-        label: 'Share with members',
-        icon: 'account-multiple-plus-outline',
-        onPress: () => router.push({ pathname: '/share', params: { fileId: f.id, name: f.name } }),
-      },
-      { label: 'Send to another app', icon: 'share-variant-outline', onPress: () => opener.share(f) },
-      {
-        label: 'Rename',
-        icon: 'pencil-outline',
-        onPress: () =>
-          setPrompt({
-            title: 'Rename file',
-            label: 'Name',
-            initial: f.name,
-            confirmLabel: 'Rename',
-            submit: (name) => renameFile(f.id, name),
-            done: 'File renamed',
-          }),
-      },
-      remove,
-    ];
+    void showActions({
+      title: f.name,
+      actions: f.is_complete
+        ? [
+            { label: 'Open', icon: 'open-outline', onPress: () => opener.open(f) },
+            {
+              label: 'Share with members',
+              icon: 'person-add-outline',
+              onPress: () => router.push({ pathname: '/share', params: { fileId: f.id, name: f.name } }),
+            },
+            { label: 'Send to another app', icon: 'share-outline', onPress: () => opener.share(f) },
+            { label: 'Rename', icon: 'pencil-outline', onPress: () => void rename('file', f.id, f.name) },
+            remove,
+          ]
+        : [remove],
+    });
   };
 
+  const addMenu = () =>
+    void showActions({
+      actions: [
+        { label: 'New folder', icon: 'folder-outline', onPress: () => void newFolder() },
+        { label: 'Upload a file (up to 25 MB)', icon: 'cloud-upload-outline', onPress: () => void startUpload() },
+      ],
+    });
+
+  const storage = usage.data
+    ? `${usage.data.file_count} ${usage.data.file_count === 1 ? 'file' : 'files'}, ${fmtBytes(usage.data.file_bytes)}. Database: ${fmtBytes(
+        usage.data.database_bytes,
+      )} of the free 500 MB.`
+    : undefined;
+
   return (
-    <View style={styles.flex}>
-      <Screen refreshing={listing.isRefetching} onRefresh={() => void listing.refetch()}>
-        <TransferBar transfer={upload ?? opener.transfer} />
-        {usage.data ? (
-          <Notice tone="neutral" icon="database-outline">
-            {`${usage.data.file_count} ${usage.data.file_count === 1 ? 'file' : 'files'}, ${fmtBytes(usage.data.file_bytes)}. Database: ${fmtBytes(
-              usage.data.database_bytes,
-            )} of the free 500 MB.`}
-          </Notice>
-        ) : null}
-        <QueryView query={listing}>
-          {({ folders, files }) =>
-            folders.length + files.length === 0 ? (
-              <Empty
-                icon="folder-open-outline"
-                title="This folder is empty"
-                message={canManage ? 'Add a folder or upload a file with the + button.' : undefined}
-              />
-            ) : (
-              <>
-                {folders.map((f) => (
-                  <FolderItem
-                    key={f.id}
-                    folder={f}
-                    onMore={canManage ? () => setMenu({ title: f.name, actions: folderActions(f) }) : undefined}
-                  />
-                ))}
-                {files.map((f) => (
-                  <FileItem
-                    key={f.id}
-                    file={f}
-                    onPress={() => opener.open(f)}
-                    onMore={canManage ? () => setMenu({ title: f.name, actions: fileActions(f) }) : undefined}
-                  />
-                ))}
-              </>
-            )
-          }
-        </QueryView>
-      </Screen>
-      {canManage ? (
-        <FAB.Group
-          open={fabOpen}
-          visible
-          icon={fabOpen ? 'close' : 'plus'}
-          accessibilityLabel="Add"
-          actions={[
-            {
-              icon: 'folder-plus-outline',
-              label: 'New folder',
-              onPress: () =>
-                setPrompt({
-                  title: 'New folder',
-                  label: 'Folder name',
-                  initial: '',
-                  confirmLabel: 'Create',
-                  submit: (name) => createFolder(name, folderId),
-                  done: 'Folder created',
-                }),
-            },
-            { icon: 'upload', label: 'Upload a file (up to 25 MB)', onPress: () => void startUpload() },
-          ]}
-          onStateChange={({ open }) => setFabOpen(open)}
-        />
-      ) : null}
-      <ActionsDialog title={menu?.title ?? null} actions={menu?.actions ?? []} onDismiss={() => setMenu(null)} />
-      <PromptDialog
-        visible={prompt !== null}
-        title={prompt?.title ?? ''}
-        label={prompt?.label ?? ''}
-        initial={prompt?.initial ?? ''}
-        confirmLabel={prompt?.confirmLabel ?? 'OK'}
-        onDismiss={() => setPrompt(null)}
-        onSubmit={(value) => {
-          const current = prompt;
-          setPrompt(null);
-          if (current) void act(() => current.submit(value), current.done);
-        }}
-      />
-    </View>
+    <Screen
+      title={title}
+      largeTitle={largeTitle}
+      tabs={tabs}
+      refreshing={listing.isRefetching}
+      onRefresh={() => void listing.refetch()}
+      headerRight={
+        <>
+          {canManage ? <HeaderButton icon="add" accessibilityLabel="Add" onPress={addMenu} prominent /> : null}
+          {headerRight}
+        </>
+      }
+    >
+      <TransferBar transfer={upload ?? opener.transfer} />
+      <QueryView query={listing}>
+        {({ folders, files }) =>
+          folders.length + files.length === 0 ? (
+            <Empty
+              icon="folder-open-outline"
+              title="This Folder Is Empty"
+              message={canManage ? 'Add a folder or upload a file with the + button.' : undefined}
+            />
+          ) : (
+            <ListSection footer={storage}>
+              {folders.map((f) => (
+                <FolderItem key={f.id} folder={f} onMore={canManage ? () => folderMenu(f) : undefined} />
+              ))}
+              {files.map((f) => (
+                <FileItem
+                  key={f.id}
+                  file={f}
+                  onPress={() => opener.open(f)}
+                  onMore={canManage ? () => fileMenu(f) : undefined}
+                />
+              ))}
+            </ListSection>
+          )
+        }
+      </QueryView>
+    </Screen>
   );
 }

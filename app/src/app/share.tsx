@@ -1,16 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Button, Chip, List, Text, useTheme } from 'react-native-paper';
+import { StyleSheet } from 'react-native';
 
-import { DateTimeField } from '@/components/DateTimeField';
-import { MemberPicker } from '@/components/pickers';
-import { useToast } from '@/components/toast';
-import { FormError, Notice, QueryView, Row, Screen, Section } from '@/components/ui';
+import { MemberRows } from '@/components/pickers';
 import { keys, listAccounts, listFileViews, listGrants, revokeGrant, shareWith } from '@/lib/api';
-import { confirm } from '@/lib/confirm';
 import { errorMessage } from '@/lib/errors';
 import { addMinutes, fmtAgo, fmtDateTime, nextFullHour } from '@/lib/format';
+import {
+  Button,
+  confirm,
+  DateTimeRow,
+  FormError,
+  ListRow,
+  ListSection,
+  PickerRow,
+  QueryView,
+  Screen,
+  toast,
+  useColors,
+} from '@/ui';
 
 type Ends = 'never' | '1d' | '7d' | '30d' | 'date';
 const ENDS: { value: Ends; label: string; minutes?: number }[] = [
@@ -18,12 +27,11 @@ const ENDS: { value: Ends; label: string; minutes?: number }[] = [
   { value: '1d', label: '1 day', minutes: 1440 },
   { value: '7d', label: '1 week', minutes: 10080 },
   { value: '30d', label: '30 days', minutes: 43200 },
-  { value: 'date', label: 'Until…' },
+  { value: 'date', label: 'On a date…' },
 ];
 
 export default function ShareScreen() {
-  const theme = useTheme();
-  const toast = useToast();
+  const c = useColors();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ folderId?: string; fileId?: string; name?: string }>();
   const target = params.folderId ? { folderId: params.folderId } : { fileId: params.fileId ?? '' };
@@ -54,7 +62,7 @@ export default function ShareScreen() {
   });
 
   const unshare = async (id: string, who: string) => {
-    if (!(await confirm('Stop sharing?', `${who} will no longer see it.`, 'Stop'))) return;
+    if (!(await confirm('Stop Sharing?', `${who} will no longer see it.`, 'Stop'))) return;
     try {
       await revokeGrant(id);
       toast('Stopped sharing');
@@ -66,84 +74,98 @@ export default function ShareScreen() {
   };
 
   return (
-    <Screen>
-      <Stack.Screen options={{ title: `Share ${params.name ?? ''}`.trim() }} />
-      {params.folderId ? (
-        <Notice tone="neutral" icon="information-outline">
-          Sharing a folder shares everything in it, including what you add later and its subfolders.
-        </Notice>
-      ) : null}
-      <Section title="Shared with" style={{ marginTop: 12 }}>
-        <QueryView query={grants}>
-          {(list) =>
-            list.length ? (
+    <Screen title={`Share ${params.name ?? ''}`.trim()}>
+      <QueryView query={grants}>
+        {(list) => (
+          <ListSection
+            header="Shared With"
+            footer={
+              params.folderId
+                ? 'Sharing a folder shares everything in it, including what you add later and its subfolders.'
+                : undefined
+            }
+          >
+            {list.length ? (
               list.map((g) => {
                 const who = g.user?.display_name ?? 'Member';
                 const expired = g.expires_at !== null && Date.parse(g.expires_at) <= Date.now();
                 return (
-                  <List.Item
+                  <ListRow
                     key={g.id}
                     title={who}
-                    description={g.expires_at ? `${expired ? 'Ended' : 'Until'} ${fmtDateTime(g.expires_at)}` : 'No end date'}
-                    left={(props) => <List.Icon {...props} icon="account-outline" />}
-                    right={() => <Button onPress={() => void unshare(g.id, who)}>Stop</Button>}
+                    subtitle={g.expires_at ? `${expired ? 'Ended' : 'Until'} ${fmtDateTime(g.expires_at)}` : 'No end date'}
+                    icon="person"
+                    iconColor={expired ? c.gray : c.teal}
+                    trailing={
+                      <Button
+                        title="Stop"
+                        variant="tinted"
+                        size="small"
+                        destructive
+                        accessibilityLabel={`Stop sharing with ${who}`}
+                        onPress={() => void unshare(g.id, who)}
+                      />
+                    }
                   />
                 );
               })
             ) : (
-              <Text style={{ color: theme.colors.onSurfaceVariant }}>Not shared with anyone.</Text>
-            )
-          }
-        </QueryView>
-      </Section>
+              <ListRow title="Not shared with anyone." disabled />
+            )}
+          </ListSection>
+        )}
+      </QueryView>
 
-      <Section title="Share with more people">
-        <QueryView query={members}>
-          {(list) => (
-            <MemberPicker
-              members={list.filter((m) => m.role === 'member')}
-              selected={selected}
-              onChange={setSelected}
-              feature="files"
-            />
-          )}
-        </QueryView>
-        <Text variant="labelLarge">Until</Text>
-        <Row>
-          {ENDS.map((e) => (
-            <Chip key={e.value} selected={ends === e.value} showSelectedOverlay onPress={() => setEnds(e.value)}>
-              {e.label}
-            </Chip>
-          ))}
-        </Row>
-        {ends === 'date' ? <DateTimeField label="Share until" value={until} onChange={setUntil} minimumDate={new Date()} /> : null}
-        <FormError error={share.error} />
-        <Button
-          mode="contained"
-          icon="share-variant-outline"
-          disabled={!selected.length || share.isPending}
-          loading={share.isPending}
-          onPress={() => share.mutate()}
-        >
-          Share
-        </Button>
-      </Section>
+      <QueryView query={members}>
+        {(list) => {
+          // People who still have access are listed above, not offered again.
+          const current = new Set(
+            (grants.data ?? []).filter((g) => g.expires_at === null || Date.parse(g.expires_at) > Date.now()).map((g) => g.user_id),
+          );
+          const offered = list.filter((m) => m.role === 'member' && !current.has(m.id));
+          return (
+            <ListSection header="Add People">
+              {offered.length ? (
+                <MemberRows members={offered} selected={selected} onChange={setSelected} feature="files" />
+              ) : (
+                <ListRow title={list.some((m) => m.role === 'member') ? 'Everyone already has it.' : 'No accounts yet.'} disabled />
+              )}
+            </ListSection>
+          );
+        }}
+      </QueryView>
+      <ListSection header="Access Ends">
+        <PickerRow label="Ends" value={ends} onChange={setEnds} options={ENDS} />
+        {ends === 'date' ? <DateTimeRow label="On" value={until} onChange={setUntil} minimumDate={new Date()} /> : null}
+      </ListSection>
+      <FormError error={share.error} />
+      <Button
+        title={selected.length > 1 ? `Share with ${selected.length} People` : 'Share'}
+        accessibilityLabel="Share"
+        icon="person-add-outline"
+        disabled={!selected.length}
+        loading={share.isPending}
+        onPress={() => share.mutate()}
+        style={styles.button}
+      />
 
       {params.fileId ? (
-        <Section title="Opened by">
-          <QueryView query={views}>
-            {(list) =>
-              list.length ? (
-                list.map((v, i) => (
-                  <List.Item key={i} title={v.name} description={fmtAgo(v.viewed_at)} left={(props) => <List.Icon {...props} icon="eye-outline" />} />
-                ))
+        <QueryView query={views}>
+          {(list) => (
+            <ListSection header="Opened By">
+              {list.length ? (
+                list.map((v, i) => <ListRow key={i} title={v.name} value={fmtAgo(v.viewed_at)} icon="eye" iconColor={c.indigo} />)
               ) : (
-                <Text style={{ color: theme.colors.onSurfaceVariant }}>Nobody has opened it yet.</Text>
-              )
-            }
-          </QueryView>
-        </Section>
+                <ListRow title="Nobody has opened it yet." disabled />
+              )}
+            </ListSection>
+          )}
+        </QueryView>
       ) : null}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  button: { marginHorizontal: 16, marginTop: 20 },
+});

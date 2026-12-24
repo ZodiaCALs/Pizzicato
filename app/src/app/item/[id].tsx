@@ -1,20 +1,33 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
-import { Button, Checkbox, IconButton, Text, TextInput, useTheme } from 'react-native-paper';
+import { StyleSheet, View } from 'react-native';
 
-import { DateTimeField } from '@/components/DateTimeField';
 import { ItemPhoto } from '@/components/ItemPhoto';
-import { Stepper } from '@/components/pickers';
-import { RequestCard } from '@/components/RequestCard';
-import { useToast } from '@/components/toast';
-import { Empty, FormError, Gap, Notice, QueryView, Screen, Section } from '@/components/ui';
+import { RequestRow } from '@/components/RequestCard';
 import { getItem, itemAvailability, keys, listActive, submitRentalRequest } from '@/lib/api';
 import { AppError } from '@/lib/errors';
 import { addMinutes, fmtDuration, nextFullHour, startOfDay } from '@/lib/format';
 import { useProfile } from '@/lib/session';
 import type { Item } from '@/lib/types';
+import {
+  Button,
+  CheckRow,
+  DateTimeRow,
+  Empty,
+  FieldRow,
+  FormError,
+  HeaderTextButton,
+  ListRow,
+  ListSection,
+  Notice,
+  QueryView,
+  Screen,
+  StatusPill,
+  StepperRow,
+  Text,
+  toast,
+} from '@/ui';
 
 export default function ItemScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -22,21 +35,20 @@ export default function ItemScreen() {
   const isOwner = profile.role === 'owner';
   const item = useQuery({ queryKey: keys.item(id), queryFn: () => getItem(id) });
   return (
-    <Screen refreshing={item.isRefetching} onRefresh={() => void item.refetch()}>
-      <Stack.Screen
-        options={{
-          title: item.data?.name ?? 'Item',
-          headerRight: isOwner
-            ? () => (
-                <IconButton
-                  icon="pencil-outline"
-                  accessibilityLabel="Edit item"
-                  onPress={() => router.push({ pathname: '/item-edit', params: { id } })}
-                />
-              )
-            : undefined,
-        }}
-      />
+    <Screen
+      title={item.data?.name ?? 'Item'}
+      refreshing={item.isRefetching}
+      onRefresh={() => void item.refetch()}
+      headerRight={
+        isOwner ? (
+          <HeaderTextButton
+            title="Edit"
+            accessibilityLabel="Edit item"
+            onPress={() => router.push({ pathname: '/item-edit', params: { id } })}
+          />
+        ) : undefined
+      }
+    >
       <QueryView query={item}>
         {(data) =>
           data ? (
@@ -45,7 +57,7 @@ export default function ItemScreen() {
               {isOwner ? <ItemRentals itemId={data.id} /> : <RentalForm item={data} />}
             </>
           ) : (
-            <Empty icon="package-variant-remove" title="This item is no longer available" />
+            <Empty icon="cube-outline" title="Item No Longer Available" />
           )
         }
       </QueryView>
@@ -54,26 +66,35 @@ export default function ItemScreen() {
 }
 
 function ItemDetails({ item }: { item: Item }) {
-  const theme = useTheme();
+  const free = item.available_now > 0;
   return (
-    <Section>
-      {item.photo ? <ItemPhoto item={item} size="full" /> : null}
-      <Text variant="headlineSmall">{item.name}</Text>
-      {item.category ? (
-        <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
-          {item.category}
-        </Text>
+    <>
+      <View style={styles.hero}>
+        {item.photo ? <ItemPhoto item={item} size="full" /> : null}
+        <View style={styles.heading}>
+          <Text variant="title1">{item.name}</Text>
+          {item.category ? (
+            <Text variant="subheadline" color="secondaryLabel">
+              {item.category}
+            </Text>
+          ) : null}
+          <StatusPill
+            label={free ? `${item.available_now} of ${item.quantity} available now` : 'All lent out right now'}
+            tone={free ? 'success' : 'danger'}
+          />
+        </View>
+      </View>
+      {item.description ? (
+        <ListSection header="About">
+          <ListRow title={<Text variant="body">{item.description}</Text>} />
+        </ListSection>
       ) : null}
-      {item.description ? <Text variant="bodyLarge">{item.description}</Text> : null}
-      <Text variant="bodyMedium" style={{ color: item.available_now > 0 ? theme.colors.primary : theme.colors.error }}>
-        {`${item.available_now} of ${item.quantity} available now`}
-      </Text>
       {item.rules ? (
-        <Notice tone="neutral" icon="clipboard-text-outline">
-          {`Rules: ${item.rules}`}
-        </Notice>
+        <ListSection header="Rules">
+          <ListRow title={<Text variant="body">{item.rules}</Text>} />
+        </ListSection>
       ) : null}
-    </Section>
+    </>
   );
 }
 
@@ -81,14 +102,17 @@ function ItemRentals({ itemId }: { itemId: string }) {
   const rentals = useQuery({ queryKey: keys.active('rental'), queryFn: () => listActive('rental') });
   const list = (rentals.data ?? []).filter((r) => r.rental?.item_id === itemId);
   return (
-    <Section title="Lent out and to pick up">
-      {list.length ? list.map((r) => <RequestCard key={r.id} request={r} showRequester />) : <Text>None right now.</Text>}
-    </Section>
+    <ListSection header="Lent Out and to Pick Up">
+      {list.length ? (
+        list.map((r) => <RequestRow key={r.id} request={r} showRequester />)
+      ) : (
+        <ListRow title="None right now." disabled />
+      )}
+    </ListSection>
   );
 }
 
 function RentalForm({ item }: { item: Item }) {
-  const toast = useToast();
   const queryClient = useQueryClient();
   const [quantity, setQuantity] = useState(1);
   const [pickup, setPickup] = useState(() => nextFullHour());
@@ -119,7 +143,11 @@ function RentalForm({ item }: { item: Item }) {
   });
 
   if (item.quantity < 1) {
-    return <Notice tone="warning">This item cannot be borrowed right now.</Notice>;
+    return (
+      <Notice tone="warning" style={styles.notice}>
+        This item cannot be borrowed right now.
+      </Notice>
+    );
   }
 
   const changePickup = (next: Date) => {
@@ -128,40 +156,56 @@ function RentalForm({ item }: { item: Item }) {
     setReturnAt(new Date(next.getTime() + Math.max(length, 60 * 60000)));
   };
 
+  const enough = availability.data !== undefined && availability.data >= quantity;
+
   return (
-    <Section title="Apply to borrow">
-      <Stepper label="How many" value={quantity} onChange={setQuantity} max={item.quantity} />
-      <DateTimeField label="Pick up" value={pickup} onChange={changePickup} minimumDate={startOfDay(new Date())} />
-      <DateTimeField label="Return by" value={returnAt} onChange={setReturnAt} minimumDate={startOfDay(pickup)} />
-      {validRange ? (
-        availability.data !== undefined ? (
-          <Notice tone={availability.data >= quantity ? 'success' : 'warning'} icon={availability.data >= quantity ? 'check' : 'alert-outline'}>
-            {`${availability.data} available for these dates (${fmtDuration(pickup, returnAt)}).`}
-          </Notice>
-        ) : null
-      ) : (
-        <Notice tone="danger">The return time must be after pickup.</Notice>
-      )}
-      <TextInput mode="outlined" label="What do you need it for?" value={purpose} onChangeText={setPurpose} multiline maxLength={2000} />
+    <>
+      <ListSection header="Apply to Borrow" prominent />
+      <ListSection
+        footer={
+          validRange && availability.data !== undefined
+            ? `${availability.data} available for these dates (${fmtDuration(pickup, returnAt)}).`
+            : undefined
+        }
+        style={styles.first}
+      >
+        <StepperRow label="How many" value={quantity} onChange={setQuantity} max={item.quantity} />
+        <DateTimeRow label="Pick up" value={pickup} onChange={changePickup} minimumDate={startOfDay(new Date())} />
+        <DateTimeRow label="Return by" value={returnAt} onChange={setReturnAt} minimumDate={startOfDay(pickup)} />
+      </ListSection>
+      {!validRange ? (
+        <Notice tone="danger" style={styles.notice}>
+          The return time must be after pickup.
+        </Notice>
+      ) : availability.data !== undefined && !enough ? (
+        <Notice tone="warning" style={styles.notice}>
+          Not enough are free for these dates. You can still apply.
+        </Notice>
+      ) : null}
+      <ListSection header="Purpose">
+        <FieldRow placeholder="What do you need it for?" value={purpose} onChangeText={setPurpose} multiline maxLength={2000} />
+      </ListSection>
       {item.rules ? (
-        <Checkbox.Item
-          label="I agree to the rules above"
-          status={agreed ? 'checked' : 'unchecked'}
-          onPress={() => setAgreed(!agreed)}
-          mode="android"
-          position="leading"
-          labelStyle={styles.left}
-        />
+        <ListSection>
+          <CheckRow title="I agree to the rules above" checked={agreed} onPress={() => setAgreed(!agreed)} />
+        </ListSection>
       ) : null}
       <FormError error={submit.error} />
-      <Gap size={4} />
-      <Button mode="contained" icon="send" onPress={() => submit.mutate()} loading={submit.isPending} disabled={submit.isPending}>
-        Send application
-      </Button>
-    </Section>
+      <Button
+        title="Send Application"
+        icon="paper-plane-outline"
+        onPress={() => submit.mutate()}
+        loading={submit.isPending}
+        style={styles.button}
+      />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  left: { textAlign: 'left' },
+  hero: { paddingHorizontal: 16, paddingTop: 8, gap: 14 },
+  heading: { gap: 4, paddingHorizontal: 4 },
+  notice: { marginHorizontal: 16, marginTop: 12 },
+  first: { marginTop: 0 },
+  button: { marginHorizontal: 16, marginTop: 20 },
 });

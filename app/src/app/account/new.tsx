@@ -1,23 +1,23 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Button, Checkbox, HelperText, TextInput } from 'react-native-paper';
 
-import { CredentialsDialog } from '@/components/CredentialsDialog';
-import { FormError, Screen, Section } from '@/components/ui';
+import { showCredentials } from '@/components/CredentialsDialog';
+import { FEATURE_SYMBOL, featureColor } from '@/components/symbols';
 import { createAccount, keys } from '@/lib/api';
 import { MAX_PASSWORD, MIN_PASSWORD, normalizeUsername, USERNAME_PATTERN } from '@/lib/config';
 import { AppError } from '@/lib/errors';
 import { randomPassword } from '@/lib/random-password';
 import { FEATURES, type Feature } from '@/lib/types';
+import { FieldButton, FieldRow, FormError, HeaderTextButton, ListSection, Screen, SwitchRow, Text, useColors } from '@/ui';
 
 export default function NewAccountScreen() {
+  const c = useColors();
   const queryClient = useQueryClient();
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState(() => randomPassword());
   const [features, setFeatures] = useState<Feature[]>(FEATURES.map((f) => f.key));
-  const [created, setCreated] = useState<{ id: string; username: string; password: string } | null>(null);
 
   const name = normalizeUsername(username);
   const usernameInvalid = name.length > 0 && !USERNAME_PATTERN.test(name);
@@ -32,66 +32,84 @@ export default function NewAccountScreen() {
       }
       return createAccount({ username: name, password, display_name: displayName.trim() || name, features });
     },
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       void queryClient.invalidateQueries({ queryKey: keys.accounts });
-      setCreated({ id: result.user_id, username: result.username, password });
+      await showCredentials({ username: result.username, password });
+      router.replace({ pathname: '/account/[id]', params: { id: result.user_id } });
     },
   });
 
   return (
-    <Screen>
-      <Section title="Sign-in details">
-        <TextInput
-          mode="outlined"
+    <Screen
+      title="New Account"
+      modal
+      headerRight={
+        <HeaderTextButton
+          title="Create"
+          accessibilityLabel="Create account"
+          prominent
+          loading={create.isPending}
+          onPress={() => create.mutate()}
+        />
+      }
+    >
+      <ListSection
+        header="Sign-In Details"
+        footer={
+          <Text variant="footnote" color={usernameInvalid ? 'redText' : 'secondaryLabel'}>
+            Usernames are 3-32 characters: a-z, 0-9, dot, dash or underscore.
+          </Text>
+        }
+      >
+        <FieldRow
           label="Username"
+          placeholder="alice"
+          accessibilityLabel="Username"
           value={username}
           onChangeText={setUsername}
           autoCapitalize="none"
           autoCorrect={false}
           maxLength={32}
+          invalid={usernameInvalid}
         />
-        <HelperText type={usernameInvalid ? 'error' : 'info'} visible>
-          3-32 characters: a-z, 0-9, dot, dash or underscore.
-        </HelperText>
-        <TextInput
-          mode="outlined"
+        <FieldRow
           label="Password"
+          placeholder="Password"
+          accessibilityLabel="Password"
           value={password}
           onChangeText={setPassword}
           autoCapitalize="none"
           autoCorrect={false}
-          right={<TextInput.Icon icon="dice-multiple-outline" onPress={() => setPassword(randomPassword())} accessibilityLabel="New random password" />}
+          trailing={
+            <FieldButton icon="dice-outline" onPress={() => setPassword(randomPassword())} accessibilityLabel="New random password" />
+          }
         />
-        <TextInput mode="outlined" label="Name shown in the app" value={displayName} onChangeText={setDisplayName} maxLength={80} placeholder={name || undefined} />
-      </Section>
-      <Section title="What they can use">
+        <FieldRow
+          label="Name"
+          placeholder={name || 'Shown in the app'}
+          accessibilityLabel="Name shown in the app"
+          value={displayName}
+          onChangeText={setDisplayName}
+          maxLength={80}
+        />
+      </ListSection>
+      <ListSection header="What They Can Use" footer="You can change this later.">
         {FEATURES.map((f) => {
           const on = features.includes(f.key);
           return (
-            <Checkbox.Item
+            <SwitchRow
               key={f.key}
-              label={`${f.label}: ${f.description}`}
-              status={on ? 'checked' : 'unchecked'}
-              onPress={() => setFeatures(on ? features.filter((x) => x !== f.key) : [...features, f.key])}
-              mode="android"
-              position="leading"
-              labelStyle={{ textAlign: 'left' }}
+              title={f.label}
+              subtitle={f.description}
+              icon={FEATURE_SYMBOL[f.key]}
+              iconColor={featureColor(c, f.key)}
+              value={on}
+              onValueChange={() => setFeatures(on ? features.filter((x) => x !== f.key) : [...features, f.key])}
             />
           );
         })}
-      </Section>
+      </ListSection>
       <FormError error={create.error} />
-      <Button mode="contained" icon="account-plus-outline" onPress={() => create.mutate()} loading={create.isPending} disabled={create.isPending}>
-        Create account
-      </Button>
-      <CredentialsDialog
-        credentials={created}
-        onDismiss={() => {
-          const id = created?.id;
-          setCreated(null);
-          if (id) router.replace({ pathname: '/account/[id]', params: { id } });
-        }}
-      />
     </Screen>
   );
 }
