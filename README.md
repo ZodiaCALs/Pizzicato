@@ -268,6 +268,10 @@ opens, and in Android's own settings, you always see the Note.
 While the app is open, news shows at once. While it is closed, the app looks for news about every 15
 minutes. Android decides the exact timing: from Android 15 on it can take 45 minutes, because Android
 likes to wait until the phone uses its connection anyway, and battery saving can delay it further.
+Some phone makers stop apps in the background altogether. If news never comes on such a phone while
+the app is closed, open Pizzicato's page in the phone's app settings and set its battery use to
+**Unrestricted**.
+
 Notifications are created on the phone itself, so no push service or extra account is involved. Every
 notification is also listed under the bell button at the top of each tab.
 
