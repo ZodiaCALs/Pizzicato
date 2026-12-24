@@ -135,18 +135,23 @@ function gets it from Supabase by itself.
 2. In the repository's **Settings > Secrets and variables > Actions > Variables**, add
    `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` with the values from step 5. The build also works
    without them, but that app only opens a page saying it is not set up yet.
-3. Open **Actions > Android APK > Run workflow**. After about 15 to 30 minutes, the APK is listed
+3. Open **Actions > Android APK > Run workflow**. After about 10 to 15 minutes, the APK is listed
    under the run's **Artifacts**.
+
+To give a version a page and a lasting download link, make a release instead: **Releases > Draft a
+new release**, type a new tag such as `v1.0.1`, and publish it. GitHub builds the APK and adds it to
+the release about 15 minutes later.
 
 Your own signing key (next section) can wait until you give the app to other people. Android
 refuses an APK with no signature at all, so without your key the build uses the test signature
 that every React Native project shares, and the file name ends in `-test`. Phones have to
 uninstall a test build before they can install one signed with your key.
 
-Each build uses free GitHub Actions minutes. Private repositories get a monthly allowance on the
-free plan, which is plenty for occasional builds. If GitHub says that the job was not started
-because of payments or the spending limit, look at **Billing & plans** in your GitHub account's
-settings, or use option B.
+Builds are free. In a public repository there is no limit, and anyone can see the code and download
+what is on the Releases page (nobody gets in without an account from you). A private repository gets
+a monthly allowance of free minutes, which is plenty for occasional builds. If GitHub says that the
+job was not started because of payments or the spending limit, look at **Billing & plans** in your
+GitHub account's settings, or use option B.
 
 #### Your signing key
 
