@@ -2,12 +2,15 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppIconImage } from '@/components/AppIconImage';
 import { useSession } from '@/lib/session';
-import { Button, FieldButton, FieldRow, FormError, Icon, ListSection, Notice, Text, useColors } from '@/ui';
+import { useAppIcon } from '@/lib/use-app-icon';
+import { Button, FieldButton, FieldRow, FormError, ListSection, Notice, Text, useColors } from '@/ui';
 
 export default function SignIn() {
   const c = useColors();
   const { state, signIn } = useSession();
+  const [icon] = useAppIcon();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -31,8 +34,8 @@ export default function SignIn() {
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.brand}>
-            <View style={[styles.appIcon, { backgroundColor: c.tintFill }]}>
-              <Icon name="musical-notes" size={50} color="#FFFFFF" />
+            <View style={styles.appIcon}>
+              <AppIconImage icon={icon} size={96} />
             </View>
             <Text variant="largeTitle" align="center">
               Pizzicato
@@ -91,16 +94,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, justifyContent: 'center', paddingVertical: 32, maxWidth: 520, width: '100%', alignSelf: 'center' },
   brand: { alignItems: 'center', gap: 8, paddingHorizontal: 32, marginBottom: 8 },
-  appIcon: {
-    width: 96,
-    height: 96,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-    boxShadow: '0 10px 24px rgba(88,86,214,0.35)',
-    backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0) 100%)',
-  },
+  appIcon: { borderRadius: 22, marginBottom: 14, boxShadow: '0 10px 24px rgba(0,0,0,0.22)' },
   notice: { marginHorizontal: 16, marginTop: 20 },
   form: { marginTop: 22 },
   button: { marginHorizontal: 16, marginTop: 22 },

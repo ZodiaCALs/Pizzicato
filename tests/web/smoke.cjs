@@ -424,6 +424,7 @@ async function declineAndSignOut(browser) {
     await see(alice, 'Sign Out?');
     await tapLast(alice, 'Sign Out'); // the button in the confirmation
     await see(alice, 'Sign in with the account you were given.');
+    await icon('face_black_on_gold'); // the choice stays with the phone
     if (await ui.savedOnLeaving(alice)) throw new Error('her lists are still on the phone');
     await alice.reload();
     await see(alice, 'Sign in with the account you were given.', 30000);
