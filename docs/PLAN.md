@@ -240,7 +240,7 @@ other numbers; that test is part of phase 4.
 - [x] iOS-style design kit, every screen redesigned, light and dark
 - [x] Black and gold piggy icons: the Note as the app's icon, and 12 to choose from in Settings
 - [x] Tuned for Android phones, and made to cope with lost connections (section 11)
-- [x] 33 server tests, 79 app tests, type and lint checks, all passing
+- [x] 33 server tests, 82 app tests, type and lint checks, all passing
 - [x] Browser run-through of every flow with two "phones", including lost connections and a paused
   server, in light and dark mode, all passing
 - [x] Setup guide (`README.md`) and the GitHub workflow that builds the APK

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { attempt } from '@/lib/attempt';
 import { openSharedFile, shareSharedFile } from '@/lib/files';
-import { fileKind } from '@/lib/files-core';
+import { fileKind, fileType } from '@/lib/files-core';
 import { fmtBytes, fmtDateTime, fmtDay } from '@/lib/format';
 import { openScreen } from '@/lib/open-screen';
 import type { FileRow, Folder } from '@/lib/types';
@@ -109,7 +109,7 @@ export function FileItem({
   onMore?: () => void;
 }) {
   const c = useColors();
-  const symbol = fileSymbol(c, fileKind(file.mime_type));
+  const symbol = fileSymbol(c, fileKind(fileType(file.name, file.mime_type)));
   const parts = file.is_complete ? [fmtBytes(file.size_bytes), fmtDay(file.created_at)] : ['Upload not finished'];
   if (expiresAt) parts.push(`shared until ${fmtDateTime(expiresAt)}`);
   return (

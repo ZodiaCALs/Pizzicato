@@ -3,9 +3,11 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
+import opener from '../../modules/open-file';
+
 import { rpc, withRetry } from './api';
 import { AppError, toAppError } from './errors';
-import { bytesToBase64, CHUNK_BYTES, chunkCount, guessMimeType, MAX_FILE_BYTES, PICKER_CACHES, safeFileName } from './files-core.ts';
+import { bytesToBase64, CHUNK_BYTES, chunkCount, fileType, MAX_FILE_BYTES, PICKER_CACHES, safeFileName } from './files-core.ts';
 import { supabase } from './supabase';
 import type { FileRow } from './types';
 
@@ -25,7 +27,7 @@ export async function pickFile(): Promise<PickedFile | null> {
   if (result.canceled || !result.assets?.length) return null;
   const asset = result.assets[0];
   const size = new File(asset.uri).size || asset.size || 0;
-  return { uri: asset.uri, name: asset.name, size, mimeType: asset.mimeType || guessMimeType(asset.name) };
+  return { uri: asset.uri, name: asset.name, size, mimeType: fileType(asset.name, asset.mimeType) };
 }
 
 export async function uploadFile(picked: PickedFile, folderId: string | null, onProgress: Progress): Promise<string> {
@@ -95,10 +97,7 @@ async function download(f: FileRow, onProgress: Progress): Promise<File> {
 // an app that can show it. Returns false when no installed app can.
 export async function openSharedFile(f: FileRow, onProgress: Progress): Promise<boolean> {
   const file = await download(f, onProgress);
-  const mimeType = f.mime_type || 'application/octet-stream';
-  if (!(await file.canPreview({ mimeType }).catch(() => false))) return false;
-  await file.preview({ title: f.name, mimeType });
-  return true;
+  return (await opener?.open(file.contentUri, fileType(f.name, f.mime_type))) ?? false;
 }
 
 export async function shareSharedFile(f: FileRow, onProgress: Progress): Promise<void> {
@@ -106,7 +105,7 @@ export async function shareSharedFile(f: FileRow, onProgress: Progress): Promise
   if (!(await Sharing.isAvailableAsync())) {
     throw new AppError('cannot_share', 'Sharing is not available on this phone.');
   }
-  await Sharing.shareAsync(file.uri, { mimeType: f.mime_type, dialogTitle: f.name });
+  await Sharing.shareAsync(file.uri, { mimeType: fileType(f.name, f.mime_type), dialogTitle: f.name });
 }
 
 export async function clearFileCache(): Promise<void> {

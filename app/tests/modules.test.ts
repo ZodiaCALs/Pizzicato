@@ -44,6 +44,11 @@ describe("the app's own Android code", () => {
     assert.ok(read('modules/background-check/android/build.gradle').includes(`'androidx.work:work-runtime:${version}'`), version);
   });
 
+  it('opens files without asking Android first whether an app can show them', () => {
+    const library = read('node_modules/expo-file-system/android/src/main/java/expo/modules/filesystem/FileSystemModule.kt');
+    assert.ok(library.includes('if (!canHandle(previewIntent))'), 'the library does this itself now, so modules/open-file can go');
+  });
+
   it('leaves the end of the splash screen to Android before the app is asked about it', () => {
     const library = read('node_modules/expo-splash-screen/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt');
     assert.ok(library.includes('setOnExitAnimationListener'), 'the library does this itself now, so modules/splash-end can go');

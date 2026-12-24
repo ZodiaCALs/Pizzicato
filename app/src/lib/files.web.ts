@@ -3,7 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 
 import { rpc, withRetry } from './api';
 import { AppError, toAppError } from './errors';
-import { base64ToBytes, bytesToBase64, CHUNK_BYTES, chunkCount, guessMimeType, MAX_FILE_BYTES } from './files-core.ts';
+import { base64ToBytes, bytesToBase64, CHUNK_BYTES, chunkCount, fileType, MAX_FILE_BYTES } from './files-core.ts';
 import { supabase } from './supabase';
 import type { FileRow } from './types';
 
@@ -26,7 +26,7 @@ export async function pickFile(): Promise<PickedFile | null> {
     uri: asset.uri,
     name: asset.name,
     size: blob.size,
-    mimeType: asset.mimeType || blob.type || guessMimeType(asset.name),
+    mimeType: fileType(asset.name, asset.mimeType || blob.type),
     blob,
   };
 }
@@ -65,7 +65,7 @@ async function download(f: FileRow, onProgress: Progress): Promise<Blob> {
     parts.push(base64ToBytes(data) as Uint8Array<ArrayBuffer>);
     onProgress((idx + 1) / f.chunk_count);
   }
-  return new Blob(parts, { type: f.mime_type || 'application/octet-stream' });
+  return new Blob(parts, { type: fileType(f.name, f.mime_type) });
 }
 
 export async function openSharedFile(f: FileRow, onProgress: Progress): Promise<boolean> {

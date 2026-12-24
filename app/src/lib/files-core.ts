@@ -119,10 +119,14 @@ const MIME_TYPES: Record<string, string> = {
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 };
 
-export function guessMimeType(name: string): string {
+const UNKNOWN = 'application/octet-stream';
+
+// The type of a file as the phone calls it. Where the phone does not know, its name may tell.
+export function fileType(name: string, called?: string | null): string {
+  if (called && called !== UNKNOWN) return called;
   const dot = name.lastIndexOf('.');
   const ext = dot >= 0 ? name.slice(dot + 1).toLowerCase() : '';
-  return MIME_TYPES[ext] ?? 'application/octet-stream';
+  return MIME_TYPES[ext] ?? UNKNOWN;
 }
 
 export type FileKind = 'image' | 'video' | 'audio' | 'pdf' | 'sheet' | 'slides' | 'doc' | 'text' | 'archive' | 'other';

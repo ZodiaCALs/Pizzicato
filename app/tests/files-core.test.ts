@@ -9,7 +9,7 @@ import {
   CHUNK_BYTES,
   chunkCount,
   fileKind,
-  guessMimeType,
+  fileType,
   PICKER_CACHES,
   safeFileName,
 } from '../src/lib/files-core.ts';
@@ -62,10 +62,15 @@ describe('file names and types', () => {
     assert.ok(long.endsWith('.docx'));
   });
 
-  it('guesses common types', () => {
-    assert.equal(guessMimeType('Score.PDF'), 'application/pdf');
-    assert.equal(guessMimeType('photo.jpeg'), 'image/jpeg');
-    assert.equal(guessMimeType('noextension'), 'application/octet-stream');
+  it('goes by the name of a file when the phone does not know its type', () => {
+    assert.equal(fileType('Score.PDF'), 'application/pdf');
+    assert.equal(fileType('photo.jpeg', ''), 'image/jpeg');
+    assert.equal(fileType('setlist.txt', 'application/octet-stream'), 'text/plain');
+    assert.equal(fileType('noextension', null), 'application/octet-stream');
+    assert.equal(fileType('scan.pdf', 'image/png'), 'image/png');
+  });
+
+  it('tells the kinds of files apart', () => {
     assert.equal(fileKind('image/png'), 'image');
     assert.equal(fileKind('application/pdf'), 'pdf');
     assert.equal(fileKind('application/x-unknown'), 'other');

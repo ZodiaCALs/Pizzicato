@@ -290,7 +290,7 @@ Check [supabase.com/pricing](https://supabase.com/pricing) for the current Free 
 | `app/src/lib` | Sign-in and the one-phone rule (`session.tsx`), server calls (`api.ts`), what is kept on the phone (`last-visit.ts`, `photo-cache.ts`), files, notifications |
 | `app/src/ui` | The iOS-style design kit: colors and type, lists, buttons, switches, date and time pickers, alerts, sheets, the tab bar |
 | `app/src/components` | Shared pieces of the screens |
-| `app/modules` | The app's own Android code: `app-icon` changes the icon on the home screen (the images are there too), `background-check` lets Android 7 look for news while the app is closed, `dark-mode` keeps the colors right after a change of Android's text size, `splash-end` keeps the app in its place after a slow start |
+| `app/modules` | The app's own Android code: `app-icon` changes the icon on the home screen (the images are there too), `background-check` lets Android 7 look for news while the app is closed, `dark-mode` keeps the colors right after a change of Android's text size, `open-file` opens a shared file in another app even when Android has lost track of which apps there are, `splash-end` keeps the app in its place after a slow start |
 | `design/icons` | The paintings of the icons, as Python scripts. `python3 design/icons/make.py` makes every image again; it needs numpy and Pillow |
 | `supabase/migrations` | The whole database: tables, security rules and functions |
 | `supabase/functions/admin-accounts` | The server function for creating and removing accounts |
