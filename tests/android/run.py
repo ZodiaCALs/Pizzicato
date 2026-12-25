@@ -41,6 +41,8 @@ def step(p, name, needed=False):
         failed.append(name)
         picture = p.shot('FAILED')
         results.append(f'- **FAILED: {name}** (picture {picture}): {type(problem).__name__}: {str(problem)[:1200]}')
+        if 'On the screen:' not in str(problem):
+            note(f'On the screen: {p.words()[:900]}')
         if needed:
             raise Stop(name) from problem
         p.recover()

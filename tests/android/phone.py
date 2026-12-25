@@ -159,6 +159,11 @@ class Phone:
                     break
         return [n for n in found if n.size[0] > 2 and n.size[1] > 2 and (package is None or package in n.package)]
 
+    def words(self):
+        """All that can be read on the screen, without Android's own bars and the keyboard."""
+        shown = (n.text or n.desc for n in self.nodes(None) if not re.search('systemui|inputmethod', n.package))
+        return ' | '.join(dict.fromkeys(text for text in shown if re.search(r'\w', text)))  # the app's icons are characters too
+
     def read(self):
         for attempt in range(3):
             try:
