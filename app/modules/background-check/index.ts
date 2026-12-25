@@ -1,9 +1,9 @@
 import { requireOptionalNativeModule } from 'expo';
 
 export interface BackgroundCheckModule {
-  /** Plans the check on Android 7. From Android 8 on, expo-background-task does it right, and this does nothing. */
-  start(minutes: number): void;
-  stop(): void;
+  /** From now on, Android runs this task of expo-task-manager every 15 minutes or so while the app is closed. */
+  start(task: string): Promise<void>;
+  stop(task: string): Promise<void>;
 }
 
 // Null where the app runs without its own Android code.

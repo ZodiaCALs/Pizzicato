@@ -1,8 +1,8 @@
 # Goes through the app on real Android systems (emulators), each with a server of its own on the
 # same machine. Start it from the Actions tab ("Android test" > Run workflow), for example before
 # you give a new version to people. Most of it takes about half an hour; the last two phones only
-# wait for the check that Android starts by itself, which can take an hour more. What it found is
-# on the run's page, and its pictures are under the run's Artifacts.
+# wait for the check that Android starts by itself, which can take an hour. What it found is on the
+# run's page, and its pictures are under the run's Artifacts.
 name: Android test
 
 on:

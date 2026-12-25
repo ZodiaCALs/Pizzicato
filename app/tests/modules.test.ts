@@ -21,27 +21,16 @@ describe("the app's own Android code", () => {
     });
   }
 
-  it('plans the background check for Android 7 with the parts of expo-background-task', () => {
-    const kotlin = kotlinOf('background-check');
-    const library = 'node_modules/expo-background-task/android';
-    const scheduler = read(`${library}/src/main/java/expo/modules/backgroundtask/BackgroundTaskScheduler.kt`);
+  it('gives expo-task-manager and Android the background check in the form that they expect', () => {
+    // The library makes the task by its class's name and with these two values, and Android starts the service by its name.
+    const library = read('node_modules/expo-task-manager/android/src/main/java/expo/modules/taskmanager/TaskService.java');
+    assert.ok(library.includes('getDeclaredConstructor(Context.class, TaskManagerUtilsInterface.class)'));
+    const task = kotlinOf('background-check', 'com.pizzicato.backgroundcheck.CheckTask');
+    assert.match(task, /\n@DoNotStrip\nclass CheckTask @DoNotStrip constructor\(context: Context\?, \w+: TaskManagerUtilsInterface\?\)/);
 
-    const [, key] = /\.putString\("(\w+)", appScopeKey\)/.exec(scheduler)!;
-    assert.ok(kotlin.includes(`putString("${key}", context.packageName)`), key);
-    const [, worker, android7] = /PeriodicWorkRequestBuilder<(\w+)>([\s\S]*?)enqueueUniquePeriodicWork/.exec(scheduler)!;
-    assert.ok(kotlin.includes(`Class.forName("expo.modules.backgroundtask.${worker}")`), worker);
-    assert.ok(!android7.includes('setInputData'), 'the library does this itself now, so modules/background-check can go');
-
-    // Under the library's name there is only one check, and the library leaves one that is planned alone.
-    const [, name] = /WORKER_IDENTIFIER = "(\w+)"/.exec(scheduler)!;
-    assert.ok(kotlin.includes(`const val CHECK = "${name}"`), name);
-    assert.match(
-      scheduler,
-      /if \(\s*cancelExisting &&\s*\(existingWorkInfo\?\.state == WorkInfo\.State\.ENQUEUED \|\| existingWorkInfo\?\.state == WorkInfo\.State\.RUNNING\)\s*\) \{[^}]*return true\s*\}/,
-    );
-
-    const [, version] = /androidx\.work:work-runtime-ktx:([\d.]+)/.exec(read(`${library}/build.gradle`))!;
-    assert.ok(read('modules/background-check/android/build.gradle').includes(`'androidx.work:work-runtime:${version}'`), version);
+    const manifest = read('modules/background-check/android/src/main/AndroidManifest.xml');
+    assert.match(manifest, /android:name="\.CheckService"/);
+    assert.match(kotlinOf('background-check', 'com.pizzicato.backgroundcheck.CheckService'), /\nclass CheckService : JobService\(\)/);
   });
 
   it('opens files without asking Android first whether an app can show them', () => {

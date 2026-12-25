@@ -228,25 +228,12 @@ def planned(p):
 def background_check(p, title, seconds=25, silent=0):
     """Starts the check that Android would start by itself after 15 minutes or so, and waits for its news.
     The server may be silent at first, for some seconds."""
-    early = p.api < 26  # on Android 7 the check keeps to its time, so the time has to come sooner
-    if early:
-        p.move_clock(16)
-    try:
-        for _ in range(3):  # after an app was stopped or swiped away, a start may only plan the check anew
-            checks = [job[:2] for job in planned(p)]
-            check(checks, f'Android has the check on its list ({len(set(checks))})')
-            if silent:
-                falls_silent(silent)
-            for owner, number in dict.fromkeys(checks):
-                space = '-n androidx.work.systemjobscheduler ' if 'systemjobscheduler' in owner else ''  # from Android 14 on
-                print('   ' + p.sh(f'cmd jobscheduler run -f {space}{APP} {number}'), flush=True)
-            news = p.until(lambda: [n for n in p.notifications() if n['title'] == title], seconds)
-            if news:
-                return news
-        return None
-    finally:
-        if early:
-            p.move_clock(-16)
+    checks = {number for _, number, _ in planned(p)}
+    check(len(checks) == 1, f'Android has the check on its list, once ({checks})')
+    if silent:
+        falls_silent(silent)
+    print('   ' + p.sh(f'cmd jobscheduler run -f {APP} {checks.pop()}'), flush=True)
+    return p.until(lambda: [n for n in p.notifications() if n['title'] == title], seconds)
 
 
 def files_and_photos(p):
@@ -797,7 +784,7 @@ def colors_and_text(p):
 
 
 def on_its_own(p):
-    """Waits for the check that Android starts by itself. That can take an hour and a half, so this part only runs when it is named."""
+    """Waits for the check that Android starts by itself. That can take an hour, so this part only runs when it is named."""
     others('member', 'fay', 'Fay')
     for room in ('Studio C', 'Studio D'):
         others('room', room)
@@ -824,9 +811,9 @@ def on_its_own(p):
         arrives(p, 'Room request declined')
 
 
-def arrives(p, title, minutes=50):
-    """Leaves the phone alone, with its screen off, until a notification comes. The check is due after 15
-    minutes. From Android 15 on, Android may hold it back for 31 more, until the phone uses its connection."""
+def arrives(p, title, minutes=40):
+    """Leaves the phone alone, with its screen off, until a notification comes. The check is due every 15 minutes,
+    and Android may take 20 more until it wakes a phone on which nothing else happens."""
     def look():
         words = r'Minimum latency|(?:Uns|S)atisfied constraints|Earliest run time|Ready|Standby bucket'
         jobs = ['; '.join(re.findall(rf'(?:{words})[^\n]*', job)) for _, _, job in planned(p)]

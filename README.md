@@ -266,11 +266,10 @@ opens, and in Android's own settings, you always see the Note.
 ### Notifications
 
 While the app is open, news shows at once. While it is closed, the app looks for news about every 15
-minutes. Android decides the exact timing: from Android 15 on it can take 45 minutes, because Android
-likes to wait until the phone uses its connection anyway, and battery saving can delay it further.
-Some phone makers stop apps in the background altogether. If news never comes on such a phone while
-the app is closed, open Pizzicato's page in the phone's app settings and set its battery use to
-**Unrestricted**.
+minutes. Android decides the exact timing: two checks can be half an hour apart, and further when
+the phone saves battery, for example while it lies unused for hours. Some phone makers stop apps in
+the background altogether. If news never comes on such a phone while the app is closed, open
+Pizzicato's page in the phone's app settings and set its battery use to **Unrestricted**.
 
 Notifications are created on the phone itself, so no push service or extra account is involved. Every
 notification is also listed under the bell button at the top of each tab.
@@ -295,7 +294,7 @@ Check [supabase.com/pricing](https://supabase.com/pricing) for the current Free 
 | `app/src/lib` | Sign-in and the one-phone rule (`session.tsx`), server calls (`api.ts`), what is kept on the phone (`last-visit.ts`, `photo-cache.ts`), files, notifications |
 | `app/src/ui` | The iOS-style design kit: colors and type, lists, buttons, switches, date and time pickers, alerts, sheets, the tab bar |
 | `app/src/components` | Shared pieces of the screens |
-| `app/modules` | The app's own Android code: `app-icon` changes the icon on the home screen (the images are there too), `background-check` lets Android 7 look for news while the app is closed, `dark-mode` keeps the colors right after a change of Android's text size, `open-file` opens a shared file in another app even when Android has lost track of which apps there are, `splash-end` keeps the app in its place after a slow start |
+| `app/modules` | The app's own Android code: `app-icon` changes the icon on the home screen (the images are there too), `background-check` has Android start the app every 15 minutes or so to look for news while it is closed, `dark-mode` keeps the colors right after a change of Android's text size, `open-file` opens a shared file in another app even when Android has lost track of which apps there are, `splash-end` keeps the app in its place after a slow start |
 | `design/icons` | The paintings of the icons, as Python scripts. `python3 design/icons/make.py` makes every image again; it needs numpy and Pillow |
 | `supabase/migrations` | The whole database: tables, security rules and functions |
 | `supabase/functions/admin-accounts` | The server function for creating and removing accounts |
@@ -331,7 +330,7 @@ What a browser cannot show is tested on Android 7, 8, 10, 13 and 16: the phone's
 pickers, GPS, notifications while the app is closed, the icon on the home screen, and more. On
 GitHub, open **Actions > Android test > Run workflow**. Most of it takes about half an hour, and its
 pictures are under the run's **Artifacts**. Two of the phones only wait for the background check that
-Android starts by itself, which can take another hour or more.
+Android starts by itself, which can take an hour.
 
 ### Security notes
 

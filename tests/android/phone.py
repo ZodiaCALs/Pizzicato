@@ -116,11 +116,6 @@ class Phone:
         way = 'enable' if on else 'disable'
         self.sh(f'svc wifi {way}; su 0 svc wifi {way}; svc data {way}; cmd connectivity airplane-mode {"disable" if on else "enable"}')
 
-    def move_clock(self, minutes):
-        self.sh('settings put global auto_time 0')
-        now = int(self.sh('date +%s')) + minutes * 60
-        self.sh(f'su 0 date -u {time.strftime("%m%d%H%M%Y.%S", time.gmtime(now))}')
-
     def front(self):
         """The app and screen in front, such as com.pizzicato.app/.MainActivity."""
         log = self.sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity:' | head -n 1")

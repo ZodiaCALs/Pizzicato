@@ -51,7 +51,6 @@
       ],
       "expo-secure-store",
       "expo-sharing",
-      "expo-background-task",
       [
         "expo-location",
         {
