@@ -47,7 +47,12 @@ export function emailFor(username: string): string {
 }
 
 // Sign in like the app does: password sign-in, then register this device.
-export async function signIn(username: string, password: string, register = true): Promise<Device> {
+export async function signIn(
+  username: string,
+  password: string,
+  register = true,
+  timezone = "America/New_York",
+): Promise<Device> {
   const client = anonClient();
   const { data, error } = await client.auth.signInWithPassword({ email: emailFor(username), password });
   if (error) throw new Error(`sign in ${username}: ${error.message}`);
@@ -56,7 +61,7 @@ export async function signIn(username: string, password: string, register = true
     const { error: regError } = await client.rpc("register_device", {
       p_device_id: deviceId,
       p_device_name: `Test phone ${deviceId.slice(0, 4)}`,
-      p_timezone: "America/New_York",
+      p_timezone: timezone,
     });
     if (regError) throw new Error(`register ${username}: ${regError.message}`);
   }
@@ -117,4 +122,24 @@ export async function waitForStack(timeoutMs = 60_000): Promise<void> {
 
 export function inHours(hours: number): string {
   return new Date(Date.now() + hours * 3_600_000).toISOString();
+}
+
+const CLOCK = { hourCycle: "h23", weekday: "short", year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" } as const;
+
+// What a clock in a time zone shows: { day: "Fri 25 Dec", time: "23:00", iso: "2026-12-25T23:00" }.
+// The day of another year is "Fri 1 Jan 2027", as in the app.
+export function clock(when: string | Date, timeZone: string): { day: string; time: string; iso: string } {
+  const at = new Date(when);
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { ...CLOCK, timeZone }).formatToParts(at).map((p) => [p.type, p.value]),
+  );
+  const month = new Intl.DateTimeFormat("en-US", { month: "2-digit", timeZone }).format(at);
+  const time = `${parts.hour}:${parts.minute}`;
+  return {
+    day: [parts.weekday, Number(parts.day), parts.month, Number(parts.year) === new Date().getFullYear() ? "" : parts.year]
+      .join(" ")
+      .trim(),
+    time,
+    iso: `${parts.year}-${month}-${parts.day}T${time}`,
+  };
 }

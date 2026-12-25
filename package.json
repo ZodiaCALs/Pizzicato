@@ -1,7 +1,7 @@
 {
   "name": "pizzicato",
   "private": true,
-  "description": "Pizzicato: owner-controlled requests, files, location and rentals for a small group",
+  "description": "Pizzicato: owner-controlled requests, meetings, files, location and rentals for a small group",
   "scripts": {
     "db:start": "supabase start -x studio,imgproxy,storage-api,logflare,vector,supavisor,mailpit,postgres-meta",
     "db:stop": "supabase stop",

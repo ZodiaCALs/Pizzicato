@@ -85,11 +85,11 @@ jobs:
       matrix:
         include: # Android 16, 13, 10, 8 and 7
           - { api: 36, parts: first_day icons as_released }
-          - { api: 36, parts: files_and_photos big_file location bad_days }
-          - { api: 33, parts: first_day icons files_and_photos location bad_days }
-          - { api: 29, parts: first_day icons files_and_photos location bad_days }
-          - { api: 26, parts: first_day icons files_and_photos location bad_days }
-          - { api: 24, parts: first_day icons files_and_photos location bad_days }
+          - { api: 36, parts: files_and_photos big_file location meetings bad_days }
+          - { api: 33, parts: first_day meetings icons files_and_photos location bad_days }
+          - { api: 29, parts: first_day meetings icons files_and_photos location bad_days }
+          - { api: 26, parts: first_day meetings icons files_and_photos location bad_days }
+          - { api: 24, parts: first_day meetings icons files_and_photos location bad_days }
           - { api: 36, parts: on_its_own }
           - { api: 24, parts: on_its_own }
     env:
@@ -152,7 +152,8 @@ jobs:
 
           wait $server || { tail -n 40 "$OUT/server.log"; exit 1; }
           wait $python || { cat "$OUT/python.log"; exit 1; }
-          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
+          # Asks again each time, because Android 7 may break the connection off while it starts.
+          timeout 600 bash -c 'until adb shell getprop sys.boot_completed 2> /dev/null | grep -q 1; do sleep 2; done' \
             || { tail -n 40 "$OUT/emulator.log"; exit 1; }
 
       - name: Set up the phone

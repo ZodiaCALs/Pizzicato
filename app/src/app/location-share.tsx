@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { DurationPicker, MemberRows } from '@/components/pickers';
 import { grantLocationAccess, keys, listAccounts } from '@/lib/api';
+import { sayError } from '@/lib/attempt';
 import { useScreenQuery } from '@/lib/query';
 import { FieldRow, FormError, HeaderTextButton, ListSection, QueryView, Screen, toast } from '@/ui';
 
@@ -23,8 +24,8 @@ export default function LocationShareScreen() {
       void queryClient.invalidateQueries({ queryKey: keys.requests });
       void queryClient.invalidateQueries({ queryKey: keys.location });
       toast('Location shared');
-      router.back();
     },
+    onError: sayError,
   });
 
   return (
@@ -37,7 +38,7 @@ export default function LocationShareScreen() {
           prominent
           disabled={!selected.length}
           loading={grant.isPending}
-          onPress={() => grant.mutate()}
+          onPress={() => grant.mutate(undefined, { onSuccess: () => router.back() })} // unless closed meanwhile
         />
       }
     >

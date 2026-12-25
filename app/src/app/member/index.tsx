@@ -10,10 +10,12 @@ import { useScreenQuery } from '@/lib/query';
 import { useProfile } from '@/lib/session';
 import { requestState } from '@/lib/status';
 import type { Feature } from '@/lib/types';
+import { useNow } from '@/lib/use-now';
 import { Empty, Icon, IconTile, ListSection, Notice, QueryView, Screen, Segmented, Text, useColors } from '@/ui';
 
 const SHORTCUTS: { feature: Feature; label: string; detail: string; href: Href }[] = [
   { feature: 'rooms', label: 'Request a Room', detail: 'Ask to get in', href: '/member/rooms' },
+  { feature: 'meetings', label: 'Book a Meeting', detail: 'Find a time', href: '/member/meetings' },
   { feature: 'rentals', label: 'Rent an Item', detail: 'Borrow things', href: '/member/items' },
   { feature: 'files', label: 'Shared Files', detail: 'Open documents', href: '/member/files' },
   { feature: 'location', label: 'Location', detail: 'See where to go', href: '/member/location' },
@@ -22,14 +24,15 @@ const SHORTCUTS: { feature: Feature; label: string; detail: string; href: Href }
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-function today(): string {
-  const d = new Date();
+function dayOf(now: number): string {
+  const d = new Date(now);
   return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
 export default function MemberHome() {
   const c = useColors();
   const profile = useProfile();
+  const now = useNow();
   const [show, setShow] = useState<'active' | 'past'>('active');
   const requests = useScreenQuery({ queryKey: keys.myRequests, queryFn: () => listMyRequests(profile.id) });
   const shortcuts = SHORTCUTS.filter((s) => profile.features.includes(s.feature));
@@ -38,7 +41,7 @@ export default function MemberHome() {
     <Screen
       title="Home"
       largeTitle={`Hi, ${profile.display_name}`}
-      eyebrow={today()}
+      eyebrow={dayOf(now)}
       tabs
       headerRight={<HeaderActions />}
       shows={[requests]}
@@ -83,7 +86,7 @@ export default function MemberHome() {
       />
       <QueryView query={requests}>
         {(list) => {
-          const shown = list.filter((r) => requestState(r).active === (show === 'active'));
+          const shown = list.filter((r) => requestState(r, now).active === (show === 'active'));
           if (!shown.length) {
             return (
               <Empty

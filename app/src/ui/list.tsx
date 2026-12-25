@@ -196,11 +196,12 @@ export function ListRow({
       )
     ) : null);
   const inset = lead ? MARGIN + (leadingWidth ?? 30) + 14 : MARGIN;
+  const valueIsText = typeof value === 'string' || typeof value === 'number';
+  const wraps = valueIsText && !subtitle && !children; // a long value goes under the title
 
-  const content = (
+  const main = (
     <>
-      {lead ? <View style={[styles.leading, { width: leadingWidth ?? 30 }]}>{lead}</View> : null}
-      <View style={[styles.body, centered ? styles.centered : null]}>
+      <View style={[wraps ? styles.bodyWraps : styles.body, centered ? styles.centered : null]}>
         {title !== undefined && title !== null ? (
           typeof title === 'string' ? (
             <Text
@@ -227,15 +228,24 @@ export function ListRow({
         ) : null}
         {children}
       </View>
-      {value !== undefined && value !== null ? (
-        typeof value === 'string' || typeof value === 'number' ? (
-          <Text variant="body" color="secondaryLabel" numberOfLines={1} style={styles.value}>
-            {value}
-          </Text>
-        ) : (
-          value
-        )
-      ) : null}
+      {valueIsText ? (
+        <Text
+          variant="body"
+          color="secondaryLabel"
+          numberOfLines={wraps ? 3 : 1}
+          style={wraps ? styles.valueWraps : styles.value}
+        >
+          {value}
+        </Text>
+      ) : (
+        value
+      )}
+    </>
+  );
+  const content = (
+    <>
+      {lead ? <View style={[styles.leading, { width: leadingWidth ?? 30 }]}>{lead}</View> : null}
+      {wraps ? <View style={styles.wraps}>{main}</View> : main}
       {trailing}
       {accessory === 'chevron' ? <Icon name="chevron-forward" size={18} color={c.tertiaryLabel} style={styles.chevron} /> : null}
       {accessory === 'check' ? <Icon name="checkmark" size={22} color={c.tint} style={styles.chevron} /> : null}
@@ -324,7 +334,10 @@ export const styles = StyleSheet.create({
   splitAction: { justifyContent: 'center', paddingLeft: 12 },
   leading: { alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, justifyContent: 'center', gap: 2 },
+  wraps: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 2 },
+  bodyWraps: { flexGrow: 1, flexShrink: 1, justifyContent: 'center', gap: 2 },
   centered: { alignItems: 'center' },
   value: { maxWidth: '55%', textAlign: 'right' },
+  valueWraps: { flexShrink: 1 },
   chevron: { marginRight: -4 },
 });

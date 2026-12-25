@@ -1,12 +1,14 @@
-// End-to-end tests of the Pizzicato backend: sign-in rules, the four functions,
+// End-to-end tests of the Pizzicato backend: sign-in rules, the five functions,
 // and the security rules around them. Run with: npm test (resets the local database).
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { before, describe, it } from "node:test";
+import { fillTimes } from "../../app/src/lib/zones.ts";
 import {
   accountsFunction,
   admin,
   anonClient,
+  clock,
   emailFor,
   inHours,
   rpc,
@@ -45,8 +47,8 @@ describe("accounts and devices", () => {
     const me = await rpc(owner, "whoami");
     assert.equal(me.status, "ok");
     assert.equal(me.profile.role, "owner");
-    assert.deepEqual(me.profile.features.sort(), ["files", "location", "rentals", "rooms"]);
-    const { data } = await admin.from("app_settings").select("timezone").single();
+    assert.deepEqual(me.profile.features.sort(), ["files", "location", "meetings", "rentals", "rooms"]);
+    const { data } = await admin.from("profiles").select("timezone").single();
     assert.equal(data!.timezone, "America/New_York");
   });
 
@@ -623,6 +625,416 @@ describe("shared files", () => {
     const usage = await rpc(owner, "storage_usage");
     assert.ok(usage.file_bytes >= content.length);
     assert.equal(await rpcError(alice, "storage_usage"), "not_allowed");
+  });
+});
+
+describe("meetings", () => {
+  const MEI = { username: "mei", password: "mei-password-1" };
+  const NEW_YORK = "America/New_York"; // the owner
+  const TOKYO = "Asia/Tokyo"; // Mei
+  const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
+  const HOURS = [{ weekdays: EVERY_DAY, starts: "09:00", ends: "17:00" }];
+  type Free = { starts_at: string; there: string };
+
+  let mei: Device;
+
+  const settings = (values: Record<string, unknown> = {}) => ({
+    p_hours: HOURS,
+    p_days_off: [],
+    p_timezone: NEW_YORK,
+    p_max_minutes: 60,
+    p_notice_minutes: 0,
+    ...values,
+  });
+  const freeTimes = async (who: Device, minutes = 30): Promise<Free[]> =>
+    (await rpc(who, "meeting_times", { p_minutes: minutes })).times;
+  const book = (who: Device, startsAt: string, values: Record<string, unknown> = {}) =>
+    ({ p_starts_at: startsAt, p_minutes: 30, p_purpose: "Thesis draft", p_meet_by: "video", ...values });
+  // What a phone in this time zone makes of a text.
+  const shown = (body: string, zone: string) => fillTimes(body, zone, (ms) => clock(new Date(ms), zone).iso);
+  // The notification about a request, on such a phone. It must be the only one with this title.
+  const told = async (who: Device, requestId: string, title: string, zone = NEW_YORK): Promise<string> => {
+    const { data } = await who.client.from("notifications").select("title, body").eq("request_id", requestId).eq("title", title);
+    assert.equal(data!.length, 1, `${data!.length} notifications "${title}"`);
+    return shown(data![0].body!, zone);
+  };
+  const later = (when: string, minutes: number) => new Date(Date.parse(when) + minutes * 60_000).toISOString();
+  // "Fri 25 Dec, 23:00"
+  const at = (when: string, zone: string) => `${clock(when, zone).day}, ${clock(when, zone).time}`;
+  // "Fri 25 Dec, 23:00–23:30", or with both days when it goes past midnight.
+  const range = (when: string, minutes: number, zone: string) => {
+    const end = later(when, minutes);
+    const sameDay = clock(when, zone).day === clock(end, zone).day;
+    return sameDay ? `${at(when, zone)}–${clock(end, zone).time}` : `${at(when, zone)} – ${at(end, zone)}`;
+  };
+  // The time in another place, next to the time here: "23:00", or "Fri 10:00" if it is another day there.
+  const elsewhere = (when: string, zone: string, here = NEW_YORK) => {
+    const { day, time } = clock(when, zone);
+    return day === clock(when, here).day ? time : `${day.slice(0, 3)} ${time}`;
+  };
+
+  before(async () => {
+    const { status, body } = await accountsFunction(owner, {
+      action: "create",
+      username: MEI.username,
+      password: MEI.password,
+      display_name: "Mei",
+      features: ["meetings", "rooms", "files"],
+    });
+    assert.equal(status, 200, JSON.stringify(body));
+    mei = await signIn(MEI.username, MEI.password, true, TOKYO);
+  });
+
+  it("knows the time zone of every phone", async () => {
+    const zones = async () => {
+      const { data } = await admin.from("profiles").select("username, timezone").order("username");
+      return Object.fromEntries(data!.map((p) => [p.username, p.timezone]));
+    };
+    assert.deepEqual(await zones(), { alice: NEW_YORK, bob: NEW_YORK, mei: TOKYO, owner: NEW_YORK });
+    // Travelling, and a name that no list has.
+    await rpc(mei, "register_device", { p_device_id: mei.deviceId, p_timezone: "Europe/London" });
+    assert.equal((await zones()).mei, "Europe/London");
+    await rpc(mei, "register_device", { p_device_id: mei.deviceId, p_timezone: "Mars/Olympus" });
+    assert.equal((await zones()).mei, "Europe/London");
+    await rpc(mei, "register_device", { p_device_id: mei.deviceId, p_timezone: TOKYO });
+  });
+
+  it("tells members nothing about where the owner's phone is", async () => {
+    // Without hours there is no clock of the owner's that they may know.
+    await rpc(owner, "register_device", { p_device_id: owner.deviceId, p_timezone: "Europe/Paris" });
+    const { data: room } = await owner.client.from("rooms").select("id").single();
+    const [starts_at, ends_at] = [inHours(50), inHours(51)];
+    const visit = await rpc(mei, "submit_room_request", {
+      p_room_id: room!.id, p_starts_at: starts_at, p_ends_at: ends_at, p_purpose: "Tour", p_visitor_count: 1,
+    });
+    await rpc(owner, "approve_room_request", { p_request_id: visit });
+    const { data } = await mei.client.from("notifications").select("body").eq("request_id", visit).single();
+    assert.match(data!.body!, /^Studio A is unlocked \{time \d+ \d+\}\.$/);
+    assert.equal(await told(mei, visit, "Room request approved", TOKYO), `Studio A is unlocked ${range(starts_at, 60, TOKYO)}.`);
+    // Asking about a meeting that does not exist.
+    const { timezone, ...there } = await rpc(mei, "there", { p_meeting: { request_id: visit, starts_at, ends_at, meet_by: "phone" } });
+    assert.deepEqual([timezone, there.starts_at, there.ends_at], [null, null, null]);
+    await rpc(owner, "register_device", { p_device_id: owner.deviceId, p_timezone: NEW_YORK });
+  });
+
+  it("offers nothing until the owner sets the hours, and only the owner can", async () => {
+    const before = await rpc(mei, "meeting_times", { p_minutes: 30 });
+    assert.deepEqual([before.has_hours, before.timezone, before.times], [false, null, []]);
+    assert.equal(await rpcError(mei, "save_meeting_settings", settings()), "not_allowed");
+
+    const wrong = {
+      invalid_timezone: { p_timezone: "Mars/Olympus" },
+      invalid_duration: { p_max_minutes: 5 },
+      invalid_notice: { p_notice_minutes: -1 },
+      invalid_days_off: { p_days_off: [{ first: "2027-01-05", last: "2027-01-04" }] },
+    };
+    for (const [code, values] of Object.entries(wrong)) {
+      assert.equal(await rpcError(owner, "save_meeting_settings", settings(values)), code);
+    }
+    for (const block of [
+      { weekdays: [], starts: "09:00", ends: "17:00" },
+      { weekdays: [8], starts: "09:00", ends: "17:00" },
+      { weekdays: [1], starts: "09:00" },
+      { weekdays: [1], starts: "25:00", ends: "26:00" },
+      "Monday",
+    ]) {
+      assert.equal(await rpcError(owner, "save_meeting_settings", settings({ p_hours: [block] })), "invalid_hours");
+    }
+
+    // Days off that are over are not kept.
+    await rpc(owner, "save_meeting_settings", settings({
+      p_hours: [{ weekdays: [5, 1, 1], starts: "9:00", ends: "24:00" }],
+      p_days_off: [{ first: "2099-01-01", last: "2099-01-02" }, { first: "2020-01-01", last: "2020-01-02" }],
+    }));
+    const { data } = await owner.client.from("meeting_settings").select("hours, days_off, timezone").single();
+    assert.deepEqual(data, {
+      hours: [{ weekdays: [1, 5], starts: "09:00", ends: "00:00" }],
+      days_off: [{ first: "2099-01-01", last: "2099-01-02" }],
+      timezone: NEW_YORK,
+    });
+    assert.deepEqual((await mei.client.from("meeting_settings").select("*")).data, []);
+  });
+
+  it("offers the free times of the next 60 days on both clocks", async () => {
+    await rpc(owner, "save_meeting_settings", settings({ p_notice_minutes: 120 }));
+    const answer = await rpc(mei, "meeting_times", { p_minutes: 30 });
+    assert.deepEqual(
+      [answer.owner_name, answer.timezone, answer.max_minutes, answer.minutes, answer.has_hours],
+      ["Olivia Owner", NEW_YORK, 60, 30, true],
+    );
+    const times: Free[] = answer.times;
+    assert.ok(times.length > 59 * 15 && times.length <= 61 * 16, `${times.length} times`);
+    for (const t of times) {
+      const here = clock(t.starts_at, NEW_YORK);
+      assert.equal(t.there, here.iso);
+      assert.ok(here.time >= "09:00" && here.time <= "16:30", here.time);
+      assert.match(here.time, /:(00|30)$/);
+    }
+    assert.ok(Date.parse(times[0].starts_at) > Date.now() + 119 * 60_000, "two hours to answer");
+    assert.ok(Date.parse(times.at(-1)!.starts_at) > Date.now() + 58 * 86_400_000, "two months ahead");
+
+    // Longer meetings end within the hours; the shortest ones start every quarter.
+    assert.ok((await freeTimes(mei, 60)).every((t) => clock(t.starts_at, NEW_YORK).time <= "16:00"));
+    assert.ok((await freeTimes(mei, 15)).some((t) => t.there.endsWith(":45")));
+    assert.equal((await rpc(mei, "meeting_times", { p_minutes: 240 })).minutes, 60);
+  });
+
+  it("keeps the hours on the owner's clock when daylight saving starts or ends", async () => {
+    // The next day on which New York's clocks change, but not one of the days around today.
+    const offset = (day: Date) => Date.parse(`${clock(day, NEW_YORK).iso}Z`) - day.getTime();
+    const change = new Date(Date.now() + 3 * 86_400_000);
+    change.setUTCHours(12, 0, 0, 0);
+    while (offset(change) === offset(new Date(change.getTime() + 86_400_000))) change.setUTCDate(change.getUTCDate() + 1);
+    const { data, error } = await admin.rpc("free_meeting_starts", {
+      p_minutes: 60,
+      p_from: new Date(change.getTime() - 2 * 86_400_000).toISOString(),
+      p_until: new Date(change.getTime() + 2 * 86_400_000).toISOString(),
+    });
+    assert.equal(error, null);
+    const first = (data as string[]).filter((t) => clock(t, NEW_YORK).time === "09:00");
+    const inUtc = new Set(first.map((t) => clock(t, "UTC").time));
+    assert.equal(first.length, 4);
+    assert.deepEqual([...inUtc].sort(), ["13:00", "14:00"]);
+  });
+
+  it("follows hours past midnight, and leaves days off out", async () => {
+    const day = clock(new Date(Date.now() + 3 * 86_400_000), NEW_YORK).iso.slice(0, 10);
+    const night = [{ weekdays: EVERY_DAY, starts: "22:00", ends: "01:00" }];
+    await rpc(owner, "save_meeting_settings", settings({ p_hours: night }));
+    const on = async () => (await freeTimes(mei, 60)).map((t) => t.there).filter((t) => t.startsWith(day));
+    assert.deepEqual(await on(), ["00:00", "22:00", "22:30", "23:00", "23:30"].map((t) => `${day}T${t}`));
+    await rpc(owner, "save_meeting_settings", settings({ p_hours: night, p_days_off: [{ first: day, last: day }] }));
+    assert.deepEqual(await on(), []);
+    await rpc(owner, "save_meeting_settings", settings());
+  });
+
+  it("takes every time that it offers, also one that ends on the next day", async () => {
+    await rpc(owner, "save_meeting_settings", settings({ p_hours: [{ weekdays: EVERY_DAY, starts: "00:00", ends: "00:00" }] }));
+    const late = (await freeTimes(mei, 60)).filter((t) => t.there.endsWith("T23:30"));
+    assert.ok(late.length > 57, `${late.length} times`);
+    const request = await rpc(mei, "submit_meeting_request", book(mei, late[5].starts_at, { p_minutes: 60 }));
+    await rpc(mei, "cancel_request", { p_request_id: request });
+    await rpc(owner, "save_meeting_settings", settings());
+  });
+
+  let meeting: string; // Mei's
+  let asked: string; // when it starts
+
+  it("books a free time and tells the owner on both clocks", async () => {
+    const free = await freeTimes(mei);
+    asked = free[40].starts_at;
+    const wrong: Record<string, Record<string, unknown>> = {
+      purpose_required: { p_purpose: " " },
+      invalid_meet_by: { p_meet_by: "pigeon" },
+      invalid_duration: { p_minutes: 90 },
+      time_not_free: { p_starts_at: later(asked, 10) },
+    };
+    for (const [code, values] of Object.entries(wrong)) {
+      assert.equal(await rpcError(mei, "submit_meeting_request", book(mei, asked, values)), code);
+    }
+    const night = new Date(Date.parse(asked) + 12 * 3_600_000).toISOString();
+    assert.equal(await rpcError(mei, "submit_meeting_request", book(mei, night)), "time_not_free");
+
+    meeting = await rpc(mei, "submit_meeting_request", book(mei, asked, { p_details: " https://meet.example/mei " }));
+    assert.equal(
+      await told(owner, meeting, "Meeting request"),
+      `Mei · ${range(asked, 30, NEW_YORK)} (${elsewhere(asked, TOKYO)} in Tokyo) · video call`,
+    );
+
+    // Each sees the other's clock.
+    const details = async (who: Device) =>
+      (await who.client.from("meeting_requests").select("details, there").eq("request_id", meeting).single()).data as any;
+    assert.deepEqual(await details(mei), {
+      details: "https://meet.example/mei",
+      there: { name: "Olivia Owner", timezone: NEW_YORK, starts_at: clock(asked, NEW_YORK).iso, ends_at: clock(later(asked, 30), NEW_YORK).iso },
+    });
+    assert.deepEqual((await details(owner)).there, {
+      name: "Mei", timezone: TOKYO, starts_at: clock(asked, TOKYO).iso, ends_at: clock(later(asked, 30), TOKYO).iso,
+    });
+  });
+
+  it("does not offer a time that someone asked for", async () => {
+    await rpc(owner, "owner_update_account", { p_user_id: aliceId, p_features: ["rooms", "files", "location", "rentals", "meetings"] });
+    const free = await freeTimes(alice);
+    assert.ok(!free.some((t) => t.starts_at === asked));
+    assert.equal(await rpcError(alice, "submit_meeting_request", book(alice, asked)), "time_not_free");
+    // Two people at the same moment: one of them gets it.
+    const same = free[50].starts_at;
+    const answers = await Promise.all([alice, mei, alice, mei].map((who) => rpcError(who, "submit_meeting_request", book(who, same))));
+    assert.deepEqual(answers.sort(), [null, "time_not_free", "time_not_free", "time_not_free"].sort());
+    // Nobody can fill the whole calendar.
+    let error: string | null = null;
+    for (const t of free.slice(60, 70)) error ??= await rpcError(alice, "submit_meeting_request", book(alice, t.starts_at));
+    assert.equal(error, "too_many_waiting");
+    const { data } = await alice.client.from("requests").select("id").eq("kind", "meeting");
+    for (const { id } of data!) await rpc(alice, "cancel_request", { p_request_id: id });
+    assert.ok((await freeTimes(alice)).some((t) => t.starts_at === free[60].starts_at), "free again");
+  });
+
+  it("hides meetings from other members", async () => {
+    assert.deepEqual((await alice.client.from("meeting_requests").select("request_id").eq("request_id", meeting)).data, []);
+    assert.equal(await rpcError(alice, "meeting_check", { p_request_id: meeting, p_starts_at: asked, p_minutes: 30 }), "not_allowed");
+    assert.equal(await rpcError(mei, "approve_meeting_request", { p_request_id: meeting }), "not_allowed");
+    assert.equal(await rpcError(mei, "cancel_meeting", { p_request_id: meeting, p_reason: "x" }), "not_allowed");
+    assert.equal(await rpcError(bob, "meeting_times", { p_minutes: 30 }), "not_allowed");
+    assert.equal(await rpcError(bob, "submit_meeting_request", book(bob, asked)), "not_allowed");
+    assert.ok((await anonClient().rpc("meeting_times", { p_minutes: 30 })).error, "anonymous calls must fail");
+    const internal = {
+      meeting_zone: {},
+      on_clock: { p_ts: asked, p_timezone: TOKYO },
+      fmt_ts: { p_ts: asked },
+      free_meeting_starts: { p_minutes: 30, p_from: asked, p_until: later(asked, 60) },
+    };
+    for (const [name, args] of Object.entries(internal)) {
+      assert.match((await rpcError(mei, name, args)) ?? "it works", /^permission denied/, name);
+    }
+  });
+
+  it("answers only the phone that is signed in", async () => {
+    const before = mei;
+    mei = await signIn(MEI.username, MEI.password, true, TOKYO);
+    const p_meeting = { request_id: meeting, starts_at: asked, ends_at: later(asked, 30), meet_by: "video" };
+    assert.equal(await rpc(before, "there", { p_meeting }), null);
+    assert.equal(await rpcError(before, "meeting_times", { p_minutes: 30 }), "not_allowed");
+    assert.equal((await rpc(mei, "there", { p_meeting })).starts_at, clock(asked, NEW_YORK).iso);
+  });
+
+  it("tells the owner how far the clocks of the members are", async () => {
+    const [tokyo, newYork] = [TOKYO, NEW_YORK].map((zone) => Date.parse(`${clock(new Date(), zone).iso}Z`));
+    const minutes = (tokyo - newYork) / 60_000; // 14 hours, or 13 in summer
+    // Alice has the owner's clock, and Bob may not book.
+    assert.deepEqual(await rpc(owner, "member_clocks", { p_timezone: NEW_YORK }), [{ timezone: TOKYO, names: ["Mei"], minutes }]);
+    assert.deepEqual(await rpc(owner, "member_clocks", { p_timezone: TOKYO }), [{ timezone: NEW_YORK, names: ["Alice"], minutes: -minutes }]);
+    assert.equal(await rpcError(mei, "member_clocks", { p_timezone: NEW_YORK }), "not_allowed");
+  });
+
+  it("approves at another time, and says so on the member's clock", async () => {
+    const other = later(asked, 60);
+    const check = await rpc(owner, "meeting_check", { p_request_id: meeting, p_starts_at: other, p_minutes: 45 });
+    assert.deepEqual(check, {
+      there: { name: "Mei", timezone: TOKYO, starts_at: clock(other, TOKYO).iso, ends_at: clock(later(other, 45), TOKYO).iso },
+      overlaps: [],
+    });
+    assert.equal(await rpcError(owner, "approve_meeting_request", { p_request_id: meeting, p_starts_at: inHours(-1) }), "window_in_past");
+    await rpc(owner, "approve_meeting_request", { p_request_id: meeting, p_starts_at: other, p_minutes: 45, p_message: "See you!" });
+    // The same text, before and after she has flown to London.
+    for (const [zone, city] of [[TOKYO, "Tokyo"], ["Europe/London", "London"]]) {
+      assert.equal(
+        await told(mei, meeting, "Meeting approved for another time", zone),
+        `With Olivia Owner: ${range(other, 45, zone)}, ${city} time. You asked for ${at(asked, zone)}. See you!`,
+      );
+    }
+    const { data } = await mei.client
+      .from("requests")
+      .select("status, response, meeting:meeting_requests(starts_at, ends_at, asked_for)")
+      .eq("id", meeting)
+      .single();
+    const { starts_at, ends_at, asked_for } = (data as any).meeting;
+    assert.deepEqual([data!.status, data!.response], ["approved", "See you!"]);
+    assert.deepEqual([starts_at, ends_at, asked_for].map(Date.parse), [other, later(other, 45), asked].map(Date.parse));
+    // Approving it again changes nothing and tells nobody.
+    assert.equal(await rpcError(owner, "approve_meeting_request", { p_request_id: meeting }), "not_pending");
+  });
+
+  it("warns about overlapping meetings, and moves an approved one", async () => {
+    const free = await freeTimes(alice);
+    const second = await rpc(alice, "submit_meeting_request", book(alice, free[80].starts_at));
+    const onMei = { p_request_id: second, p_starts_at: later(asked, 75), p_minutes: 30 };
+    const { overlaps } = await rpc(owner, "meeting_check", onMei);
+    assert.deepEqual(overlaps.map((o: any) => [o.name, Date.parse(o.starts_at)]), [["Mei", Date.parse(later(asked, 60))]]);
+    assert.equal(await rpcError(owner, "approve_meeting_request", onMei), "meeting_conflict");
+    await rpc(owner, "approve_meeting_request", { p_request_id: second });
+    // Alice is where the owner is, so her phone names no time zone.
+    assert.equal(await told(alice, second, "Meeting approved"), `With Olivia Owner: ${range(free[80].starts_at, 30, NEW_YORK)}.`);
+
+    await rpc(owner, "approve_meeting_request", { ...onMei, p_force: true });
+    assert.equal(
+      await told(alice, second, "Meeting moved"),
+      `With Olivia Owner: ${range(onMei.p_starts_at, 30, NEW_YORK)}. It was ${at(free[80].starts_at, NEW_YORK)}.`,
+    );
+    await rpc(alice, "cancel_request", { p_request_id: second });
+    assert.equal(await told(owner, second, "Meeting cancelled"), `Alice cancelled the meeting on ${range(onMei.p_starts_at, 30, NEW_YORK)}.`);
+    assert.equal(await rpcError(owner, "approve_meeting_request", { ...onMei, p_minutes: 60 }), "not_pending");
+  });
+
+  it("lets the owner cancel an approved meeting with a reason", async () => {
+    assert.equal(await rpcError(owner, "cancel_meeting", { p_request_id: meeting, p_reason: " " }), "reason_required");
+    await rpc(owner, "cancel_meeting", { p_request_id: meeting, p_reason: "I am ill, sorry." });
+    assert.equal(
+      await told(mei, meeting, "Meeting cancelled", TOKYO),
+      `Olivia Owner cancelled the meeting on ${range(later(asked, 60), 45, TOKYO)}, Tokyo time. I am ill, sorry.`,
+    );
+    assert.equal(await rpcError(owner, "cancel_meeting", { p_request_id: meeting, p_reason: "Again" }), "cannot_cancel");
+    const declined = await rpc(mei, "submit_meeting_request", book(mei, asked));
+    await rpc(owner, "reject_request", { p_request_id: declined, p_reason: "Exams." });
+    assert.equal(await told(mei, declined, "Meeting request declined"), "Exams.");
+  });
+
+  it("reminds both, each on their own clock", async () => {
+    await rpc(owner, "save_meeting_settings", settings({ p_hours: [{ weekdays: EVERY_DAY, starts: "00:00", ends: "00:00" }] }));
+    const { starts_at } = (await freeTimes(mei, 15)).find((t) => Date.parse(t.starts_at) > Date.now() + 120_000)!;
+    const soon = await rpc(mei, "submit_meeting_request", book(mei, starts_at, { p_minutes: 15, p_meet_by: "phone" }));
+    await admin.rpc("run_reminders");
+    assert.deepEqual((await mei.client.from("notifications").select("title").eq("request_id", soon)).data, [], "not before it is approved");
+    await rpc(owner, "approve_meeting_request", { p_request_id: soon });
+    for (let i = 0; i < 2; i++) assert.equal((await admin.rpc("run_reminders")).error, null);
+    assert.equal(await told(mei, soon, "Meeting soon", TOKYO), `With Olivia Owner: ${range(starts_at, 15, TOKYO)}, Tokyo time.`);
+    assert.equal(await told(owner, soon, "Meeting soon"), `With Mei: ${range(starts_at, 15, NEW_YORK)}.`);
+    await rpc(owner, "save_meeting_settings", settings());
+  });
+
+  it("gives the times of everything else on the member's clock too", async () => {
+    const { data: room } = await owner.client.from("rooms").select("id").single();
+    const [from, until] = [inHours(30), inHours(32)];
+    const visit = await rpc(mei, "submit_room_request", {
+      p_room_id: room!.id, p_starts_at: from, p_ends_at: until, p_purpose: "Tour", p_visitor_count: 1,
+    });
+    assert.equal(await told(owner, visit, "New room request"), `Mei · Studio A · ${range(from, 120, NEW_YORK)} · 1 visitor(s)`);
+    await rpc(owner, "approve_room_request", { p_request_id: visit });
+    assert.equal(
+      await told(mei, visit, "Room request approved", TOKYO),
+      `Studio A is unlocked ${range(from, 120, TOKYO)}, Tokyo time.`,
+    );
+
+    const folder = await rpc(owner, "create_folder", { p_name: "For Mei" });
+    await rpc(owner, "share_with", { p_user_ids: [mei.userId], p_folder_id: folder });
+    await rpc(owner, "share_with", { p_user_ids: [mei.userId], p_folder_id: folder, p_expires_at: until });
+    const { data: shared } = await mei.client.from("notifications").select("body").eq("title", "Shared with you").order("created_at");
+    assert.deepEqual(shared!.map((n) => shown(n.body, TOKYO)), [
+      "Folder: For Mei",
+      `Folder: For Mei (until ${at(until, TOKYO)}, Tokyo time)`,
+    ]);
+    await owner.client.from("folders").delete().eq("id", folder);
+  });
+
+  it("gets along without knowing where a phone is", async () => {
+    assert.equal((await admin.from("profiles").update({ timezone: null }).eq("id", mei.userId)).error, null);
+    const { starts_at } = (await freeTimes(mei))[45];
+    const request = await rpc(mei, "submit_meeting_request", book(mei, starts_at));
+    assert.equal(await told(owner, request, "Meeting request"), `Mei · ${range(starts_at, 30, NEW_YORK)} · video call`);
+    const { data } = await owner.client.from("meeting_requests").select("there").eq("request_id", request).single();
+    assert.equal((data as any).there.timezone, NEW_YORK); // like the owner's, until it is known
+    await rpc(mei, "cancel_request", { p_request_id: request });
+    await rpc(mei, "register_device", { p_device_id: mei.deviceId, p_timezone: TOKYO });
+  });
+
+  it("keeps the hours when the owner travels, and tells members nothing about it", async () => {
+    await rpc(owner, "register_device", { p_device_id: owner.deviceId, p_timezone: "Europe/London" });
+    const answer = await rpc(alice, "meeting_times", { p_minutes: 30 });
+    assert.equal(answer.timezone, NEW_YORK);
+    assert.ok(answer.times.every((t: Free) => t.there === clock(t.starts_at, NEW_YORK).iso && t.there.slice(11) >= "09:00"));
+    const { starts_at } = answer.times[30];
+    const request = await rpc(alice, "submit_meeting_request", book(alice, starts_at));
+    assert.equal(
+      await told(owner, request, "Meeting request", "Europe/London"),
+      `Alice · ${range(starts_at, 30, "Europe/London")} (${elsewhere(starts_at, NEW_YORK, "Europe/London")} in New York) · video call`,
+    );
+    await rpc(owner, "approve_meeting_request", { p_request_id: request });
+    assert.equal(await told(alice, request, "Meeting approved"), `With Olivia Owner: ${range(starts_at, 30, NEW_YORK)}.`);
+    const { data } = await alice.client.from("meeting_requests").select("there").eq("request_id", request).single();
+    assert.equal((data as any).there.timezone, NEW_YORK);
+    assert.deepEqual((await alice.client.from("profiles").select("timezone").eq("role", "owner")).data, []);
+    await rpc(owner, "register_device", { p_device_id: owner.deviceId, p_timezone: NEW_YORK });
   });
 });
 

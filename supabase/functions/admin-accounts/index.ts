@@ -14,7 +14,7 @@
 // Must match public.login_domain() in the database and LOGIN_DOMAIN in the app.
 const LOGIN_DOMAIN = "pizzicato.invalid";
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9_.-]{2,31}$/;
-const FEATURES = new Set(["rooms", "files", "location", "rentals"]);
+const FEATURES = new Set(["rooms", "files", "location", "rentals", "meetings"]);
 
 const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
 // The new API keys first (a project can turn the legacy keys off), then the legacy ones.

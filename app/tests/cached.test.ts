@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { QueryClient } from '@tanstack/react-query';
 
-import { packLists, rowInLists, unpackLists, type PackedList } from '../src/lib/cached.ts';
+import { packLists, refreshLists, rowInLists, unpackLists, type PackedList } from '../src/lib/cached.ts';
 import { keys } from '../src/lib/keys.ts';
 
 const client = () => new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
@@ -20,6 +20,13 @@ describe('lists kept for the next start', () => {
     assert.deepEqual(after.getQueryData(keys.rooms), [{ id: 'a', name: 'Studio' }]);
     assert.equal(after.getQueryData(keys.unread), 3);
     assert.equal(after.getQueryState(keys.rooms)?.dataUpdatedAt, 0);
+  });
+
+  it("include the owner's meetings and hours", () => {
+    const before = client();
+    before.setQueryData(keys.active('meeting'), [{ id: 'm' }]);
+    before.setQueryData(keys.meetingSettings, { hours: [] });
+    assert.deepEqual(packLists(before).map((list) => list.key), [keys.active('meeting'), keys.meetingSettings]);
   });
 
   it('never include the location, places, photos or single pages', () => {
@@ -41,11 +48,50 @@ describe('lists kept for the next start', () => {
     assert.deepEqual(packLists(before), [{ key: keys.items, data: [{ id: 'i' }] }]);
   });
 
+  it('are loaded once more if they have changed behind another page', async () => {
+    const c = client();
+    let loads = 0;
+    const queryFn = () => Promise.resolve([{ id: `r${(loads += 1)}` }]);
+    await c.fetchQuery({ queryKey: keys.myRequests, queryFn });
+    await c.fetchQuery({ queryKey: keys.request('r1'), queryFn });
+    c.setQueryData(keys.rooms, ['from the last start']);
+    assert.equal(await refreshLists(c), false);
+    await c.invalidateQueries();
+    assert.equal(await refreshLists(c), true);
+    assert.deepEqual(packLists(c), [
+      { key: keys.myRequests, data: [{ id: 'r3' }] },
+      { key: keys.rooms, data: ['from the last start'] },
+    ]);
+    assert.equal(loads, 3);
+    assert.equal(await refreshLists(c), false);
+  });
+
+  it('stay as they were if that does not work', async () => {
+    const c = client();
+    let online = true;
+    const queryFn = () => (online ? Promise.resolve(['old']) : Promise.reject(new Error('offline')));
+    await c.fetchQuery({ queryKey: keys.myRequests, queryFn });
+    online = false;
+    await c.invalidateQueries();
+    assert.equal(await refreshLists(c), true);
+    assert.deepEqual(packLists(c), [{ key: keys.myRequests, data: ['old'] }]);
+  });
+
   it('do not replace what is already loaded', () => {
     const now = client();
     now.setQueryData(keys.rooms, ['new']);
     unpackLists(now, [{ key: keys.rooms, data: ['old'] }]);
     assert.deepEqual(now.getQueryData(keys.rooms), ['new']);
+  });
+});
+
+describe('what depends on the requests', () => {
+  it('is outdated once one of them changes, such as the free times for meetings', async () => {
+    const c = client();
+    const times = [keys.meetingTimes(30), keys.meetingCheck('r', 'from', 30), keys.conflicts('r', 'from', 'until')];
+    for (const key of times) c.setQueryData(key, []);
+    await c.invalidateQueries({ queryKey: keys.requests });
+    assert.deepEqual(times.map((key) => c.getQueryState(key)?.isInvalidated), [true, true, true]);
   });
 });
 

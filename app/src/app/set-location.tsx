@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { addSavedPlace, getOwnerLocation, keys, listSavedPlaces, setOwnerLocation } from '@/lib/api';
-import { attempt } from '@/lib/attempt';
+import { attempt, sayError } from '@/lib/attempt';
 import { AppError } from '@/lib/errors';
 import { currentPlace, findCoordinates } from '@/lib/geo';
 import { parseCoordinate } from '@/lib/places';
@@ -88,8 +88,8 @@ function LocationForm({ initial }: { initial: SharedLocation | null }) {
       void queryClient.invalidateQueries({ queryKey: keys.location });
       void queryClient.invalidateQueries({ queryKey: keys.places });
       toast('Location updated. Members with access see it now.');
-      router.back();
     },
+    onError: sayError,
   });
 
   return (
@@ -102,7 +102,7 @@ function LocationForm({ initial }: { initial: SharedLocation | null }) {
           accessibilityLabel="Share this location"
           prominent
           loading={save.isPending}
-          onPress={() => save.mutate()}
+          onPress={() => save.mutate(undefined, { onSuccess: () => router.back() })} // unless closed meanwhile
         />
       }
     >
@@ -179,5 +179,5 @@ function LocationForm({ initial }: { initial: SharedLocation | null }) {
 
 const styles = StyleSheet.create({
   places: { gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
-  place: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, borderRadius: 17, paddingHorizontal: 14 },
+  place: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34, borderRadius: 20, paddingHorizontal: 14 },
 });

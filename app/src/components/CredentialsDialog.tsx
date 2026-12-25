@@ -50,8 +50,9 @@ export async function showCredentials(credentials: { username: string; password:
 
 const styles = StyleSheet.create({
   box: { borderRadius: 14, marginTop: 8 },
-  line: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 11, gap: 10 },
-  label: { width: 82 },
-  value: { flex: 1 },
+  // A long name or password goes under its label as a whole: in two pieces it is easily misread.
+  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 11, columnGap: 10 },
+  label: { minWidth: 82, flexShrink: 1 },
+  value: { flexGrow: 1, flexShrink: 1 },
   rule: { height: StyleSheet.hairlineWidth, marginLeft: 14 },
 });

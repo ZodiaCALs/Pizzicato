@@ -139,11 +139,10 @@ function RentalForm({ item }: { item: Item }) {
       if (item.rules && !agreed) throw new AppError('must_agree_to_rules', 'Please agree to the rental rules.');
       return submitRentalRequest({ itemId: item.id, quantity, pickupAt: pickup, returnAt, purpose, agreedToRules: agreed });
     },
-    onSuccess: (id) => {
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.requests });
       void queryClient.invalidateQueries({ queryKey: keys.items });
       toast('Application sent. You will be notified when the owner answers.');
-      router.replace({ pathname: '/request/[id]', params: { id } });
     },
   });
 
@@ -199,7 +198,12 @@ function RentalForm({ item }: { item: Item }) {
       <Button
         title="Send Application"
         icon="paper-plane-outline"
-        onPress={() => submit.mutate()}
+        onPress={() =>
+          submit.mutate(undefined, {
+            // Not if the page was closed meanwhile.
+            onSuccess: (id) => router.replace({ pathname: '/request/[id]', params: { id } }),
+          })
+        }
         loading={submit.isPending}
         style={styles.button}
       />

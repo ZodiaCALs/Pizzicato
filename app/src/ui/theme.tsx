@@ -2,7 +2,7 @@
 // fills, in light and dark. The tint is systemIndigo.
 import { DarkTheme, DefaultTheme, type Theme as NavigationTheme } from 'expo-router';
 import { createContext, use, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { useColorScheme, useWindowDimensions } from 'react-native';
 
 export interface Colors {
   dark: boolean;
@@ -130,10 +130,21 @@ export const dark: Colors = {
 };
 
 const ColorsContext = createContext<Colors>(light);
+const TextSizeContext = createContext(1);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const scheme = useColorScheme();
-  return <ColorsContext value={scheme === 'dark' ? dark : light}>{children}</ColorsContext>;
+  const { fontScale } = useWindowDimensions();
+  return (
+    <ColorsContext value={scheme === 'dark' ? dark : light}>
+      <TextSizeContext value={fontScale}>{children}</TextSizeContext>
+    </ColorsContext>
+  );
+}
+
+// The text size chosen in Android's settings: 1 is normal, 2 is twice as large.
+export function useTextSize(): number {
+  return use(TextSizeContext);
 }
 
 export function useColors(): Colors {

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { showCredentials } from '@/components/CredentialsDialog';
 import { FEATURE_SYMBOL, featureColor } from '@/components/symbols';
 import { createAccount, keys } from '@/lib/api';
+import { sayError } from '@/lib/attempt';
 import { MAX_PASSWORD, MIN_PASSWORD, normalizeUsername, USERNAME_PATTERN } from '@/lib/config';
 import { AppError } from '@/lib/errors';
 import { randomPassword } from '@/lib/random-password';
@@ -32,11 +33,11 @@ export default function NewAccountScreen() {
       }
       return createAccount({ username: name, password, display_name: displayName.trim() || name, features });
     },
-    onSuccess: async (result) => {
+    onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: keys.accounts });
-      await showCredentials({ username: result.username, password });
-      router.replace({ pathname: '/account/[id]', params: { id: result.user_id } });
+      return showCredentials({ username: result.username, password });
     },
+    onError: sayError,
   });
 
   return (
@@ -49,7 +50,12 @@ export default function NewAccountScreen() {
           accessibilityLabel="Create account"
           prominent
           loading={create.isPending}
-          onPress={() => create.mutate()}
+          onPress={() =>
+            create.mutate(undefined, {
+              // Not if the form was closed meanwhile.
+              onSuccess: (result) => router.replace({ pathname: '/account/[id]', params: { id: result.user_id } }),
+            })
+          }
         />
       }
     >

@@ -7,7 +7,7 @@ import { keys, listItems } from '@/lib/api';
 import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import type { Item } from '@/lib/types';
-import { Empty, font, Icon, ListRow, ListSection, QueryView, Screen, Text, useColors, WEB_INPUT } from '@/ui';
+import { Empty, font, Icon, ListRow, ListSection, MAX_GROWTH, QueryView, Screen, Text, useColors, WEB_INPUT } from '@/ui';
 
 function matchesSearch(item: Item, search: string): boolean {
   const q = search.trim().toLowerCase();
@@ -33,6 +33,7 @@ export default function MemberItems() {
           returnKeyType="search"
           selectionColor={c.tint}
           cursorColor={c.tint}
+          maxFontSizeMultiplier={MAX_GROWTH}
           style={[font('body'), styles.searchInput, { color: c.label }, WEB_INPUT]}
         />
         {search ? (

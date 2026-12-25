@@ -7,8 +7,11 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 
 import { takeNewNotifications } from './inbox-sync';
+import { hasMoved, textHere } from './phone-zone';
+import { deleteSaved, readSaved, writeSaved } from './store';
 
 const CHANNEL = 'updates';
+const TAPPED = 'tapped';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -40,7 +43,7 @@ export async function showNewNotifications(): Promise<number> {
     await Notifications.scheduleNotificationAsync({
       content: {
         title: n.title,
-        body: n.body ?? '',
+        body: textHere(n.body ?? ''),
         data: { requestId: n.request_id, notificationId: n.id },
       },
       trigger: { channelId: CHANNEL },
@@ -52,23 +55,46 @@ export async function showNewNotifications(): Promise<number> {
 // Android does this when it gets to it, which can take a minute right after the phone was switched on.
 // Nothing should wait for that.
 export function clearShownNotifications(): void {
+  deleteSaved(TAPPED);
   void Notifications.dismissAllNotificationsAsync().catch(() => undefined);
+}
+
+interface Tapped {
+  requestId?: string | null;
+}
+
+function open(tapped: Tapped): void {
+  // Not push: the app may have been left on this very page, which would then be there twice.
+  if (tapped.requestId) router.navigate({ pathname: '/request/[id]', params: { id: tapped.requestId } });
+  else router.navigate('/notifications');
+}
+
+function onTap(response: Notifications.NotificationResponse | null): void {
+  if (!response) return;
+  Notifications.clearLastNotificationResponse();
+  const tapped = (response.notification.request.content.data ?? {}) as Tapped;
+  // The app is about to start again (zone-watch), and opens it after that.
+  if (hasMoved()) writeSaved(TAPPED, tapped);
+  else open(tapped);
 }
 
 // Opens the related request when a notification is tapped.
 export function useNotificationTaps(enabled: boolean): void {
   useEffect(() => {
     if (!enabled) return;
-    const open = (response: Notifications.NotificationResponse | null) => {
-      if (!response) return;
-      const data = response.notification.request.content.data as { requestId?: string | null } | undefined;
-      // Not push: the app may have been left on this very page, which would then be there twice.
-      if (data?.requestId) router.navigate({ pathname: '/request/[id]', params: { id: data.requestId } });
-      else router.navigate('/notifications');
-      Notifications.clearLastNotificationResponse();
-    };
-    open(Notifications.getLastNotificationResponse());
-    const subscription = Notifications.addNotificationResponseReceivedListener(open);
+    const kept = readSaved(TAPPED) as Tapped | null;
+    if (kept) {
+      deleteSaved(TAPPED);
+      open(kept);
+    }
+    onTap(Notifications.getLastNotificationResponse());
+    const subscription = Notifications.addNotificationResponseReceivedListener(onTap);
     return () => subscription.remove();
   }, [enabled]);
+}
+
+// Before the app starts again: a tap that nothing has opened yet, or that arrives right now.
+export function keepTap(): void {
+  onTap(Notifications.getLastNotificationResponse());
+  Notifications.addNotificationResponseReceivedListener(onTap);
 }

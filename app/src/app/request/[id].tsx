@@ -1,13 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
+import { MeetingTime, useMeetingCheck } from '@/components/MeetingTime';
+import { DurationPicker } from '@/components/pickers';
 import { KIND_SYMBOL, kindColor } from '@/components/symbols';
 import {
   approveLocationRequest,
+  approveMeetingRequest,
   approveRentalRequest,
   approveRoomRequest,
+  cancelMeeting,
   cancelRequest,
   getRequest,
   itemAvailability,
@@ -19,13 +23,14 @@ import {
   roomConflicts,
 } from '@/lib/api';
 import { attempt } from '@/lib/attempt';
-import { fmtDateTime, fmtDuration, fmtMinutes, fmtRange, fmtTime } from '@/lib/format';
+import { dayPerLine, fmtDateTime, fmtMinutes, fmtRange, fmtRangeAndLength, fmtTime, minutesBetween } from '@/lib/format';
+import { findLink, findPhone, MEET_BY } from '@/lib/meetings';
 import { fromLists, useScreenQuery } from '@/lib/query';
 import { useProfile } from '@/lib/session';
-import { cancelAction, KIND_LABEL, requestState, requestTitle } from '@/lib/status';
-import type { RequestRow } from '@/lib/types';
+import { cancelAction, KIND_LABEL, requestElsewhere, requestState, requestTitle } from '@/lib/status';
+import type { RequestKind, RequestRow } from '@/lib/types';
 import { useNow } from '@/lib/use-now';
-import { DurationPicker } from '@/components/pickers';
+import { fmtClockRange, zoneName } from '@/lib/zones';
 import {
   Button,
   confirm,
@@ -94,11 +99,18 @@ function Detail({ label, value }: { label: string; value: string }) {
   );
 }
 
+const PURPOSE: Record<RequestKind, string> = {
+  room: 'Purpose',
+  meeting: 'Topic',
+  rental: 'What it is for',
+  location: 'Reason',
+};
+
 function RequestDetails({ r }: { r: RequestRow }) {
   const c = useColors();
   const profile = useProfile();
   const isOwner = profile.role === 'owner';
-  const state = requestState(r);
+  const state = requestState(r, useNow());
 
   return (
     <>
@@ -111,6 +123,10 @@ function RequestDetails({ r }: { r: RequestRow }) {
           <Text variant="subheadline" color="secondaryLabel" align="center">
             {`From ${r.requester.display_name} (@${r.requester.username})`}
           </Text>
+        ) : !isOwner && r.meeting?.there?.name ? (
+          <Text variant="subheadline" color="secondaryLabel" align="center">
+            {`With ${r.meeting.there.name}`}
+          </Text>
         ) : null}
         <StatusPill label={state.label} tone={state.tone} style={styles.centered} />
       </View>
@@ -121,10 +137,9 @@ function RequestDetails({ r }: { r: RequestRow }) {
       ) : null}
       <ListSection header="Details">
         <KindDetails r={r} />
-        {r.purpose ? (
-          <Detail label={r.kind === 'rental' ? 'What it is for' : r.kind === 'room' ? 'Purpose' : 'Reason'} value={r.purpose} />
-        ) : null}
+        {r.purpose ? <Detail label={PURPOSE[r.kind]} value={r.purpose} /> : null}
       </ListSection>
+      {r.meeting && state.active ? <MeetingLinks r={r} isOwner={isOwner} /> : null}
       <ListSection header="History">
         <ListRow title="Sent" value={fmtDateTime(r.created_at)} />
         {r.decided_at ? (
@@ -143,12 +158,9 @@ function KindDetails({ r }: { r: RequestRow }) {
     return (
       <RowGroup>
         <ListRow title="Room" value={room.room_name} />
-        <Detail label="Asked for" value={`${fmtRange(room.starts_at, room.ends_at)} (${fmtDuration(room.starts_at, room.ends_at)})`} />
+        <Detail label="Asked for" value={fmtRangeAndLength(room.starts_at, room.ends_at)} />
         {room.unlock_from && room.unlock_until ? (
-          <Detail
-            label="Unlocked"
-            value={`${fmtRange(room.unlock_from, room.unlock_until)} (${fmtDuration(room.unlock_from, room.unlock_until)})`}
-          />
+          <Detail label="Unlocked" value={fmtRangeAndLength(room.unlock_from, room.unlock_until)} />
         ) : null}
         {room.visitor_names ? (
           <Detail label="Visitors" value={`${room.visitor_count}: ${room.visitor_names}`} />
@@ -166,6 +178,25 @@ function KindDetails({ r }: { r: RequestRow }) {
       </RowGroup>
     );
   }
+  if (r.kind === 'meeting' && r.meeting) {
+    const meeting = r.meeting;
+    const there = requestElsewhere(r) ? meeting.there : null;
+    return (
+      <RowGroup>
+        <Detail label={there ? 'Your time' : 'When'} value={fmtRangeAndLength(meeting.starts_at, meeting.ends_at)} />
+        {there ? (
+          <Detail
+            label={`${there.name ? `${there.name}'s` : 'Their'} time (${zoneName(there.timezone)})`}
+            value={dayPerLine(fmtClockRange(there.starts_at, there.ends_at))}
+          />
+        ) : null}
+        {meeting.asked_for ? (
+          <Detail label={there ? 'Asked for (your time)' : 'Asked for'} value={fmtDateTime(meeting.asked_for)} />
+        ) : null}
+        {meeting.details ? <Detail label={MEET_BY[meeting.meet_by].details} value={meeting.details} /> : null}
+      </RowGroup>
+    );
+  }
   if (r.kind === 'location' && r.location) {
     const loc = r.location;
     return (
@@ -174,7 +205,7 @@ function KindDetails({ r }: { r: RequestRow }) {
         {loc.access_from && loc.access_until ? (
           <Detail
             label={loc.revoked_at ? 'Could see the location (stopped early)' : 'Can see the location'}
-            value={fmtRange(loc.access_from, loc.access_until)}
+            value={dayPerLine(fmtRange(loc.access_from, loc.access_until))}
           />
         ) : null}
       </RowGroup>
@@ -202,10 +233,25 @@ function KindDetails({ r }: { r: RequestRow }) {
   return null;
 }
 
+// Gets you into the call: by the link in the owner's message, or what the member gave.
+function MeetingLinks({ r, isOwner }: { r: RequestRow; isOwner: boolean }) {
+  const { meet_by, details } = r.meeting!;
+  const link = findLink(r.response) ?? findLink(details);
+  const phone = isOwner && meet_by === 'phone' ? findPhone(details) : null;
+  const open = (url: string) => void Linking.openURL(url).catch(() => toast('No app on this phone can open this.'));
+  if (!link && !phone) return null;
+  return (
+    <ListSection>
+      {link ? <ListRow title="Open Link" icon="videocam-outline" tint onPress={() => open(link)} /> : null}
+      {phone ? <ListRow title={`Call ${details}`} icon="call-outline" tint onPress={() => open(phone)} /> : null}
+    </ListSection>
+  );
+}
+
 function MemberActions({ r }: { r: RequestRow }) {
   const refresh = useRefreshAfterChange();
   const now = useNow();
-  const label = cancelAction(r);
+  const label = cancelAction(r, now);
   const cancel = useMutation({
     mutationFn: () => cancelRequest(r.id),
     onSuccess: () => {
@@ -231,7 +277,7 @@ function MemberActions({ r }: { r: RequestRow }) {
               centered
               disabled={cancel.isPending}
               onPress={async () => {
-                if (await confirm(`${label}?`, 'The owner will see that you cancelled.', label, true)) cancel.mutate();
+                if (await confirm(`${label}?`, 'The owner will see that you cancelled.', label, true, 'Go Back')) cancel.mutate();
               }}
             />
           </ListSection>
@@ -284,6 +330,8 @@ function OwnerActions({ r }: { r: RequestRow }) {
     );
   }
 
+  if (r.status === 'approved' && r.meeting && Date.parse(r.meeting.ends_at) > now) return <MeetingActions r={r} />;
+
   if (r.status === 'approved' && r.kind === 'location' && r.location?.access_until && Date.parse(r.location.access_until) > now) {
     return (
       <ListSection>
@@ -303,15 +351,93 @@ function OwnerActions({ r }: { r: RequestRow }) {
   return null;
 }
 
+function MeetingActions({ r }: { r: RequestRow }) {
+  const refresh = useRefreshAfterChange();
+  const [moving, setMoving] = useState(false);
+  if (moving) return <MoveMeeting r={r} onDone={() => setMoving(false)} />;
+  return (
+    <ListSection>
+      <ListRow title="Change Time" icon="calendar-outline" tint onPress={() => setMoving(true)} />
+      <ListRow
+        title="Cancel Meeting"
+        icon="close-circle-outline"
+        destructive
+        onPress={async () => {
+          const reason = await prompt({
+            title: 'Cancel This Meeting?',
+            message: 'The member gets your reason as a notification.',
+            placeholder: 'Reason',
+            confirmLabel: 'Cancel It',
+            cancelLabel: 'Go Back',
+          });
+          if (reason === null) return;
+          await attempt(() => cancelMeeting(r.id, reason), 'Cancelled. The member has been notified.');
+          void refresh();
+        }}
+      />
+    </ListSection>
+  );
+}
+
+function MoveMeeting({ r, onDone }: { r: RequestRow; onDone: () => void }) {
+  const refresh = useRefreshAfterChange();
+  const now = useNow();
+  const { starts_at, ends_at } = r.meeting!;
+  const [from, setFrom] = useState(() => new Date(starts_at));
+  const [minutes, setMinutes] = useState(() => minutesBetween(starts_at, ends_at));
+  const [message, setMessage] = useState('');
+  const check = useMeetingCheck(r, from, minutes);
+  const overlaps = Boolean(check?.overlaps.length);
+  const moved = from.getTime() !== Date.parse(starts_at) || minutes !== minutesBetween(starts_at, ends_at);
+
+  const move = useMutation({
+    mutationFn: () => approveMeetingRequest(r.id, from, minutes, message, overlaps),
+    onSuccess: async () => {
+      toast('Moved. The member has been notified.');
+      await refresh();
+      onDone();
+    },
+    onError: () => void refresh(), // perhaps something else is at that time by now
+  });
+
+  return (
+    <>
+      <MeetingTime r={r} from={from} minutes={minutes} onFrom={setFrom} onMinutes={setMinutes} check={check} now={now} />
+      <ListSection header="Message">
+        <FieldRow
+          placeholder="Message to the member (optional)"
+          value={message}
+          onChangeText={setMessage}
+          multiline
+          maxLength={2000}
+        />
+      </ListSection>
+      <FormError error={move.error} />
+      <Button
+        title={overlaps ? 'Move Anyway' : 'Move Meeting'}
+        icon="checkmark"
+        onPress={() => move.mutate()}
+        loading={move.isPending}
+        disabled={!moved || from.getTime() <= now}
+        style={styles.button}
+      />
+      <Button title="Keep the Time" variant="plain" onPress={onDone} disabled={move.isPending} />
+    </>
+  );
+}
+
 function DecisionPanel({ r }: { r: RequestRow }) {
   const refresh = useRefreshAfterChange();
   const [decision, setDecision] = useState<'approve' | 'reject'>('approve');
   const [message, setMessage] = useState('');
   const [reason, setReason] = useState('');
-  const [from, setFrom] = useState(() => new Date(r.room?.starts_at ?? Date.now()));
+  const [from, setFrom] = useState(() => new Date(r.room?.starts_at ?? r.meeting?.starts_at ?? Date.now()));
   const [until, setUntil] = useState(() => new Date(r.room?.ends_at ?? Date.now()));
-  const [minutes, setMinutes] = useState(r.location?.requested_minutes ?? 60);
+  const [minutes, setMinutes] = useState(
+    r.meeting ? minutesBetween(r.meeting.starts_at, r.meeting.ends_at) : (r.location?.requested_minutes ?? 60),
+  );
   const now = useNow();
+  const meetingCheck = useMeetingCheck(r, from, minutes);
 
   const roomId = r.kind === 'room' ? (r.room?.room_id ?? null) : null;
   const conflicts = useScreenQuery({
@@ -328,11 +454,13 @@ function DecisionPanel({ r }: { r: RequestRow }) {
 
   const overlapping = conflicts.data ?? [];
   const shortage = rental && (!rental.item_id || (availability.data !== undefined && availability.data < rental.quantity));
-  const needsForce = overlapping.length > 0 || Boolean(shortage);
+  const doubleBooked = Boolean(meetingCheck?.overlaps.length);
+  const needsForce = overlapping.length > 0 || Boolean(shortage) || doubleBooked;
 
   const approve = useMutation({
     mutationFn: async () => {
       if (r.kind === 'room') return approveRoomRequest(r.id, from, until, message, overlapping.length > 0);
+      if (r.kind === 'meeting') return approveMeetingRequest(r.id, from, minutes, message, doubleBooked);
       if (r.kind === 'location') return approveLocationRequest(r.id, minutes, message);
       return approveRentalRequest(r.id, message, Boolean(shortage));
     },
@@ -340,6 +468,7 @@ function DecisionPanel({ r }: { r: RequestRow }) {
       toast('Approved. The member has been notified.');
       return refresh();
     },
+    onError: () => void refresh(), // shows what is in the way
   });
   const reject = useMutation({
     mutationFn: () => rejectRequest(r.id, reason),
@@ -347,13 +476,18 @@ function DecisionPanel({ r }: { r: RequestRow }) {
       toast('Declined. The member has been notified.');
       return refresh();
     },
+    onError: () => void refresh(),
   });
 
   const onApprove = async () => {
     if (needsForce) {
       const ok = await confirm(
         'Approve Anyway?',
-        overlapping.length ? 'This visit overlaps other approved visits.' : 'Not enough of this item is free for those dates.',
+        doubleBooked
+          ? 'This meeting overlaps other approved meetings.'
+          : overlapping.length
+            ? 'This visit overlaps other approved visits.'
+            : 'Not enough of this item is free for those dates.',
         'Approve',
       );
       if (!ok) return;
@@ -395,6 +529,17 @@ function DecisionPanel({ r }: { r: RequestRow }) {
               ) : null}
             </>
           ) : null}
+          {r.kind === 'meeting' ? (
+            <MeetingTime
+              r={r}
+              from={from}
+              minutes={minutes}
+              onFrom={setFrom}
+              onMinutes={setMinutes}
+              check={meetingCheck}
+              now={now}
+            />
+          ) : null}
           {r.kind === 'location' ? (
             <ListSection
               header="They Can See Your Location"
@@ -430,7 +575,7 @@ function DecisionPanel({ r }: { r: RequestRow }) {
             icon="checkmark"
             onPress={() => void onApprove()}
             loading={approve.isPending}
-            disabled={r.kind === 'room' && until <= from}
+            disabled={(r.kind === 'room' && until <= from) || (r.kind === 'meeting' && from.getTime() <= now)}
             style={styles.button}
           />
         </>

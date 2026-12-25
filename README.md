@@ -16,6 +16,10 @@ The owner gives out accounts. People with an account (members) can:
    decides who sees it and for how long.
 4. **Borrow items.** Members browse a list of items, apply for one with dates and a purpose, and
    agree to its rules. The owner approves or declines, then marks it picked up and returned.
+5. **Book a meeting with the owner.** Members see when the owner has time, pick a free time and say
+   whether to meet in person, by phone or by video. The owner approves it, chooses another time, or
+   declines it with a reason. People in different time zones each see their own time, with the other
+   person's next to it.
 
 Each account can be signed in on **one phone at a time**. Signing in on a new phone signs the old
 one out.
@@ -99,7 +103,8 @@ select cron.schedule('pizzicato-reminders', '*/15 * * * *', 'select public.run_r
 ```
 
 The reminders tell members in the hour before an approved visit starts and when a borrowed item
-is due back soon. When an item is overdue, they tell both the member and you.
+is due back soon. In the hour before a meeting, and when an item is overdue, they tell both the
+member and you.
 
 ### 4. Create your owner account
 
@@ -203,8 +208,34 @@ key, put the `PIZZICATO_KEYSTORE` (absolute path), `PIZZICATO_KEYSTORE_PASSWORD`
 
 The app runs on Android 7 and newer. Send the APK file to each phone, for example through a cloud
 drive or a chat app, and open it there. Android asks once to allow installing apps from that
-source. It may also warn that the app is from an unknown developer; choose to install anyway. To
-update later, install the new APK the same way. The app keeps its data and stays signed in.
+source. It may also warn that the app is from an unknown developer; choose to install anyway.
+
+## Update to a new version
+
+There is no app store, so you send new APKs yourself. Update the server first: a new app may need
+something that the old server does not have, and then says that the server is older than the app.
+
+From the repository folder, get the newest code and put it on the server. Both `supabase` commands
+do nothing if the server is up to date already:
+
+```bash
+git pull
+```
+
+```bash
+npm install
+```
+
+```bash
+npx supabase db push
+```
+
+```bash
+npx supabase functions deploy admin-accounts --no-verify-jwt
+```
+
+Then build the APK again (step 6) and install it over the old one, first on your phone, then on the
+others. The app keeps its data and stays signed in.
 
 ## Using Pizzicato
 
@@ -212,8 +243,8 @@ update later, install the new APK the same way. The app keeps its data and stays
 
 1. Sign in with your owner username and password.
 2. **People**, then the person button at the top: choose a username, keep or change the suggested
-   password, and switch on what the person may use (Rooms, Rentals, Files, Location). The app shows
-   the username and password once, ready to copy and send.
+   password, and switch on what the person may use (Rooms, Meetings, Rentals, Files, Location). The
+   app shows the username and password once, ready to copy and send.
 3. **Rooms** and **Items**: the **+** button at the top adds a room, or an item with an optional
    photo, quantity and rules. In **Files**, **+** adds folders and uploads files, and the **•••**
    button next to a file or folder shares it.
@@ -221,10 +252,31 @@ update later, install the new APK the same way. The app keeps its data and stays
    it after you approve their request, or after you share it with them yourself (**Share**), and
    only for the time you choose. **Stop**, next to each person under **Who Can See It**, ends it
    early.
+5. **Requests > Meetings > Set Meeting Hours**: the days and times at which members can meet you, the
+   longest meeting, how long before they must ask, and days off.
 
 New requests appear under **Requests > To decide**. Open one to approve it, with a message, or to
-decline it, with a reason. Pizzicato warns you if a room is already booked for that time, or if
-not enough items are free, and asks before approving anyway.
+decline it, with a reason. Pizzicato warns you if a room is already booked for that time, if you
+already have a meeting then, or if not enough items are free, and asks before approving anyway.
+
+### Meetings and time zones
+
+Members see your free times for the next 60 days. A time that someone has asked for, or that is
+booked, is no longer offered, without saying who has it. When you answer, you can change the time or
+the length before you approve. You can still move an approved meeting (**Change Time**) or call it off
+(**Cancel Meeting**), and the member is told.
+
+Nobody has to work out the time difference:
+
+- Everyone sees all times on their own phone's clock, in the app and in notifications. A meeting also
+  shows the other person's time if their clock says something else, such as "23:00 in Tokyo", with the
+  weekday if it is another day there.
+- Your meeting hours stay on the clock on which you set them. 9:00 stays 9:00 when daylight saving
+  starts or ends. While you set the hours, the app shows what they are for members elsewhere.
+- When you travel, the app follows your phone to the new time zone, but your meeting hours stay as they
+  were at home. The Meetings page tells you so, and **Change Hours** can move them to where you are.
+- When a phone changes its time zone while the app is open, the app starts again by itself, so that no
+  time on the screen is out of date.
 
 ### Accounts
 
@@ -271,6 +323,10 @@ the phone saves battery, for example while it lies unused for hours. Some phone 
 the background altogether. If news never comes on such a phone while the app is closed, open
 Pizzicato's page in the phone's app settings and set its battery use to **Unrestricted**.
 
+A tap on a notification opens the request it is about. Newer versions of Android put several of them
+into one bundle, and a tap on the bundle only opens the app. Open the bundle with its arrow first to
+tap one of them.
+
 Notifications are created on the phone itself, so no push service or extra account is involved. Every
 notification is also listed under the bell button at the top of each tab.
 
@@ -281,8 +337,8 @@ notification is also listed under the bell button at the top of each tab.
 - **Inactivity**: Supabase pauses free projects that go unused for about a week. If that happens,
   open the project in the dashboard and restore it; nothing is lost. Until then the app says that
   the server is not answering, and phones stay signed in.
-- **Updates**: there is no app store, so you send new APKs yourself. If a new version added files to
-  `supabase/migrations/`, run `npx supabase db push` first.
+- **Updates**: there is no app store, so you
+  [update the server and send new APKs yourself](#update-to-a-new-version).
 
 Check [supabase.com/pricing](https://supabase.com/pricing) for the current Free plan limits.
 
@@ -291,10 +347,10 @@ Check [supabase.com/pricing](https://supabase.com/pricing) for the current Free 
 | Folder | What is in it |
 | --- | --- |
 | `app/src/app` | The screens (Expo Router: every file is a screen; `_layout.tsx` files hold the navigation) |
-| `app/src/lib` | Sign-in and the one-phone rule (`session.tsx`), server calls (`api.ts`), what is kept on the phone (`last-visit.ts`, `photo-cache.ts`), files, notifications |
+| `app/src/lib` | Sign-in and the one-phone rule (`session.tsx`), server calls (`api.ts`), what is kept on the phone (`last-visit.ts`, `photo-cache.ts`), time zones (`zones.ts`, `zone-watch.ts`), files, notifications |
 | `app/src/ui` | The iOS-style design kit: colors and type, lists, buttons, switches, date and time pickers, alerts, sheets, the tab bar |
 | `app/src/components` | Shared pieces of the screens |
-| `app/modules` | The app's own Android code: `app-icon` changes the icon on the home screen (the images are there too), `background-check` has Android start the app every 15 minutes or so to look for news while it is closed, `dark-mode` keeps the colors right after a change of Android's text size, `open-file` opens a shared file in another app even when Android has lost track of which apps there are, `splash-end` keeps the app in its place after a slow start |
+| `app/modules` | The app's own Android code: `app-icon` changes the icon on the home screen (the images are there too), `background-check` has Android start the app every 15 minutes or so to look for news while it is closed, `dark-mode` keeps the colors right after a change of Android's text size, `open-file` opens a shared file in another app even when Android has lost track of which apps there are, `splash-end` keeps the app in its place after a slow start, `time-zone` says where the phone is without slowing the start down |
 | `design/icons` | The paintings of the icons, as Python scripts. `python3 design/icons/make.py` makes every image again; it needs numpy and Pillow |
 | `supabase/migrations` | The whole database: tables, security rules and functions |
 | `supabase/functions/admin-accounts` | The server function for creating and removing accounts |
@@ -327,20 +383,23 @@ repository folder runs the browser test. It needs [Playwright](https://playwrigh
 Chromium installed.
 
 What a browser cannot show is tested on Android 7, 8, 10, 13 and 16: the phone's own file and photo
-pickers, GPS, notifications while the app is closed, the icon on the home screen, and more. On
-GitHub, open **Actions > Android test > Run workflow**. Most of it takes about half an hour, and its
-pictures are under the run's **Artifacts**. Two of the phones only wait for the background check that
-Android starts by itself, which can take an hour.
+pickers, GPS, notifications while the app is closed, a phone that moves to another time zone, the
+icon on the home screen, and more. On GitHub, open **Actions > Android test > Run workflow**. Most of
+it takes about half an hour, and its pictures are under the run's **Artifacts**. Two of the phones
+only wait for the background check that Android starts by itself, which can take an hour.
 
 ### Security notes
 
 - The database's security rules decide who can see and do what. The app only shows it. Members see
-  only their own requests, the files shared with them, and the owner's location while they are
-  allowed to.
+  only their own requests, the files shared with them, the owner's free times for meetings, and the
+  owner's location while they are allowed to.
+- Each phone tells the server its time zone. The owner sees it on the person's page. Members see only
+  the time zone of the owner's meeting hours, so they cannot tell from it that the owner travels.
 - Members change data only through server-side functions that check every input. The owner edits
   rooms, items and folders directly, under the same security rules.
 - Decisions and sensitive actions are written to an audit log (the `audit_log` table): approvals,
-  sharing, each time someone views your location, sign-ins and account changes.
+  moved and cancelled meetings, sharing, each time someone views your location, sign-ins and account
+  changes.
 - A signed-out or replaced phone keeps no access, even while its old sign-in token has not
   expired.
 - Each phone keeps the sign-in, the main lists, item photos it has shown and files that were opened,

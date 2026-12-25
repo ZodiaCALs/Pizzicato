@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import * as Application from 'expo-application';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -6,14 +5,15 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { AppIconImage } from '@/components/AppIconImage';
 import { Avatar } from '@/components/Avatar';
 import { featureText } from '@/lib/account-text';
-import { getAppSettings, keys } from '@/lib/api';
 import { DESIGNS } from '@/lib/app-icons';
 import { SUPABASE_URL } from '@/lib/config';
 import { getDeviceName } from '@/lib/device';
 import { setupNotifications } from '@/lib/notify';
 import { openScreen } from '@/lib/open-screen';
+import { phoneZone } from '@/lib/phone-zone';
 import { useProfile, useSession } from '@/lib/session';
 import { useAppIcon } from '@/lib/use-app-icon';
+import { zoneName } from '@/lib/zones';
 import { confirm, ListRow, ListSection, Screen, Text, toast, useColors } from '@/ui';
 
 export default function SettingsScreen() {
@@ -23,7 +23,7 @@ export default function SettingsScreen() {
   const [signingOut, setSigningOut] = useState(false);
   const [icon] = useAppIcon();
   const isOwner = profile.role === 'owner';
-  const settings = useQuery({ queryKey: keys.settings, queryFn: getAppSettings, enabled: isOwner });
+  const zone = phoneZone();
   const server = SUPABASE_URL.replace(/^https?:\/\//, '');
 
   return (
@@ -40,7 +40,7 @@ export default function SettingsScreen() {
         </View>
         <ListRow
           title={isOwner ? 'You manage everything' : 'You can use'}
-          subtitle={isOwner ? 'Accounts, rooms, items, files and your location.' : featureText(profile)}
+          subtitle={isOwner ? 'Accounts, rooms, meetings, items, files and your location.' : featureText(profile)}
           icon={isOwner ? 'ribbon-outline' : 'shield-checkmark-outline'}
           iconColor={isOwner ? c.orange : c.blue}
         />
@@ -72,9 +72,9 @@ export default function SettingsScreen() {
         ) : null}
       </ListSection>
 
-      {isOwner ? (
-        <ListSection footer="Times in notification texts use this time zone, taken from this phone when you sign in.">
-          <ListRow title="Time Zone" value={settings.data?.timezone ?? '…'} icon="time-outline" iconColor={c.indigo} />
+      {zone ? (
+        <ListSection footer="All times you see, also in notifications, are on this phone's clock. Meetings show the other person's time too.">
+          <ListRow title="Time Zone" value={zoneName(zone)} icon="time-outline" iconColor={c.indigo} />
         </ListSection>
       ) : null}
 

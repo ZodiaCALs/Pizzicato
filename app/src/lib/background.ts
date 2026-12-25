@@ -6,6 +6,7 @@ import * as TaskManager from 'expo-task-manager';
 import backgroundCheck from '../../modules/background-check';
 
 import { showNewNotifications } from './notify';
+import { reportMove } from './register-device';
 
 const CHECK_TASK = 'pizzicato-check-updates';
 
@@ -14,6 +15,7 @@ TaskManager.defineTask(CHECK_TASK, async () => {
   for (const pause of [5_000, 20_000, 0]) {
     try {
       await showNewNotifications();
+      await reportMove();
       return;
     } catch {
       if (pause) await new Promise((resolve) => setTimeout(resolve, pause));

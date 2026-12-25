@@ -11,8 +11,10 @@ const MAIN_LISTS = new Set(
     keys.myRequests,
     keys.inbox('pending'),
     keys.active('room'),
+    keys.active('meeting'),
     keys.active('rental'),
     keys.active('location'),
+    keys.meetingSettings,
     keys.rooms,
     keys.items,
     keys.folder(null),
@@ -35,6 +37,18 @@ export function packLists(client: QueryClient): PackedList[] {
     .getAll()
     .filter((query) => query.state.data !== undefined && MAIN_LISTS.has(query.queryHash))
     .map((query) => ({ key: query.queryKey, data: query.state.data }));
+}
+
+// Loads the main lists again that have changed while another page was in front, so that
+// the next start has them as they are now. Returns whether there were any.
+export async function refreshLists(client: QueryClient): Promise<boolean> {
+  const outdated = client.getQueryCache().findAll({
+    // Without a function, it is a list from the last start that nobody has looked at since.
+    predicate: ({ queryHash, state, options }) =>
+      MAIN_LISTS.has(queryHash) && state.isInvalidated && Boolean(options.queryFn),
+  });
+  await Promise.all(outdated.map(({ queryKey }) => client.refetchQueries({ queryKey, exact: true })));
+  return outdated.length > 0;
 }
 
 // Puts the lists back as outdated: each is loaded again when it is shown.

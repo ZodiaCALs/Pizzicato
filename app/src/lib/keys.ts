@@ -11,6 +11,10 @@ export const keys = {
   active: (kind: RequestKind) => ['requests', 'active', kind] as const,
   memberRequests: (userId: string) => ['requests', 'member', userId] as const,
   conflicts: (requestId: string, from: string, until: string) => ['requests', 'conflicts', requestId, from, until] as const,
+  meetingTimes: (minutes: number) => ['requests', 'meeting-times', minutes] as const,
+  meetingCheck: (requestId: string, from: string, minutes: number) =>
+    ['requests', 'meeting-check', requestId, from, minutes] as const,
+  meetingSettings: ['meeting-settings'] as const,
   rooms: ['rooms'] as const,
   room: (id: string) => ['rooms', id] as const,
   busy: (roomId: string, from: string, until: string) => ['rooms', 'busy', roomId, from, until] as const,
@@ -29,7 +33,7 @@ export const keys = {
   places: ['places'] as const,
   accounts: ['accounts'] as const,
   account: (id: string) => ['accounts', id] as const,
+  memberClocks: (timezone: string) => ['accounts', 'clocks', timezone] as const,
   notifications: ['notifications'] as const,
   unread: ['notifications', 'unread'] as const,
-  settings: ['settings'] as const,
 };

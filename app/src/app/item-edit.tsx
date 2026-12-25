@@ -5,6 +5,7 @@ import { Image, StyleSheet, View } from 'react-native';
 
 import { ItemPhoto } from '@/components/ItemPhoto';
 import { deleteItem, getItem, keys, removeItemPhoto, saveItem, setItemPhoto } from '@/lib/api';
+import { sayError } from '@/lib/attempt';
 import { AppError, errorMessage } from '@/lib/errors';
 import { pickItemPhoto, type PickedPhoto } from '@/lib/photo-picker';
 import { fromLists, useScreenQuery } from '@/lib/query';
@@ -63,8 +64,8 @@ function ItemForm({ item }: { item: Item | null }) {
   const done = (message: string) => {
     void queryClient.invalidateQueries({ queryKey: keys.items });
     toast(message);
-    router.back();
   };
+  const leave = { onSuccess: () => router.back() }; // unless closed meanwhile
 
   const save = useMutation({
     mutationFn: async () => {
@@ -74,6 +75,7 @@ function ItemForm({ item }: { item: Item | null }) {
       else if (photo) await setItemPhoto(id, photo);
     },
     onSuccess: () => done(item ? 'Item saved' : 'Item added'),
+    onError: sayError,
   });
   const remove = useMutation({
     mutationFn: () => deleteItem(item?.id ?? ''),
@@ -95,7 +97,9 @@ function ItemForm({ item }: { item: Item | null }) {
     <Screen
       title={item ? 'Edit Item' : 'New Item'}
       modal
-      headerRight={<HeaderTextButton title="Save" prominent loading={save.isPending} onPress={() => save.mutate()} />}
+      headerRight={
+        <HeaderTextButton title="Save" prominent loading={save.isPending} onPress={() => save.mutate(undefined, leave)} />
+      }
     >
       {hasPhoto ? (
         <View style={styles.photoWrap}>
@@ -136,7 +140,7 @@ function ItemForm({ item }: { item: Item | null }) {
             destructive
             centered
             onPress={async () => {
-              if (await confirm('Delete Item?', 'This cannot be undone.', 'Delete', true)) remove.mutate();
+              if (await confirm('Delete Item?', 'This cannot be undone.', 'Delete', true)) remove.mutate(undefined, leave);
             }}
           />
         </ListSection>

@@ -7,8 +7,8 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.util.Log
-import com.facebook.react.ReactApplication
-import com.facebook.react.common.LifecycleState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import expo.modules.interfaces.taskManager.TaskServiceProviderHelper
 
 /**
@@ -20,8 +20,9 @@ import expo.modules.interfaces.taskManager.TaskServiceProviderHelper
  */
 class CheckService : JobService() {
   override fun onStartJob(params: JobParameters): Boolean {
-    // An open app looks for news itself.
-    if ((application as ReactApplication).reactHost?.lifecycleState == LifecycleState.RESUMED) return false
+    // An open app looks for news itself. Not for React Native to say: when its JavaScript starts
+    // again, it takes the app for open, even if the person has left it by then.
+    if (ProcessLifecycleOwner.get().lifecycle.currentState == Lifecycle.State.RESUMED) return false
     val check = TaskServiceProviderHelper.getTaskServiceImpl(applicationContext)
       ?.getTaskConsumers(packageName)?.firstNotNullOfOrNull { it as? CheckTask }
     return check != null && check.start { jobFinished(params, false) }

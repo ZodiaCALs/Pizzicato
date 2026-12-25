@@ -24,7 +24,20 @@ async function waiting(username: string) {
     .limit(1)
     .single();
   if (error) throw new Error(`nothing is waiting: ${error.message}`);
-  return data as { id: string; kind: "room" | "location" | "rental" };
+  return data as { id: string; kind: "room" | "location" | "rental" | "meeting" };
+}
+
+async function meetingOf(username: string) {
+  const { data, error } = await admin
+    .from("requests")
+    .select("id, meeting:meeting_requests!inner(starts_at, ends_at)")
+    .eq("requester_id", await idOf("profiles", "username", username))
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .single();
+  if (error) throw new Error(`no meeting: ${error.message}`);
+  const meeting = [data.meeting].flat()[0] as { starts_at: string; ends_at: string };
+  return { id: data.id as string, ...meeting };
 }
 
 const things: Record<string, (...details: string[]) => Promise<unknown>> = {
@@ -46,7 +59,7 @@ const things: Record<string, (...details: string[]) => Promise<unknown>> = {
       username,
       password: passwordOf(username),
       display_name: name,
-      features: ["rooms", "files", "location", "rentals"],
+      features: ["rooms", "meetings", "files", "location", "rentals"],
     });
     if (status >= 300) throw new Error(`${status} ${JSON.stringify(body)}`);
   },
@@ -78,6 +91,26 @@ const things: Record<string, (...details: string[]) => Promise<unknown>> = {
   async declines(username, reason) {
     const { id } = await waiting(username);
     await rpc(await as("owner"), "reject_request", { p_request_id: id, p_reason: reason });
+  },
+
+  // Moves the approved meeting of a member, by some minutes.
+  async moves(username, minutes) {
+    const { id, starts_at } = await meetingOf(username);
+    await rpc(await as("owner"), "approve_meeting_request", {
+      p_request_id: id,
+      p_starts_at: new Date(Date.parse(starts_at) + Number(minutes) * 60_000).toISOString(),
+    });
+  },
+
+  async meeting(username) {
+    return meetingOf(username);
+  },
+
+  // The time zone that a person's phone has reported.
+  async zone(username) {
+    const { data, error } = await admin.from("profiles").select("timezone").eq("username", username).single();
+    if (error) throw error;
+    return data.timezone;
   },
 
   async shares(path, type, username) {

@@ -25,6 +25,7 @@ export function Avatar({ name, size = 40, dimmed }: { name: string; size?: numbe
         variant={size >= 72 ? 'largeTitle' : size >= 44 ? 'headline' : 'subheadline'}
         weight="semibold"
         color="#FFFFFF"
+        maxFontSizeMultiplier={1}
         style={size >= 72 ? { fontSize: size * 0.4, lineHeight: size * 0.5 } : undefined}
       >
         {initials(name)}

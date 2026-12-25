@@ -8,6 +8,7 @@ import { keys, listAccounts, listFileViews, listGrants, revokeGrant, shareWith }
 import { attempt } from '@/lib/attempt';
 import { addMinutes, fmtAgo, fmtDateTime, nextFullHour } from '@/lib/format';
 import { useScreenQuery } from '@/lib/query';
+import { useNow } from '@/lib/use-now';
 import {
   Button,
   confirm,
@@ -33,6 +34,7 @@ const ENDS: { value: Ends; label: string; minutes?: number }[] = [
 
 export default function ShareScreen() {
   const c = useColors();
+  const now = useNow();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ folderId?: string; fileId?: string; name?: string }>();
   const target = params.folderId ? { folderId: params.folderId } : { fileId: params.fileId ?? '' };
@@ -83,7 +85,7 @@ export default function ShareScreen() {
             {list.length ? (
               list.map((g) => {
                 const who = g.user?.display_name ?? 'Member';
-                const expired = g.expires_at !== null && Date.parse(g.expires_at) <= Date.now();
+                const expired = g.expires_at !== null && Date.parse(g.expires_at) <= now;
                 return (
                   <ListRow
                     key={g.id}
@@ -115,7 +117,7 @@ export default function ShareScreen() {
         {(list) => {
           // People who still have access are listed above, not offered again.
           const current = new Set(
-            (grants.data ?? []).filter((g) => g.expires_at === null || Date.parse(g.expires_at) > Date.now()).map((g) => g.user_id),
+            (grants.data ?? []).filter((g) => g.expires_at === null || Date.parse(g.expires_at) > now).map((g) => g.user_id),
           );
           const offered = list.filter((m) => m.role === 'member' && !current.has(m.id));
           return (
@@ -149,7 +151,7 @@ export default function ShareScreen() {
           {(list) => (
             <ListSection header="Opened By">
               {list.length ? (
-                list.map((v, i) => <ListRow key={i} title={v.name} value={fmtAgo(v.viewed_at)} icon="eye" iconColor={c.indigo} />)
+                list.map((v, i) => <ListRow key={i} title={v.name} value={fmtAgo(v.viewed_at, now)} icon="eye" iconColor={c.indigo} />)
               ) : (
                 <ListRow title="Nobody has opened it yet." disabled />
               )}

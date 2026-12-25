@@ -11,10 +11,10 @@ import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { rpc, withRetry } from './api';
+import { withRetry } from './api';
 import { stopBackgroundChecks } from './background';
+import { refreshLists } from './cached';
 import { normalizeUsername, USERNAME_PATTERN, usernameToEmail } from './config';
-import { getDeviceId, getDeviceName } from './device';
 import { AppError, errorMessage, NETWORK_MESSAGE, toAppError } from './errors';
 import { clearFileCache } from './files';
 import { clearWatermark, resetWatermark } from './inbox-sync';
@@ -22,6 +22,7 @@ import { forgetVisit, saveVisit, takeVisit } from './last-visit';
 import { clearShownNotifications } from './notify';
 import { clearPhotoCache } from './photo-cache';
 import { queryClient } from './query';
+import { registerDevice } from './register-device';
 import { forgetSignIn, supabase } from './supabase';
 import type { Profile } from './types';
 
@@ -40,6 +41,8 @@ interface SessionValue {
   signOut(): Promise<void>;
   retry(): void;
   checkNow(): void;
+  // Saves what is on the screen for the next start.
+  keep(): void;
 }
 
 const REPLACED = 'Your account was signed in on another phone, so you were signed out here.';
@@ -61,21 +64,6 @@ const NOTICES: Record<string, string> = {
   not_signed_in: ENDED,
   session_expired: 'Your session ended. Please sign in again.',
 };
-
-function timezone(): string | null {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
-  } catch {
-    return null;
-  }
-}
-
-const registerDevice = async () =>
-  rpc<Profile>('register_device', {
-    p_device_id: await getDeviceId(),
-    p_device_name: getDeviceName(),
-    p_timezone: timezone(),
-  });
 
 async function clearLocalData(): Promise<void> {
   queryClient.clear();
@@ -102,6 +90,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Counts sign-outs: an answer that arrives after one is too late to matter.
   const endsRef = useRef(0);
   const offlineRef = useRef(false);
+  // The server has not heard from this phone since the app was opened, so it may not know that it has moved.
+  const unknownRef = useRef(false);
 
   const show = useCallback((next: SessionState) => {
     stateRef.current = next;
@@ -165,8 +155,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const ends = endsRef.current;
     try {
       const next = await withRetry(registerDevice);
+      unknownRef.current = false;
       if (endsRef.current === ends) signedIn(next);
     } catch (e) {
+      unknownRef.current = true;
       if (endsRef.current === ends) await failed(toAppError(e));
     }
   }, [failed, signedIn]);
@@ -204,6 +196,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const check = useCallback(async () => {
     if (stateRef.current.status !== 'signed_in' || endingRef.current) return;
+    if (unknownRef.current) return register();
     const ends = endsRef.current;
     const { data, error, status } = await supabase.rpc('whoami');
     if (endsRef.current !== ends) return;
@@ -234,14 +227,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [state.status, check, load]);
 
-  // Keep what is on the screen for the next start.
+  const keep = useCallback(() => {
+    const now = stateRef.current;
+    if (now.status === 'signed_in' && !endingRef.current) saveVisit(now.profile);
+  }, []);
+
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {
-      const now = stateRef.current;
-      if (next !== 'active' && now.status === 'signed_in' && !endingRef.current) saveVisit(now.profile);
+      if (next === 'active') return;
+      keep();
+      void refreshLists(queryClient).then((changed) => changed && keep());
     });
     return () => subscription.remove();
-  }, []);
+  }, [keep]);
 
   const signIn = useCallback(
     async (username: string, password: string) => {
@@ -276,6 +274,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       void load();
     },
     checkNow: () => void check(),
+    keep,
   };
 
   return <SessionContext value={value}>{children}</SessionContext>;

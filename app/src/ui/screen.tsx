@@ -106,7 +106,6 @@ export function Screen({
     outputRange: [0, 1],
     extrapolate: 'clamp',
   });
-  const side = Math.max(sides.left, sides.right);
   const measure = (key: 'left' | 'right') => (e: LayoutChangeEvent) => {
     const w = Math.ceil(e.nativeEvent.layout.width);
     setSides((s) => (s[key] === w ? s : { ...s, [key]: w }));
@@ -118,11 +117,24 @@ export function Screen({
         {smallTitle ? (
           <Animated.View
             pointerEvents="none"
-            style={[styles.titleWrap, { paddingHorizontal: side + 20, opacity: titleOpacity }]}
+            style={[
+              styles.titleWrap,
+              { paddingLeft: sides.left + 20, paddingRight: sides.right + 20, opacity: titleOpacity },
+            ]}
           >
-            <Text variant="headline" numberOfLines={1} accessibilityRole="header">
+            {/* These keep the title in the middle of the bar. They give way to one that is too long for that. */}
+            <View style={[styles.balance, { width: Math.max(0, sides.right - sides.left) }]} />
+            {/* Next to Cancel, only a title of normal size has room. */}
+            <Text
+              variant="headline"
+              numberOfLines={1}
+              maxFontSizeMultiplier={modal ? 1 : 1.6}
+              accessibilityRole="header"
+              style={styles.title}
+            >
               {smallTitle}
             </Text>
+            <View style={[styles.balance, { width: Math.max(0, sides.left - sides.right) }]} />
           </Animated.View>
         ) : null}
         <View style={styles.side} onLayout={measure('left')}>
@@ -229,7 +241,7 @@ export function HeaderButton({
       ]}
     >
       <Icon name={icon} size={icon === 'chevron-back' ? 24 : 21} color={prominent ? c.onTint : c.label} />
-      {badge ? <Badge count={badge} /> : null}
+      {badge ? <Badge count={badge} style={styles.buttonBadge} /> : null}
     </Pressable>
   );
 }
@@ -252,7 +264,7 @@ export function HeaderButtonGroup({
           style={({ pressed }) => [styles.groupButton, { opacity: pressed ? 0.5 : 1 }]}
         >
           <Icon name={b.icon} size={21} color={c.label} />
-          {b.badge ? <Badge count={b.badge} /> : null}
+          {b.badge ? <Badge count={b.badge} style={styles.buttonBadge} /> : null}
         </Pressable>
       ))}
     </View>
@@ -298,6 +310,7 @@ export function HeaderTextButton({
         weight={prominent ? 'semibold' : 'medium'}
         color={off ? c.tertiaryLabel : prominent ? c.onTint : c.label}
         numberOfLines={1}
+        maxFontSizeMultiplier={1.1}
       >
         {loading ? `${title}…` : title}
       </Text>
@@ -305,11 +318,11 @@ export function HeaderTextButton({
   );
 }
 
-export function Badge({ count }: { count: number }) {
+export function Badge({ count, style }: { count: number; style: StyleProp<ViewStyle> }) {
   const c = useColors();
   return (
-    <View pointerEvents="none" style={[styles.badge, { backgroundColor: c.red, borderColor: c.background }]}>
-      <Text variant="caption2" weight="bold" color="#FFFFFF" tabular>
+    <View pointerEvents="none" style={[styles.badge, { backgroundColor: c.red, borderColor: c.background }, style]}>
+      <Text variant="caption2" weight="bold" color="#FFFFFF" tabular maxFontSizeMultiplier={1}>
         {count > 99 ? '99+' : String(count)}
       </Text>
     </View>
@@ -321,7 +334,9 @@ const styles = StyleSheet.create({
   grow: { flexGrow: 1 },
   bar: { height: BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 },
   side: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  titleWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  titleWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center' },
+  balance: { flexShrink: 1 },
+  title: { flexGrow: 1, flexShrink: 0, maxWidth: '100%', textAlign: 'center' },
   edge: { height: StyleSheet.hairlineWidth },
   large: { paddingHorizontal: 20, paddingTop: 2, paddingBottom: 4 },
   outdated: { marginHorizontal: 16, marginTop: 12 },
@@ -353,10 +368,9 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     boxShadow: '0 2px 10px rgba(0,0,0,0.08)',
   },
+  buttonBadge: { top: 3, right: 3 },
   badge: {
     position: 'absolute',
-    top: 3,
-    right: 3,
     minWidth: 18,
     height: 18,
     borderRadius: 9,

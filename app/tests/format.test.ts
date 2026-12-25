@@ -9,6 +9,7 @@ import {
   fmtDay,
   fmtMinutes,
   fmtRange,
+  fmtRangeAndLength,
   fmtTimeLeft,
   nextFullHour,
   overlaps,
@@ -33,6 +34,15 @@ describe('dates', () => {
     assert.equal(
       fmtRange(new Date(2026, 11, 24, 22, 0), new Date(2026, 11, 25, 1, 0), now),
       'Thu 24 Dec, 22:00 – Fri 25 Dec, 01:00',
+    );
+  });
+
+  it('gives each day of a range its own line, and says how long it is', () => {
+    const [evening, year] = [new Date(2026, 11, 24, 23, 30), new Date().getFullYear() === 2026 ? '' : ' 2026'];
+    assert.equal(fmtRangeAndLength(evening, addMinutes(evening, 25)), `Thu 24 Dec${year}, 23:30–23:55 (25\u00a0min)`);
+    assert.equal(
+      fmtRangeAndLength(evening, addMinutes(evening, 90)),
+      `Thu 24 Dec${year}, 23:30 –\nFri 25 Dec${year}, 01:00 (1\u00a0h\u00a030\u00a0min)`,
     );
   });
 

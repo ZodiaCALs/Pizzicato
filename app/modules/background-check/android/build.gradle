@@ -15,5 +15,5 @@ android {
 }
 
 dependencies {
-  implementation 'com.facebook.react:react-android'
+  implementation 'androidx.lifecycle:lifecycle-process:2.9.3' // as in expo-notifications
 }

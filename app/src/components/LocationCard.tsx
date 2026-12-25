@@ -4,11 +4,13 @@ import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { fmtAgo } from '@/lib/format';
 import { fmtCoordinates, mapsUrl } from '@/lib/places';
 import type { SharedLocation } from '@/lib/types';
+import { useNow } from '@/lib/use-now';
 import { IconTile, ListRow, ListSection, RowSeparator, Text, toast, useColors } from '@/ui';
 
 // A shared place as a list section, with rows to open it in maps or copy it.
 export function LocationCard({ location, header, footer }: { location: SharedLocation; header?: string; footer?: string }) {
   const c = useColors();
+  const now = useNow();
   const url = mapsUrl(location, Platform.OS);
   const coordinates = fmtCoordinates(location);
 
@@ -45,7 +47,7 @@ export function LocationCard({ location, header, footer }: { location: SharedLoc
             </Text>
           ) : null}
           <Text variant="footnote" color="secondaryLabel">
-            {`Updated ${fmtAgo(location.updated_at)}`}
+            {`Updated ${fmtAgo(location.updated_at, now)}`}
           </Text>
         </View>
       </View>

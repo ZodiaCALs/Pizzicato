@@ -29,6 +29,7 @@ class Node:
     order: int
     end: int  # the order of the last thing inside it
     flags: dict = field(default_factory=dict)
+    id: str = ''
 
     @property
     def middle(self):
@@ -116,6 +117,15 @@ class Phone:
         way = 'enable' if on else 'disable'
         self.sh(f'svc wifi {way}; su 0 svc wifi {way}; svc data {way}; cmd connectivity airplane-mode {"disable" if on else "enable"}')
 
+    def time_zone(self, name):
+        """Moves the phone to another time zone, as after a flight."""
+        self.sh('settings put global auto_time_zone 0')
+        for command in (f'cmd alarm set-timezone {name}', f'su 0 service call alarm 3 s16 {name}'):
+            self.sh(command)
+            if self.until(lambda: self.sh('getprop persist.sys.timezone') == name, 3):
+                return time.sleep(1)  # until every app has heard of it
+        raise Missing(f'the phone does not move to {name}, it stays in {self.sh("getprop persist.sys.timezone")}')
+
     def front(self):
         """The app and screen in front, such as com.pizzicato.app/.MainActivity."""
         log = self.sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity:' | head -n 1")
@@ -187,7 +197,7 @@ class Phone:
             box = tuple(map(int, numbers)) if len(numbers) == 4 else (0, 0, 0, 0)
             flags = {k: element.get(k) == 'true' for k in ('clickable', 'checked', 'selected', 'enabled', 'focused', 'scrollable', 'checkable')}
             found[order] = Node(element.get('text') or '', element.get('content-desc') or '', element.get('class') or '',
-                                element.get('package') or '', box, order, len(found) - 1, flags)
+                                element.get('package') or '', box, order, len(found) - 1, flags, element.get('resource-id') or '')
 
         walk(root)
         buttons = [n.box[1] for n in found if 'systemui' in n.package and n.desc in ('Back', 'Home', 'Overview', 'Recents')]
@@ -370,7 +380,7 @@ class Phone:
 
     def at_home(self):
         """Whether one of the app's main screens shows, with the bar of tabs."""
-        return any(re.fullmatch(r'(Requests|Rooms|Files|Location|Items|Rent|People)(, \d+ new)?', n.desc)
+        return any(re.fullmatch(r'(Requests|Rooms|Meetings|Files|Location|Items|Rent|People)(, \d+ new)?', n.desc)
                    and n.middle[1] > self.height * 0.85 for n in self.nodes())
 
     def recover(self):
@@ -489,18 +499,34 @@ class Phone:
 
     def open_notifications(self, title):
         """Opens the notification shade and finds a notification in it."""
+        if self.api >= 36 and len(self.notifications()) > 1:
+            time.sleep(4)  # Android 16 puts them into a bundle after 3 seconds
         for attempt in range(3):
             self.ui.open_notification()
             try:
                 # On Android 7 the shade shows it as a part of the app, later as a part of the shade.
                 node = self.find(lambda n: n.text == title, f'the notification "{title}"', 8, package=None, scroll=False)
                 time.sleep(1)
+                if self.open_bundle(title):
+                    node = self.find(lambda n: n.text == title, f'the notification "{title}"', 8, package=None, scroll=False)
                 return node
             except Missing:  # Android 7 may still describe a shade that is half open
                 if attempt == 2:
                     raise
                 self.sh('cmd statusbar collapse')
                 time.sleep(1.5)
+
+    def open_bundle(self, title):
+        """Shows the notifications in a bundle one by one. A tap on the closed bundle only opens the app."""
+        nodes = self.nodes(None)
+        for bundle in (n for n in nodes if n.id.endswith(':id/notification_children_container')):
+            inside = [n for n in nodes if bundle.order < n.order <= bundle.end]
+            button = next((n for n in inside if n.id.endswith(':id/expand_button')), None)  # the first is the bundle's own
+            if button and button.desc == 'Expand' and any(n.text == title for n in inside):
+                self.ui.click(*button.middle)
+                time.sleep(1.5)
+                return True
+        return False
 
     def notifications(self):
         """What the app has put into the notification shade."""

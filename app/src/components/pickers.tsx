@@ -1,6 +1,8 @@
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
 import { fmtMinutes } from '@/lib/format';
 import type { Account, Feature } from '@/lib/types';
-import { CheckRow, ListRow, PickerRow } from '@/ui';
+import { CheckRow, ListRow, PickerRow, RowSeparator, Text, useColors } from '@/ui';
 
 export const DURATIONS = [15, 30, 60, 120, 240, 480, 1440, 4320, 10080];
 
@@ -22,6 +24,50 @@ export function DurationPicker({
       onChange={onChange}
       options={options.map((m) => ({ value: m, label: fmtMinutes(m) }))}
     />
+  );
+}
+
+const CHIP_SLOP = { top: 7, bottom: 7, left: 4, right: 4 };
+
+// Lengths side by side, to choose one with a single tap.
+export function DurationChips({
+  value,
+  onChange,
+  options,
+}: {
+  value: number;
+  onChange: (minutes: number) => void;
+  options: number[];
+}) {
+  const c = useColors();
+  return (
+    <View>
+      <RowSeparator />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.chips}
+      >
+        {options.map((m) => {
+          const on = value === m;
+          return (
+            <Pressable
+              key={m}
+              onPress={() => onChange(m)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              hitSlop={CHIP_SLOP}
+              style={[styles.chip, { backgroundColor: on ? c.tintFill : c.tertiaryFill }]}
+            >
+              <Text variant="subheadline" weight="semibold" color={on ? c.onTint : c.label}>
+                {fmtMinutes(m)}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -58,3 +104,8 @@ export function MemberRows({
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  chips: { gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  chip: { minHeight: 34, borderRadius: 20, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+});

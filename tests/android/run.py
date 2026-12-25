@@ -17,6 +17,8 @@ import tempfile
 import time
 import traceback
 from contextlib import contextmanager
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from phone import APP, OUT, Missing, Phone, named
 
@@ -541,6 +543,120 @@ def location(p):
         check(p.in_front(), 'the app is there again')
 
 
+def shown(moment, zone, form='%a %-d %b{year}, %H:%M'):
+    """A moment as the app writes it, on the clock of a time zone."""
+    there = datetime.fromisoformat(moment).astimezone(ZoneInfo(zone))
+    return there.strftime(form.format(year='' if there.year == datetime.now(ZoneInfo(zone)).year else ' %Y'))
+
+
+def meetings(p):
+    """The owner has time in New York, a member books in Tokyo, and then the phone travels."""
+    new_york, tokyo = 'America/New_York', 'Asia/Tokyo'
+    others('member', 'mei', 'Mei')
+    with step(p, 'the owner sets the meeting hours in New York', needed=True):
+        p.time_zone(new_york)
+        p.launch()
+        p.sign_in('owner')
+        p.answer('Allow')
+        p.see('Set your hours, and members can book a time', 30)
+        p.tap('Meetings')
+        p.tap('Set Meeting Hours')
+        p.tap('Sat')
+        p.tap('Sun')
+        p.shot('meeting-hours')
+        p.tap('Save')
+        p.see('Every day', 30)
+        p.see('09:00–17:00')
+        p.shot('owner-meetings')
+        p.back()
+        p.sign_out()
+
+    with step(p, 'the phone is in Tokyo now, and Mei books a time that suits both clocks', needed=True):
+        p.home()
+        p.end()
+        p.time_zone(tokyo)
+        p.launch()
+        p.sign_in('mei')
+        p.see('Rooms', 30)
+        p.tab('Meetings')
+        p.see('in New York, 1', 30)  # 14 hours behind her, or 13 in summer
+        p.shot('free-times')
+        p.tap('Book a Meeting')
+        p.see('45 min')
+        free = p.find(lambda n: re.fullmatch(r'\d\d:\d\d, (\w+ )?\d\d:\d\d in New York', n.desc), 'a free time', last=True)
+        p.ui.click(*free.middle)
+        p.fill('What is the meeting about?', 'My thesis')
+        p.shot('meeting-request')
+        p.tap('Send Request')
+        p.see('Waiting for approval', 30)
+        p.shot('meeting-sent')
+        start = others('meeting', 'mei')['starts_at']
+        check(free.desc.startswith(shown(start, tokyo, '%H:%M, ')) and free.desc.endswith(shown(start, new_york, '%H:%M in New York')),
+              f'the server has the time she tapped: {free.desc}')
+        p.see(shown(start, tokyo))
+        p.see(shown(start, new_york))
+
+    with step(p, 'she lands in New York with the app still in memory, and finds the meeting on the new clock before there is a connection'):
+        p.home()
+        process = p.running()
+        p.time_zone(new_york)
+        falls_silent(25)
+        p.launch()
+        check(p.until(lambda: p.sees('All times are now in New York time.'), 20), 'the app says that the time zone has changed')
+        p.shot('landed')
+        p.see(shown(start, new_york), 10)
+        p.gone('All times are now')
+        check(not p.sees('in New York') and not p.sees(shown(start, tokyo)), 'she has the same clock as the owner now, so there is only one time')
+        check(p.running() == process, 'the app was in memory all the time')
+        check(p.until(lambda: others('zone', 'mei') == new_york, 60), 'the server knows where she is')
+
+    with step(p, 'she flies back with the app closed, which reports it when it looks for news'):
+        p.home()
+        p.end()
+        p.time_zone(tokyo)
+        others('approves', 'mei', 'Join here: https://meet.example.com/mei')
+        check(background_check(p, 'Meeting approved', seconds=40), 'the answer arrives')
+        check(p.until(lambda: others('zone', 'mei') == tokyo, 20), 'the server knows that the phone is in Tokyo')
+        others('moves', 'mei', '60')
+        start = others('meeting', 'mei')['starts_at']
+        news = background_check(p, 'Meeting moved', seconds=40)
+        text = news[0]['text'] if news else ''
+        check(shown(start, tokyo) in text and 'Tokyo time' in text, f'the next answer is written on her clock: "{text}"')
+
+    with step(p, 'she opens the answer, and the link to the call'):
+        p.ui.click(*p.open_notifications('Meeting moved').middle)
+        p.see('Join here', 45)
+        p.see(shown(start, tokyo))
+        p.see(shown(start, new_york))
+        p.shot('meeting-moved')
+        p.tap('Open Link')
+        left = p.until(lambda: not p.front().startswith(APP + '/'), 15)
+        time.sleep(2)
+        p.shot('link-opened')
+        check(left or p.sees('No app on this phone can open this.'), f'another app opens the link: {p.front()}')
+
+    with step(p, 'the phone moves on while the app only runs in the background, and then she taps the notification'):
+        p.home()
+        p.end()
+        others('moves', 'mei', '60')
+        start = others('meeting', 'mei')['starts_at']
+        check(background_check(p, 'Meeting moved', seconds=40), 'Android has started the app, without showing it')
+        process = p.running()
+        p.time_zone(new_york)
+        p.ui.click(*p.open_notifications('Meeting moved').middle)
+        check(p.until(lambda: p.sees('All times are now in New York time.'), 45), 'the app says that the time zone has changed')
+        p.see('Join here', 30)
+        p.see(shown(start, new_york))
+        p.gone('All times are now')
+        p.shot('opened-elsewhere')
+        check(not p.sees('in New York') and not p.sees(shown(start, tokyo)), 'the meeting she tapped is open, on the new clock')
+        check(p.running() == process, 'it is the same process, which began on the old clock')
+        p.back()
+        p.tap('Notifications')
+        p.see(f'With Olivia: {shown(start, new_york)}', 30)
+        check(not p.sees('Tokyo time'), 'the texts from before are on the new clock as well')
+
+
 def icons(p):
     others('member', 'dan', 'Dan')
     with step(p, 'Dan chooses another icon', needed=True):
@@ -876,7 +992,7 @@ def brightness(p):
     return max(ImageStat.Stat(edge).median[0] for edge in edges)
 
 
-PARTS = {part.__name__: part for part in (first_day, files_and_photos, big_file, location, icons, bad_days, as_released, on_its_own)}
+PARTS = {part.__name__: part for part in (first_day, meetings, files_and_photos, big_file, location, icons, bad_days, as_released, on_its_own)}
 
 
 def trouble(p):

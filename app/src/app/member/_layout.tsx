@@ -11,6 +11,10 @@ export default function MemberTabs() {
     <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: tabIcon('home') }} />
       <Tabs.Screen name="rooms" options={{ title: 'Rooms', href: shown('rooms'), tabBarIcon: tabIcon('key') }} />
+      <Tabs.Screen
+        name="meetings"
+        options={{ title: 'Meetings', href: shown('meetings'), tabBarIcon: tabIcon('calendar') }}
+      />
       <Tabs.Screen name="items" options={{ title: 'Rent', href: shown('rentals'), tabBarIcon: tabIcon('cube') }} />
       <Tabs.Screen name="files" options={{ title: 'Files', href: shown('files'), tabBarIcon: tabIcon('folder') }} />
       <Tabs.Screen

@@ -80,7 +80,7 @@ export function StatusPill({ label, tone, style }: { label: string; tone: Tone; 
   const colors = toneColors(c, tone);
   return (
     <View style={[styles.pill, { backgroundColor: colors.background }, style]}>
-      <Text variant="caption1" weight="semibold" color={colors.text} numberOfLines={1}>
+      <Text variant="caption1" weight="semibold" color={colors.text} numberOfLines={1} maxFontSizeMultiplier={1.5}>
         {label}
       </Text>
     </View>

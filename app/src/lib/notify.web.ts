@@ -11,3 +11,5 @@ export async function showNewNotifications(): Promise<number> {
 export function clearShownNotifications(): void {}
 
 export function useNotificationTaps(_enabled: boolean): void {}
+
+export function keepTap(): void {}

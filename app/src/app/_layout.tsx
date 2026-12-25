@@ -15,6 +15,7 @@ import { useLiveUpdates } from '@/lib/live';
 import { setupNotifications, useNotificationTaps } from '@/lib/notify';
 import { queryClient } from '@/lib/query';
 import { SessionProvider, useSession } from '@/lib/session';
+import { useZoneWatch } from '@/lib/zone-watch';
 import { Button, Empty, Loading, navigationTheme, OverlayHost, ThemeProvider, toast, ToastHost, useColors } from '@/ui';
 
 void SplashScreen.preventAutoHideAsync();
@@ -31,6 +32,7 @@ export default function RootLayout() {
               {fontsReady ? <AppNavigator /> : null}
               <OverlayHost />
               <ToastHost />
+              <ZoneWatch />
             </SessionProvider>
           </QueryClientProvider>
         </Themed>
@@ -109,6 +111,8 @@ function AppNavigator() {
         <Stack.Protected guard={isOwner} redirectTo={home}>
           <Stack.Screen name="owner" options={{ title: 'Home', animation: 'fade' }} />
           <Stack.Screen name="room-edit" options={{ title: 'Room', ...FORM }} />
+          <Stack.Screen name="meetings" options={{ title: 'Meetings' }} />
+          <Stack.Screen name="meeting-hours" options={{ title: 'Meeting Hours', ...FORM }} />
           <Stack.Screen name="item-edit" options={{ title: 'Item', ...FORM }} />
           <Stack.Screen name="share" options={{ title: 'Share' }} />
           <Stack.Screen name="set-location" options={{ title: 'Your Location', ...FORM }} />
@@ -119,6 +123,7 @@ function AppNavigator() {
         <Stack.Protected guard={signedIn && !isOwner} redirectTo={home}>
           <Stack.Screen name="member" options={{ title: 'Home', animation: 'fade' }} />
           <Stack.Screen name="room-request" options={{ title: 'Request a Room', ...FORM }} />
+          <Stack.Screen name="meeting-request" options={{ title: 'Book a Meeting', ...FORM }} />
         </Stack.Protected>
         <Stack.Protected guard={signedIn} redirectTo={home}>
           <Stack.Screen name="request/[id]" options={{ title: 'Request' }} />
@@ -181,6 +186,11 @@ function SplashEnd() {
 // Opens what was tapped on top of the first screen, once that is there, so that Back leads to it.
 function NotificationTaps() {
   useNotificationTaps(useHasStarted());
+  return null;
+}
+
+function ZoneWatch() {
+  useZoneWatch(useSession().keep);
   return null;
 }
 

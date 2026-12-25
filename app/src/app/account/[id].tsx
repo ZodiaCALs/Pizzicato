@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -22,6 +22,7 @@ import { attempt } from '@/lib/attempt';
 import { fromLists, useScreenQuery } from '@/lib/query';
 import { randomPassword } from '@/lib/random-password';
 import { FEATURES, type Account, type Feature } from '@/lib/types';
+import { zoneName } from '@/lib/zones';
 import {
   Button,
   confirm,
@@ -58,6 +59,7 @@ const sameFeatures = (a: Feature[], b: Feature[]) => [...a].sort().join() === [.
 
 function AccountForm({ account, query }: { account: Account; query: UseQueryResult<Account | null> }) {
   const c = useColors();
+  const navigation = useNavigation();
   const queryClient = useQueryClient();
   const [displayName, setDisplayName] = useState(account.display_name);
   const [features, setFeatures] = useState<Feature[]>(account.features);
@@ -113,6 +115,7 @@ function AccountForm({ account, query }: { account: Account; query: UseQueryResu
           autoCorrect={false}
           maxLength={80}
         />
+        {account.timezone ? <ListRow title="Time zone" value={zoneName(account.timezone)} /> : null}
       </ListSection>
       <ListSection header="What They Can Use">
         {FEATURES.map((f) => {
@@ -205,7 +208,7 @@ function AccountForm({ account, query }: { account: Account; query: UseQueryResu
             }
             if (!(await attempt(() => deleteAccount(account.id), 'Account deleted'))) return;
             refresh();
-            router.back();
+            if (navigation.isFocused()) router.back();
           }}
         />
       </ListSection>

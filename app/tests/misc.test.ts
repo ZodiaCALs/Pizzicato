@@ -22,6 +22,14 @@ describe('errors', () => {
     assert.equal(errorCode({ code: 'PGRST116', message: 'JSON object requested' }), 'not_found');
   });
 
+  it('says when the server lacks what this app needs', () => {
+    for (const code of ['PGRST200', 'PGRST202']) {
+      const e = toAppError({ code, message: 'Could not find it in the schema cache' });
+      assert.equal(e.code, 'old_server');
+      assert.match(e.message, /older than this app/);
+    }
+  });
+
   it('keeps app errors and handles odd values', () => {
     const e = new AppError('x', 'y');
     assert.equal(toAppError(e), e);
@@ -61,7 +69,7 @@ describe('account text', () => {
       deviceText({ device: { device_name: 'Pixel 9', signed_in_at: '2026-12-20T10:00:00Z', last_seen_at: '2026-12-23T09:55:00Z' } }, now),
       'On Pixel 9 · seen 5 min ago',
     );
-    assert.equal(featureText({ features: ['files', 'rooms'] }), 'Rooms, Files');
+    assert.equal(featureText({ features: ['files', 'meetings', 'rooms'] }), 'Rooms, Meetings, Files');
     assert.equal(featureText({ features: [] }), 'No functions');
   });
 });

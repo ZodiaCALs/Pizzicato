@@ -75,7 +75,7 @@ export default function MemberLocation() {
             <>
               {result.access_until ? (
                 <Notice tone="success" icon="eye" style={styles.notice}>
-                  {`You can see this until ${fmtDateTime(result.access_until)} (${fmtTimeLeft(result.access_until)}).`}
+                  {`You can see this until ${fmtDateTime(result.access_until)} (${fmtTimeLeft(result.access_until, now)}).`}
                 </Notice>
               ) : null}
               {result.location ? (

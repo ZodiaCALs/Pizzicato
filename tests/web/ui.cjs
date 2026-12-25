@@ -12,12 +12,14 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
 const SCHEME = process.env.SCHEME === 'dark' ? 'dark' : 'light';
 let shotNo = 0;
 
-async function phone(browser, name) {
+async function phone(browser, name, options = {}) {
   const context = await browser.newContext({
-    viewport: { width: 412, height: 860 },
+    viewport: { width: Number(process.env.WIDTH ?? 412), height: 860 },
     deviceScaleFactor: 1,
     acceptDownloads: true,
     colorScheme: SCHEME,
+    timezoneId: 'America/New_York',
+    ...options,
   });
   const page = await context.newPage();
   page.name = name;
@@ -35,6 +37,30 @@ async function phone(browser, name) {
     await d.accept();
   });
   return page;
+}
+
+// The same phone, with everything on it, in another time zone.
+async function travel(browser, page, timezoneId) {
+  const storageState = await page.context().storageState();
+  await page.context().close();
+  return phone(browser, page.name, { timezoneId, storageState });
+}
+
+// What a clock in a time zone shows: { day: 'Fri 25 Dec', time: '23:00' }, in the app's own words.
+function clock(when, timeZone) {
+  const options = { hourCycle: 'h23', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone };
+  const parts = (at) => Object.fromEntries(new Intl.DateTimeFormat('en-US', options).formatToParts(at).map((p) => [p.type, p.value]));
+  const at = parts(new Date(when));
+  const year = at.year === parts(new Date()).year ? '' : ` ${at.year}`;
+  return { day: `${at.weekday} ${at.day} ${at.month}${year}`, time: `${at.hour}:${at.minute}` };
+}
+
+// The moment today at which a clock in a time zone shows a time.
+function at(time, timeZone) {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
+  const guess = Date.parse(`${today}T${time}:00Z`);
+  const shown = (when) => Date.parse(`${new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short', timeStyle: 'medium' }).format(when).replace(' ', 'T')}Z`);
+  return guess - (shown(guess) - guess);
 }
 
 async function shot(page, label) {
@@ -155,14 +181,15 @@ async function goOnline(page) {
   page.offline = false;
 }
 
-// Puts the app in the background and back, and returns what it kept for its next start.
+// Puts the app in the background for a moment, and returns what it kept for its next start.
 async function savedOnLeaving(page) {
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
     const become = (value) => {
       Object.defineProperty(document, 'visibilityState', { value, configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
     };
     become('hidden');
+    await new Promise((resolve) => setTimeout(resolve, 1000)); // it still loads what has changed
     const saved = localStorage.getItem('pizzicato.last-visit') ?? '';
     become('visible');
     return saved;
@@ -209,6 +236,9 @@ function step(name) {
 module.exports = {
   chromium,
   phone,
+  travel,
+  clock,
+  at,
   shot,
   onTop,
   field,

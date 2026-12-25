@@ -11,7 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { fmtDay, fmtTime, sameDay, startOfDay } from '@/lib/format';
+import { dayKey, fmtDay, fmtTime, sameDay, startOfDay } from '@/lib/format';
 
 import { Icon } from './icon';
 import { MARGIN, ROW_HEIGHT, RowSeparator } from './list';
@@ -33,9 +33,10 @@ export interface DateTimeRowProps {
   onChange: (value: Date) => void;
   minimumDate?: Date;
   dateOnly?: boolean;
+  timeOnly?: boolean;
 }
 
-export function DateTimeRow({ label, value, onChange, minimumDate, dateOnly }: DateTimeRowProps) {
+export function DateTimeRow({ label, value, onChange, minimumDate, dateOnly, timeOnly }: DateTimeRowProps) {
   const c = useColors();
   const id = useId();
   const [open, setOpen] = use(OpenPicker);
@@ -46,23 +47,27 @@ export function DateTimeRow({ label, value, onChange, minimumDate, dateOnly }: D
     <View>
       <RowSeparator />
       <View style={styles.row}>
-        <Text variant="body" style={styles.flex} numberOfLines={1}>
+        <Text variant="body" style={styles.label} numberOfLines={1}>
           {label}
         </Text>
-        <Chip
-          text={fmtDay(value)}
-          active={dateOpen}
-          onPress={() => setOpen(dateOpen ? null : `${id}:date`)}
-          accessibilityLabel={`${label} date`}
-        />
-        {dateOnly ? null : (
-          <Chip
-            text={fmtTime(value)}
-            active={timeOpen}
-            onPress={() => setOpen(timeOpen ? null : `${id}:time`)}
-            accessibilityLabel={`${label} time`}
-          />
-        )}
+        <View style={styles.chips}>
+          {timeOnly ? null : (
+            <Chip
+              text={fmtDay(value)}
+              active={dateOpen}
+              onPress={() => setOpen(dateOpen ? null : `${id}:date`)}
+              accessibilityLabel={`${label} date`}
+            />
+          )}
+          {dateOnly ? null : (
+            <Chip
+              text={fmtTime(value)}
+              active={timeOpen}
+              onPress={() => setOpen(timeOpen ? null : `${id}:time`)}
+              accessibilityLabel={`${label} time`}
+            />
+          )}
+        </View>
       </View>
       {dateOpen ? (
         <View style={[styles.expanded, { borderTopColor: c.separator }]}>
@@ -86,6 +91,8 @@ export function DateTimeRow({ label, value, onChange, minimumDate, dateOnly }: D
   );
 }
 
+const CHIP_SLOP = { top: 6, bottom: 6, left: 4, right: 4 };
+
 function Chip({
   text,
   active,
@@ -105,6 +112,7 @@ function Chip({
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={{ text }}
       accessibilityState={{ expanded: active }}
+      hitSlop={CHIP_SLOP}
       style={({ pressed }) => [styles.chip, { backgroundColor: c.tertiaryFill, opacity: pressed ? 0.6 : 1 }]}
     >
       <Text variant="body" color={active ? 'tint' : 'label'} tabular numberOfLines={1}>
@@ -136,20 +144,27 @@ export function Calendar({
   value,
   onChange,
   minimumDate,
+  maximumDate,
+  only,
 }: {
   value: Date;
   onChange: (day: Date) => void;
   minimumDate?: Date;
+  maximumDate?: Date;
+  /** The days that can be chosen, such as "2026-12-25". All of them, if not given. */
+  only?: { has(day: string): boolean };
 }) {
   const c = useColors();
   const [month, setMonth] = useState(() => new Date(value.getFullYear(), value.getMonth(), 1));
   const today = new Date();
   const min = minimumDate ? startOfDay(minimumDate) : null;
+  const max = maximumDate ? startOfDay(maximumDate) : null;
   const year = month.getFullYear();
   const m = month.getMonth();
   const days = new Date(year, m + 1, 0).getDate();
   const lead = (month.getDay() + 6) % 7; // Monday first
   const canGoBack = !min || new Date(year, m, 1) > min;
+  const canGoOn = !max || new Date(year, m + 1, 1) <= max;
 
   const cells: (number | null)[] = [...Array<null>(lead).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
@@ -172,17 +187,26 @@ export function Calendar({
         </Pressable>
         <Pressable
           onPress={() => setMonth(new Date(year, m + 1, 1))}
+          disabled={!canGoOn}
           accessibilityRole="button"
           accessibilityLabel="Next month"
           hitSlop={8}
           style={styles.monthButton}
         >
-          <Icon name="chevron-forward" size={24} color={c.tint} />
+          <Icon name="chevron-forward" size={24} color={canGoOn ? c.tint : c.tertiaryLabel} />
         </Pressable>
       </View>
       <View style={styles.week}>
         {WEEKDAYS.map((d) => (
-          <Text key={d} variant="caption1" weight="semibold" color="tertiaryLabel" align="center" style={styles.weekday}>
+          <Text
+            key={d}
+            variant="caption1"
+            weight="semibold"
+            color="tertiaryLabel"
+            align="center"
+            maxFontSizeMultiplier={1.2}
+            style={styles.weekday}
+          >
             {d}
           </Text>
         ))}
@@ -193,7 +217,7 @@ export function Calendar({
           const date = new Date(year, m, day);
           const selected = sameDay(date, value);
           const isToday = sameDay(date, today);
-          const disabled = min !== null && date < min;
+          const disabled = (min !== null && date < min) || (max !== null && date > max) || only?.has(dayKey(date)) === false;
           return (
             <Pressable
               key={day}
@@ -214,6 +238,7 @@ export function Calendar({
                   variant="title3"
                   weight={selected || isToday ? 'semibold' : 'regular'}
                   tabular
+                  maxFontSizeMultiplier={1.3}
                   color={
                     disabled
                       ? c.tertiaryLabel
@@ -248,10 +273,18 @@ const WEB_SNAP_ITEM = Platform.select<object>({ web: { scrollSnapAlign: 'center'
 function useScrollRest(position: Animated.Value, onRest: (y: number) => void) {
   const latest = useRef(onRest);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const turning = useRef<number | null>(null);
   useEffect(() => {
     latest.current = onRest;
   });
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      // Closed before it came to rest: what it shows counts all the same.
+      if (turning.current !== null) latest.current(turning.current);
+    },
+    [],
+  );
   // The listener reads the refs on scroll events, not while rendering.
   // eslint-disable-next-line react-hooks/refs
   const [onScroll] = useState(() =>
@@ -259,8 +292,12 @@ function useScrollRest(position: Animated.Value, onRest: (y: number) => void) {
       useNativeDriver: NATIVE_DRIVER,
       listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
         const { y } = e.nativeEvent.contentOffset;
+        turning.current = y;
         clearTimeout(timer.current);
-        timer.current = setTimeout(() => latest.current(y), 160);
+        timer.current = setTimeout(() => {
+          turning.current = null;
+          latest.current(y);
+        }, 160);
       },
     }),
   );
@@ -284,7 +321,7 @@ function WheelItem({ label, index, position, onPress }: {
   return (
     <Pressable onPress={onPress} style={[styles.wheelItem, WEB_SNAP_ITEM as ViewStyle]} accessible={false}>
       <Animated.View style={{ opacity, transform: [{ perspective: 400 }, { rotateX }] }}>
-        <Text variant="title3" weight="regular" tabular align="center">
+        <Text variant="title3" weight="regular" tabular align="center" maxFontSizeMultiplier={1.3}>
           {label}
         </Text>
       </Animated.View>
@@ -413,7 +450,7 @@ export function TimeWheels({ value, onChange, label }: { value: Date; onChange: 
         onChange={(h) => set(h, value.getMinutes())}
         accessibilityLabel={`${label} hour`}
       />
-      <Text variant="title3" style={styles.colon}>
+      <Text variant="title3" style={styles.colon} maxFontSizeMultiplier={1.3}>
         :
       </Text>
       <Wheel
@@ -428,8 +465,21 @@ export function TimeWheels({ value, onChange, label }: { value: Date; onChange: 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: ROW_HEIGHT, paddingHorizontal: MARGIN, paddingVertical: 8, gap: 8 },
-  chip: { height: 36, borderRadius: 18, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  // The buttons go under the label if they don't fit next to it. For that both must be able to shrink:
+  // React Native takes a single flexible child for 0 wide, so the row would never look full.
+  row: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    minHeight: ROW_HEIGHT,
+    paddingHorizontal: MARGIN,
+    paddingVertical: 8,
+    columnGap: 8,
+    rowGap: 6,
+  },
+  label: { flexGrow: 1, flexShrink: 1 },
+  chips: { flexDirection: 'row', flexShrink: 1, gap: 8 },
+  chip: { minHeight: 36, borderRadius: 22, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
   expanded: { borderTopWidth: StyleSheet.hairlineWidth, marginLeft: MARGIN },
   calendar: { paddingRight: MARGIN, paddingTop: 10, paddingBottom: 8 },
   calendarHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 40, gap: 6 },

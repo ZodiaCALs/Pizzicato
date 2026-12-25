@@ -1,15 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { DurationChips } from '@/components/pickers';
 import { keys, listRooms, roomBusySlots, submitRoomRequest } from '@/lib/api';
+import { sayError } from '@/lib/attempt';
 import { AppError } from '@/lib/errors';
 import {
   addMinutes,
   endOfDay,
   fmtDuration,
-  fmtMinutes,
   fmtRange,
   minutesBetween,
   nextFullHour,
@@ -29,13 +30,13 @@ import {
   Icon,
   ListRow,
   ListSection,
+  MAX_GROWTH,
   Notice,
   QueryView,
   RowSeparator,
   Screen,
   Segmented,
   StepperRow,
-  Text,
   toast,
   useColors,
   WEB_INPUT,
@@ -83,11 +84,11 @@ export default function RoomRequest() {
         itemsMoved: items.map((i) => ({ ...i, name: i.name.trim() })),
       });
     },
-    onSuccess: (id) => {
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.requests });
       toast('Request sent. You will be notified when the owner answers.');
-      router.replace({ pathname: '/request/[id]', params: { id } });
     },
+    onError: sayError,
   });
 
   const changeStart = (next: Date) => {
@@ -99,8 +100,6 @@ export default function RoomRequest() {
   const updateItem = (index: number, change: Partial<MovedItem>) =>
     setItems(items.map((item, i) => (i === index ? { ...item, ...change } : item)));
 
-  const length = minutesBetween(start, end);
-
   return (
     <Screen
       title="Request a Room"
@@ -111,7 +110,12 @@ export default function RoomRequest() {
           accessibilityLabel="Send request"
           prominent
           loading={submit.isPending}
-          onPress={() => submit.mutate()}
+          onPress={() =>
+            submit.mutate(undefined, {
+              // Not if the form was closed meanwhile.
+              onSuccess: (id) => router.replace({ pathname: '/request/[id]', params: { id } }),
+            })
+          }
         />
       }
     >
@@ -140,32 +144,11 @@ export default function RoomRequest() {
               >
                 <DateTimeRow label="Starts" value={start} onChange={changeStart} minimumDate={startOfDay(new Date())} />
                 <DateTimeRow label="Ends" value={end} onChange={setEnd} minimumDate={startOfDay(start)} />
-                <View>
-                  <RowSeparator />
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    keyboardShouldPersistTaps="handled"
-                    contentContainerStyle={styles.quick}
-                  >
-                    {QUICK_DURATIONS.map((m) => {
-                      const on = length === m;
-                      return (
-                        <Pressable
-                          key={m}
-                          onPress={() => setEnd(addMinutes(start, m))}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: on }}
-                          style={[styles.quickChip, { backgroundColor: on ? c.tintFill : c.tertiaryFill }]}
-                        >
-                          <Text variant="subheadline" weight="semibold" color={on ? c.onTint : c.label}>
-                            {fmtMinutes(m)}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
+                <DurationChips
+                  value={minutesBetween(start, end)}
+                  onChange={(m) => setEnd(addMinutes(start, m))}
+                  options={QUICK_DURATIONS}
+                />
               </ListSection>
               {!validRange ? (
                 <Notice tone="danger" style={styles.notice}>
@@ -261,6 +244,7 @@ function MovedItemRow({
           selectionColor={c.tint}
           cursorColor={c.tint}
           underlineColorAndroid="transparent"
+          maxFontSizeMultiplier={MAX_GROWTH}
           style={[font('body'), styles.itemName, { color: c.label }, WEB_INPUT]}
         />
         <TextInput
@@ -271,6 +255,7 @@ function MovedItemRow({
           selectionColor={c.tint}
           cursorColor={c.tint}
           underlineColorAndroid="transparent"
+          maxFontSizeMultiplier={MAX_GROWTH}
           style={[font('body'), styles.itemQty, { color: c.label, backgroundColor: c.tertiaryFill }, WEB_INPUT]}
         />
       </View>
@@ -288,8 +273,6 @@ function MovedItemRow({
 }
 
 const styles = StyleSheet.create({
-  quick: { gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
-  quickChip: { height: 34, borderRadius: 17, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   notice: { marginHorizontal: 16, marginTop: 12 },
   item: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
   itemTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },

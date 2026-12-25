@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from './icon';
 import { NATIVE_DRIVER, useAnimatedValue } from './anim';
-import { font, Text, WEB_INPUT } from './text';
+import { font, MAX_GROWTH, Text, WEB_INPUT } from './text';
 import { useColors } from './theme';
 
 export interface AlertButton {
@@ -83,12 +83,18 @@ export function showActions(options: SheetOptions): Promise<number | null> {
   return new Promise((resolve) => add({ id: nextId++, kind: 'sheet', options, resolve }));
 }
 
-export async function confirm(title: string, message: string, confirmLabel = 'OK', destructive = false): Promise<boolean> {
+export async function confirm(
+  title: string,
+  message: string,
+  confirmLabel = 'OK',
+  destructive = false,
+  cancelLabel = 'Cancel',
+): Promise<boolean> {
   const result = await showAlert({
     title,
     message,
     buttons: [
-      { label: 'Cancel', style: 'cancel' },
+      { label: cancelLabel, style: 'cancel' },
       { label: confirmLabel, style: destructive ? 'destructive' : 'default' },
     ],
   });
@@ -101,6 +107,7 @@ export async function prompt(options: {
   placeholder: string;
   initial?: string;
   confirmLabel: string;
+  cancelLabel?: string;
   allowEmpty?: boolean;
   isName?: boolean;
 }): Promise<string | null> {
@@ -108,7 +115,7 @@ export async function prompt(options: {
     title: options.title,
     message: options.message,
     input: { placeholder: options.placeholder, initial: options.initial, allowEmpty: options.allowEmpty, isName: options.isName },
-    buttons: [{ label: 'Cancel', style: 'cancel' }, { label: options.confirmLabel }],
+    buttons: [{ label: options.cancelLabel ?? 'Cancel', style: 'cancel' }, { label: options.confirmLabel }],
   });
   return result && result.index === 1 ? result.text.trim() : null;
 }
@@ -251,6 +258,7 @@ function AlertView({
                   cursorColor={c.tint}
                   underlineColorAndroid="transparent"
                   onSubmitEditing={() => !blocked && finish(options.buttons.length - 1)}
+                  maxFontSizeMultiplier={MAX_GROWTH}
                   style={[font('body'), styles.alertInput, { color: c.label, backgroundColor: c.tertiaryFill }, WEB_INPUT]}
                 />
               ) : null}
@@ -278,7 +286,7 @@ function AlertView({
                     accessibilityState={{ disabled }}
                     style={({ pressed }) => [
                       styles.alertButton,
-                      side ? styles.flex : null,
+                      side ? styles.alertButtonSide : null,
                       { backgroundColor: background, opacity: pressed ? 0.7 : 1 },
                     ]}
                   >
@@ -390,7 +398,9 @@ const styles = StyleSheet.create({
   alertBody: { paddingHorizontal: 22, paddingTop: 22, paddingBottom: 6, gap: 8 },
   alertInput: { height: 46, borderRadius: 12, paddingHorizontal: 12, marginTop: 6, includeFontPadding: false },
   alertButtons: { padding: 16, paddingTop: 14, gap: 10 },
-  alertButtonsSide: { flexDirection: 'row' },
+  // Side by side, or the second above the first if one of them is too long for that, as on iOS.
+  alertButtonsSide: { flexDirection: 'row', flexWrap: 'wrap-reverse' },
+  alertButtonSide: { flexGrow: 1, minWidth: '47%' },
   alertButton: { height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 10, gap: 8 },
   sheetCard: { borderRadius: 28, overflow: 'hidden', maxHeight: 520 },

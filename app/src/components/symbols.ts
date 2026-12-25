@@ -5,32 +5,25 @@ import type { Colors, IconName } from '@/ui';
 
 export const KIND_SYMBOL: Record<RequestKind, IconName> = {
   room: 'key',
+  meeting: 'calendar',
   rental: 'cube',
   location: 'location',
 };
 
 export function kindColor(c: Colors, kind: RequestKind): string {
-  return kind === 'room' ? c.blue : kind === 'rental' ? c.orange : c.green;
+  return { room: c.blue, meeting: c.purple, rental: c.orange, location: c.green }[kind];
 }
 
 export const FEATURE_SYMBOL: Record<Feature, IconName> = {
   rooms: 'key',
+  meetings: 'calendar',
   rentals: 'cube',
   files: 'folder',
   location: 'location',
 };
 
 export function featureColor(c: Colors, feature: Feature): string {
-  switch (feature) {
-    case 'rooms':
-      return c.blue;
-    case 'rentals':
-      return c.orange;
-    case 'files':
-      return c.teal;
-    default:
-      return c.green;
-  }
+  return { rooms: c.blue, meetings: c.purple, rentals: c.orange, files: c.teal, location: c.green }[feature];
 }
 
 const FILE_SYMBOL: Record<FileKind, IconName> = {

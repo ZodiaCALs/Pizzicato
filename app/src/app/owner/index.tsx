@@ -3,15 +3,43 @@ import { StyleSheet } from 'react-native';
 
 import { HeaderActions } from '@/components/HeaderActions';
 import { RequestRow } from '@/components/RequestCard';
-import { keys, listInbox, type InboxFilter } from '@/lib/api';
+import { KIND_SYMBOL, kindColor } from '@/components/symbols';
+import { getMeetingSettings, keys, listActive, listInbox, type InboxFilter } from '@/lib/api';
+import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
-import { Empty, ListSection, QueryView, Screen, Segmented } from '@/ui';
+import { requestState, requestWhen } from '@/lib/status';
+import { useNow } from '@/lib/use-now';
+import { Empty, ListRow, ListSection, QueryView, Screen, Segmented, useColors } from '@/ui';
 
 export default function OwnerInbox() {
+  const c = useColors();
   const [filter, setFilter] = useState<InboxFilter>('pending');
   const inbox = useScreenQuery({ queryKey: keys.inbox(filter), queryFn: () => listInbox(filter) });
+  const meetings = useScreenQuery({ queryKey: keys.active('meeting'), queryFn: () => listActive('meeting') });
+  const hours = useScreenQuery({ queryKey: keys.meetingSettings, queryFn: getMeetingSettings });
+  const now = useNow();
+  const next = meetings.data?.find((r) => requestState(r, now).active);
   return (
-    <Screen largeTitle="Requests" tabs headerRight={<HeaderActions />} shows={[inbox]}>
+    <Screen largeTitle="Requests" tabs headerRight={<HeaderActions />} shows={[inbox, meetings, hours]}>
+      {/* The tab bar is full, so meetings have their place here. */}
+      <ListSection style={styles.meetings}>
+        <ListRow
+          title="Meetings"
+          subtitle={
+            next
+              ? `${requestWhen(next)} with ${next.requester?.display_name ?? 'a member'}`
+              : hours.data?.hours.length === 0
+                ? 'Set your hours, and members can book a time'
+                : meetings.data
+                  ? 'No upcoming meetings'
+                  : ' ' // keeps its place
+          }
+          icon={KIND_SYMBOL.meeting}
+          iconColor={kindColor(c, 'meeting')}
+          accessory="chevron"
+          onPress={() => openScreen('/meetings')}
+        />
+      </ListSection>
       <Segmented
         value={filter}
         onChange={setFilter}
@@ -44,6 +72,7 @@ export default function OwnerInbox() {
 }
 
 const styles = StyleSheet.create({
-  segments: { marginHorizontal: 16, marginTop: 12 },
+  meetings: { marginTop: 12 },
+  segments: { marginHorizontal: 16, marginTop: 16 },
   list: { marginTop: 16 },
 });

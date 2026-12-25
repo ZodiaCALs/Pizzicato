@@ -68,6 +68,9 @@ export function toAppError(error: unknown, status?: number): AppError {
   if (code === 'PGRST301' || code === 'PGRST303' || /jwt expired/i.test(message)) {
     return new AppError('session_expired', 'Your session ended. Please sign in again.');
   }
+  if (code === 'PGRST200' || code === 'PGRST202') {
+    return new AppError('old_server', 'The server is older than this app. The README tells the owner how to update it.');
+  }
   if (code === 'PGRST116') {
     return new AppError('not_found', 'This was not found. It may have been deleted.');
   }

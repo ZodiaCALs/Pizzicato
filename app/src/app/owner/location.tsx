@@ -18,10 +18,12 @@ import { fmtDateTime, fmtTimeLeft } from '@/lib/format';
 import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import type { SavedPlace } from '@/lib/types';
+import { useNow } from '@/lib/use-now';
 import { Button, confirm, Icon, ListRow, ListSection, QueryView, Screen, useColors } from '@/ui';
 
 export default function OwnerLocation() {
   const c = useColors();
+  const now = useNow();
   const queryClient = useQueryClient();
   const location = useScreenQuery({ queryKey: keys.location, queryFn: getOwnerLocation });
   const shares = useScreenQuery({ queryKey: keys.active('location'), queryFn: () => listActive('location') });
@@ -98,7 +100,7 @@ export default function OwnerLocation() {
                   title={r.requester?.display_name ?? 'Member'}
                   subtitle={
                     r.location?.access_until
-                      ? `Until ${fmtDateTime(r.location.access_until)} · ${fmtTimeLeft(r.location.access_until)}`
+                      ? `Until ${fmtDateTime(r.location.access_until)} · ${fmtTimeLeft(r.location.access_until, now)}`
                       : undefined
                   }
                   icon="eye"

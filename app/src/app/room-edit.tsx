@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { deleteRoom, getRoom, keys, saveRoom } from '@/lib/api';
+import { sayError } from '@/lib/attempt';
 import { AppError } from '@/lib/errors';
 import { fromLists, useScreenQuery } from '@/lib/query';
 import type { Room } from '@/lib/types';
@@ -53,8 +54,8 @@ function RoomForm({ room }: { room: Room | null }) {
   const done = (message: string) => {
     void queryClient.invalidateQueries({ queryKey: keys.rooms });
     toast(message);
-    router.back();
   };
+  const leave = { onSuccess: () => router.back() }; // unless closed meanwhile
 
   const save = useMutation({
     mutationFn: () => {
@@ -66,6 +67,7 @@ function RoomForm({ room }: { room: Room | null }) {
       return saveRoom(room?.id ?? null, { name, description, capacity: cap, is_active: active });
     },
     onSuccess: () => done(room ? 'Room saved' : 'Room added'),
+    onError: sayError,
   });
   const remove = useMutation({
     mutationFn: () => deleteRoom(room?.id ?? ''),
@@ -76,7 +78,9 @@ function RoomForm({ room }: { room: Room | null }) {
     <Screen
       title={room ? 'Edit Room' : 'New Room'}
       modal
-      headerRight={<HeaderTextButton title="Save" prominent loading={save.isPending} onPress={() => save.mutate()} />}
+      headerRight={
+        <HeaderTextButton title="Save" prominent loading={save.isPending} onPress={() => save.mutate(undefined, leave)} />
+      }
     >
       <ListSection header="Room">
         <FieldRow placeholder="Name" value={name} onChangeText={setName} autoCorrect={false} maxLength={80} />
@@ -101,7 +105,7 @@ function RoomForm({ room }: { room: Room | null }) {
             destructive
             centered
             onPress={async () => {
-              if (await confirm('Delete Room?', 'This cannot be undone.', 'Delete', true)) remove.mutate();
+              if (await confirm('Delete Room?', 'This cannot be undone.', 'Delete', true)) remove.mutate(undefined, leave);
             }}
           />
         </ListSection>

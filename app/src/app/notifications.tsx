@@ -4,12 +4,15 @@ import { StyleSheet, View } from 'react-native';
 import { keys, listNotifications, markNotificationsRead } from '@/lib/api';
 import { fmtAgo } from '@/lib/format';
 import { openScreen } from '@/lib/open-screen';
+import { textHere } from '@/lib/phone-zone';
 import { useScreenQuery } from '@/lib/query';
 import type { AppNotification } from '@/lib/types';
+import { useNow } from '@/lib/use-now';
 import { Empty, HeaderTextButton, ListRow, ListSection, QueryView, Screen, Text, useColors } from '@/ui';
 
 export default function NotificationsScreen() {
   const c = useColors();
+  const now = useNow();
   const queryClient = useQueryClient();
   const list = useScreenQuery({ queryKey: keys.notifications, queryFn: listNotifications });
   const markRead = useMutation({
@@ -46,11 +49,11 @@ export default function NotificationsScreen() {
                         {n.title}
                       </Text>
                       <Text variant="footnote" color="secondaryLabel">
-                        {fmtAgo(n.created_at)}
+                        {fmtAgo(n.created_at, now)}
                       </Text>
                     </View>
                   }
-                  subtitle={n.body ?? undefined}
+                  subtitle={n.body ? textHere(n.body) : undefined}
                   subtitleLines={6}
                 />
               ))}

@@ -2,7 +2,7 @@
 // on Android; its spacing follows Inter's size-dependent tracking.
 import { Platform, Text as RNText, type TextProps, type TextStyle } from 'react-native';
 
-import { useColors, type Colors } from './theme';
+import { useColors, useTextSize, type Colors } from './theme';
 
 export const FONTS = {
   regular: 'Inter_400Regular',
@@ -51,6 +51,14 @@ export function font(variant: Variant, weight: Weight = TYPE[variant].weight): T
   return STYLES[variant][weight];
 }
 
+// How far text and text fields grow with the text size chosen in Android.
+export const MAX_GROWTH = 1.6;
+
+function grown(variant: Variant, by: number): TextStyle {
+  const { size, lineHeight } = TYPE[variant];
+  return { fontSize: size * by, lineHeight: lineHeight * by, letterSpacing: tracking(size) * by };
+}
+
 // Browsers draw a focus ring around text fields; iOS does not.
 export const WEB_INPUT = Platform.select<object>({ web: { outlineStyle: 'none' }, default: {} });
 
@@ -79,14 +87,19 @@ export interface Props extends TextProps {
   tabular?: boolean;
 }
 
-export function Text({ variant = 'body', weight, color, align, tabular, style, ...rest }: Props) {
+export function Text({ variant = 'body', weight, color, align, tabular, maxFontSizeMultiplier: limit, style, ...rest }: Props) {
   const c = useColors();
+  // A text with a limit of its own is in a box that does not grow. React Native stops the letters at the
+  // limit, but not the height of their line, and they would sit too low. So from there on this sets both.
+  const atLimit = useTextSize() > (limit ?? Infinity);
   return (
     <RNText
-      maxFontSizeMultiplier={variant === 'largeTitle' ? 1.3 : 1.6}
+      allowFontScaling={!atLimit}
+      maxFontSizeMultiplier={limit ?? (variant === 'largeTitle' ? 1.3 : MAX_GROWTH)}
       {...rest}
       style={[
         font(variant, weight),
+        atLimit && limit ? grown(variant, limit) : null,
         { color: colorOf(c, color) },
         align ? { textAlign: align } : null,
         tabular ? { fontVariant: ['tabular-nums'] } : null,

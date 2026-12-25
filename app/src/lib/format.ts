@@ -1,8 +1,8 @@
 // Dates, durations and sizes, formatted the same way everywhere in the app.
 // Times are shown in the phone's time zone.
 
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export type DateInput = Date | string | number;
 
@@ -57,19 +57,30 @@ export function fmtDuration(from: DateInput, until: DateInput): string {
   return fmtMinutes(minutesBetween(from, until));
 }
 
-export function fmtAgo(value: DateInput, now: Date = new Date()): string {
-  const seconds = (now.getTime() - toDate(value).getTime()) / 1000;
+// For a range that is too long for one line: "Fri 25 Dec, 23:30 –" over "Sat 26 Dec, 00:00".
+// Left alone, the line would break inside a date.
+export function dayPerLine(range: string): string {
+  return range.replace(' – ', ' –\n');
+}
+
+export function fmtRangeAndLength(from: DateInput, until: DateInput): string {
+  return `${dayPerLine(fmtRange(from, until))} (${fmtDuration(from, until).replace(/ /g, '\u00a0')})`;
+}
+
+// What is said here changes all the time, so screens pass the time of useNow().
+export function fmtAgo(value: DateInput, now: DateInput): string {
+  const seconds = (toDate(now).getTime() - toDate(value).getTime()) / 1000;
   if (seconds < 60) return 'just now';
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
   if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
   const days = Math.floor(seconds / 86400);
   if (days === 1) return 'yesterday';
   if (days < 7) return `${days} days ago`;
-  return fmtDay(value, now);
+  return fmtDay(value, toDate(now));
 }
 
-export function fmtTimeLeft(until: DateInput, now: Date = new Date()): string {
-  const minutes = Math.ceil((toDate(until).getTime() - now.getTime()) / 60000);
+export function fmtTimeLeft(until: DateInput, now: DateInput): string {
+  const minutes = Math.ceil((toDate(until).getTime() - toDate(now).getTime()) / 60000);
   if (minutes <= 0) return 'ended';
   return `${fmtMinutes(minutes)} left`;
 }
@@ -108,6 +119,11 @@ export function endOfDay(value: DateInput): Date {
   const d = new Date(toDate(value).getTime());
   d.setHours(23, 59, 59, 999);
   return d;
+}
+
+// "2026-12-24", to find a day again.
+export function dayKey(value: DateInput): string {
+  return toInputValue(value).slice(0, 10);
 }
 
 // "2026-12-24 14:30" for typed date fields.

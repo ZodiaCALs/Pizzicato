@@ -284,7 +284,7 @@ async function locationRentalsFiles(browser) {
     await shot(owner, 'files');
     await tap(owner, 'More for setlist.txt');
     await tap(owner, 'Share with members');
-    await check(owner, 'checkbox', 'Alice');
+    await check(owner, 'checkbox', 'Alice, @alice');
     await tapLast(owner, 'Share');
     await see(owner, 'Shared with', 15000);
     await shot(owner, 'shared');
@@ -458,12 +458,221 @@ async function declineAndSignOut(browser) {
   }
 }
 
+// Meetings between an owner in New York and a member in Tokyo.
+async function meetings(browser) {
+  const [NEW_YORK, TOKYO] = ['America/New_York', 'Asia/Tokyo'];
+  let owner = await ui.phone(browser, 'owner', { timezoneId: NEW_YORK });
+  const mei = await ui.phone(browser, 'mei', { timezoneId: TOKYO });
+  let current = owner;
+  // "Fri 25 Dec, 23:00–23:30", as the app writes it.
+  const range = (from, until, zone) => {
+    const [a, b] = [ui.clock(from, zone), ui.clock(until, zone)];
+    return a.day === b.day ? `${a.day}, ${a.time}–${b.time}` : `${a.day}, ${a.time} – ${b.day}, ${b.time}`;
+  };
+  const at = (when, zone) => `${ui.clock(when, zone).day}, ${ui.clock(when, zone).time}`;
+  const booked = async () => (await admin.from('meeting_requests').select('starts_at, ends_at').single()).data;
+  const same = (what, is, expected) => {
+    if (is !== expected) throw new Error(`${what}: "${is}" instead of "${expected}"`);
+  };
+  try {
+    step('owner creates an account for Mei, whose phone is in Tokyo');
+    await ui.signIn(owner, 'owner', 'owner-password-1');
+    await owner.waitForURL('**/owner');
+    await tab(owner, 'People');
+    await tap(owner, 'New account');
+    await fill(owner, 'Username', 'mei');
+    await fill(owner, 'Password', 'mei-password-1');
+    await fill(owner, 'Name shown in the app', 'Mei');
+    await tap(owner, 'Create account');
+    await tap(owner, 'Done');
+    current = mei;
+    await ui.signIn(mei, 'mei', 'mei-password-1');
+    await mei.waitForURL('**/member');
+    await shot(mei, 'home');
+    await tap(mei, 'Book a Meeting');
+    await see(mei, 'Olivia has not set any times for meetings yet.');
+    await shot(mei, 'no-hours');
+
+    step('owner sets the hours, and sees what they are for Mei');
+    current = owner;
+    await ui.back(owner);
+    await tab(owner, 'Requests');
+    await see(owner, 'Set your hours, and members can book a time');
+    await tap(owner, 'Meetings');
+    await tap(owner, 'Set Meeting Hours');
+    await see(owner, `${ui.clock(ui.at('09:00', NEW_YORK), TOKYO).time}–${ui.clock(ui.at('17:00', NEW_YORK), TOKYO).time} for Mei (Tokyo)`);
+    await check(owner, 'checkbox', 'Sat');
+    await check(owner, 'checkbox', 'Sun');
+    await tap(owner, 'Add Days Off');
+    await shot(owner, 'meeting-hours');
+    await tap(owner, 'Remove These Days');
+    await tap(owner, 'Save');
+    await see(owner, 'Meeting hours saved');
+    await see(owner, 'Every day');
+    await shot(owner, 'meetings');
+
+    step('Mei sees the free times on both clocks and books one');
+    current = mei;
+    await mei.reload();
+    await see(mei, 'in New York, 1'); // 14 hours behind her, or 13 in summer
+    await shot(mei, 'free-times');
+    await tap(mei, 'Book a Meeting');
+    await tap(mei, '15 min');
+    await tap(mei, '30 min');
+    const day = new Date(Date.now() + 3 * 86_400_000);
+    const words = { timeZone: TOKYO, day: 'numeric', month: 'long', year: 'numeric' };
+    const dayName = new Intl.DateTimeFormat('en-GB', words).format(day); // "28 December 2026"
+    if (!(await mei.getByRole('button', { name: dayName, exact: true }).count())) await tap(mei, 'Next month');
+    await check(mei, 'button', dayName);
+    await see(mei, ui.clock(day, TOKYO).day);
+    const last = mei.getByRole('radio', { name: / in New York$/ }).filter({ visible: true }).last();
+    const label = await last.getAttribute('aria-label');
+    await last.click();
+    await tap(mei, 'Send Request');
+    await see(mei, 'Please say what the meeting is about.');
+    await fill(mei, 'What is the meeting about?', 'My thesis');
+    await shot(mei, 'meeting-request');
+
+    step('she tries other lengths, once without a connection, and loses nothing');
+    await mei.getByRole('radio', { name: /16:30 in New York$/ }).filter({ visible: true }).first().click();
+    await tap(mei, '1 h');
+    await see(mei, ' is not free for 1 h. Choose another time.');
+    await shot(mei, 'time-not-free');
+    await ui.goOffline(mei);
+    await tap(mei, '45 min');
+    await see(mei, 'Could not load this', 30000);
+    await shot(mei, 'no-times');
+    await ui.goOnline(mei);
+    await tap(mei, 'Try Again');
+    await tap(mei, '30 min');
+    await see(mei, '16:30 for Olivia (New York time)');
+    await last.click();
+    same('the topic', await (await ui.field(mei, 'What is the meeting about?')).inputValue(), 'My thesis');
+    await tap(mei, 'Send Request');
+    await see(mei, 'Waiting for approval');
+    const asked = await booked();
+    // 23:30 in Tokyo is half past nine in New York, and half past ten in summer.
+    same('the time that was booked', label, `${ui.clock(asked.starts_at, TOKYO).time}, ${ui.clock(asked.starts_at, NEW_YORK).time} in New York`);
+    same('the day that was booked', ui.clock(asked.starts_at, TOKYO).day, ui.clock(day, TOKYO).day);
+    await see(mei, range(asked.starts_at, asked.ends_at, TOKYO));
+    await see(mei, range(asked.starts_at, asked.ends_at, NEW_YORK));
+    await shot(mei, 'meeting-sent');
+
+    step('she leaves the app at once; without a connection it opens with the meeting');
+    await ui.savedOnLeaving(mei);
+    await ui.goOffline(mei);
+    await mei.goto(`${ui.BASE}/`);
+    await see(mei, range(asked.starts_at, asked.ends_at, TOKYO), 30000);
+    await shot(mei, 'home-offline');
+    await ui.goOnline(mei);
+    await tap(mei, 'Video Call', false);
+    await see(mei, 'Withdraw Request');
+
+    step('owner approves it at another time, with a link');
+    current = owner;
+    await ui.back(owner);
+    await tap(owner, 'Video Call', false);
+    await see(owner, "Mei's time (Tokyo)");
+    await see(owner, range(asked.starts_at, asked.ends_at, NEW_YORK));
+    await see(owner, range(asked.starts_at, asked.ends_at, TOKYO));
+    await turnMinuteWheel(owner, 'Starts');
+    const hour = 3_600_000;
+    const start = Math.floor(Date.parse(asked.starts_at) / hour) * hour + 5 * 60_000; // the wheel now says :05
+    await see(owner, `Mei's time (Tokyo): ${range(start, start + hour / 2, TOKYO)}`);
+    await fill(owner, 'Message to the member (optional)', 'Join here: https://meet.example.com/mei');
+    await shot(owner, 'meeting-decide');
+    await tapLast(owner, 'Approve');
+    await see(owner, 'Approved. The member has been notified.');
+    await shot(owner, 'meeting-approved');
+
+    step('Mei sees the new time on her clock');
+    current = mei;
+    await see(mei, 'Approved · upcoming', 30000);
+    await see(mei, range(start, start + hour / 2, TOKYO));
+    await see(mei, 'Asked for (your time)');
+    await see(mei, 'Open Link');
+    await shot(mei, 'meeting-approved');
+    await ui.back(mei);
+    await tap(mei, /^Notifications/);
+    await see(mei, `With Olivia: ${range(start, start + hour / 2, TOKYO)}, Tokyo time. You asked for ${at(asked.starts_at, TOKYO)}. Join here`);
+    await shot(mei, 'notifications-meeting');
+    await tap(mei, 'Meeting approved for another time');
+    await see(mei, 'Open Link');
+
+    step('owner makes it longer');
+    current = owner;
+    await tap(owner, 'Change Time');
+    await tap(owner, 'Length');
+    await tapLast(owner, '45 min');
+    await see(owner, `Mei's time (Tokyo): ${range(start, start + 0.75 * hour, TOKYO)}`);
+    await shot(owner, 'meeting-move');
+    await tap(owner, 'Move Meeting');
+    await see(owner, 'Moved. The member has been notified.');
+    await see(mei, range(start, start + 0.75 * hour, TOKYO), 30000);
+    await ui.back(owner);
+    await see(owner, `${range(start, start + 0.75 * hour, NEW_YORK)} with Mei`);
+    await shot(owner, 'inbox-meetings');
+    await tap(owner, /^Notifications/);
+    const [here, there] = [ui.clock(asked.starts_at, NEW_YORK), ui.clock(asked.starts_at, TOKYO)];
+    const inTokyo = here.day === there.day ? there.time : `${there.day.slice(0, 3)} ${there.time}`;
+    await see(owner, `Mei · ${range(asked.starts_at, asked.ends_at, NEW_YORK)} (${inTokyo} in Tokyo) · video call`);
+    await ui.back(owner);
+
+    step('owner lands in Tokyo without a connection; the times move to the new clock, the hours do not');
+    await owner.waitForTimeout(500);
+    await ui.savedOnLeaving(owner);
+    owner = await ui.travel(browser, owner, TOKYO);
+    current = owner;
+    await ui.goOffline(owner);
+    await owner.goto(`${ui.BASE}/`);
+    await see(owner, 'All times are now in Tokyo time.', 60000);
+    await see(owner, `${range(start, start + 0.75 * hour, TOKYO)} with Mei`);
+    await ui.goOnline(owner);
+    const zone = async () => (await admin.from('profiles').select('timezone').eq('username', 'owner').single()).data.timezone;
+    for (let i = 0; (await zone()) !== TOKYO; i++) {
+      if (i > 40) throw new Error('the server does not learn that the phone is in Tokyo');
+      await owner.waitForTimeout(1000);
+    }
+    await tap(owner, /^Notifications/);
+    await see(owner, `Mei · ${range(asked.starts_at, asked.ends_at, TOKYO)} · video call`); // the same text, now with one clock
+    await ui.back(owner);
+    await tap(owner, 'Meetings');
+    await see(owner, 'This phone is now on Tokyo time. Your meeting hours are still in New York time.');
+    await see(owner, '09:00–17:00');
+    await shot(owner, 'meetings-travelling');
+    await tap(owner, 'Change Hours');
+    await check(owner, 'radio', 'Tokyo, Where this phone is now');
+    await shot(owner, 'meeting-hours-travelling');
+    await tap(owner, 'Cancel');
+    await see(owner, 'Your meeting hours are still in New York time.');
+
+    step('owner cancels the meeting with a reason');
+    await tap(owner, 'Video Call', false);
+    await tap(owner, 'Cancel Meeting');
+    await fill(owner, 'Reason', 'My flight is late.');
+    await shot(owner, 'meeting-cancel');
+    await tap(owner, 'Cancel It');
+    await see(owner, 'Cancelled. The member has been notified.');
+    current = mei;
+    await see(mei, 'Message: My flight is late.', 30000);
+    await shot(mei, 'meeting-cancelled');
+  } catch (e) {
+    console.log(`FAILED: ${e.message.split('\n')[0]}`);
+    console.log(`screenshot: ${await shot(current, 'failure')}`);
+    console.log(`page: ${current.url()}`);
+    throw e;
+  } finally {
+    for (const page of [owner, mei]) await page.context().close();
+  }
+}
+
 // All parts on a fresh database, or one of them on what the last run left:
 //   npm run test:web -- 3
 (async () => {
-  const parts = [roomsAndDevices, locationRentalsFiles, declineAndSignOut];
+  const parts = [roomsAndDevices, locationRentalsFiles, declineAndSignOut, meetings];
   const only = parts[Number(process.argv[2]) - 1];
-  if (!only) await createOwner();
+  const { count } = await admin.from('profiles').select('id', { count: 'exact', head: true });
+  if (!only || !count) await createOwner();
   const browser = await ui.chromium.launch();
   try {
     for (const part of only ? [only] : parts) await part(browser);

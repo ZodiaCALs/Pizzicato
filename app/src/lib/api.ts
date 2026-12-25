@@ -5,11 +5,15 @@ import { AppError, toAppError } from './errors';
 import type {
   Account,
   AppNotification,
+  ClockTime,
   Feature,
   FileGrant,
   FileRow,
   Folder,
   Item,
+  MeetBy,
+  MeetingDetails,
+  MeetingSettings,
   MovedItem,
   OwnerLocationResult,
   Place,
@@ -67,7 +71,8 @@ const REQUEST_FIELDS = '*, requester:profiles!requester_id(display_name, usernam
 const ROOM = 'room:room_requests(*)';
 const LOCATION = 'location:location_requests(*)';
 const RENTAL = 'rental:rental_requests(*)';
-const REQUEST_SELECT = `${REQUEST_FIELDS}, ${ROOM}, ${LOCATION}, ${RENTAL}`;
+const MEETING = 'meeting:meeting_requests(*, there)';
+const REQUEST_SELECT = `${REQUEST_FIELDS}, ${ROOM}, ${LOCATION}, ${RENTAL}, ${MEETING}`;
 
 function normalizeRequest(row: Record<string, unknown>): RequestRow {
   const room = one(row.room as RequestRow['room']);
@@ -77,6 +82,7 @@ function normalizeRequest(row: Record<string, unknown>): RequestRow {
     room: room ? { ...room, items_moved: Array.isArray(room.items_moved) ? room.items_moved : [] } : null,
     location: one(row.location as RequestRow['location']),
     rental: one(row.rental as RequestRow['rental']),
+    meeting: one(row.meeting as RequestRow['meeting']),
   };
 }
 
@@ -124,8 +130,8 @@ export async function getRequest(id: string): Promise<RequestRow | null> {
   return row ? normalizeRequest(row) : null;
 }
 
-// Approved requests still in effect: visits not over, rentals not returned,
-// location shares not ended. Sorted by what happens next.
+// Approved requests still in effect: visits and meetings not over, rentals not
+// returned, location shares not ended. Sorted by what happens next.
 export async function listActive(kind: RequestKind): Promise<RequestRow[]> {
   const now = new Date().toISOString();
   const base = supabase.from('requests');
@@ -137,6 +143,15 @@ export async function listActive(kind: RequestKind): Promise<RequestRow[]> {
         .eq('kind', 'room')
         .eq('status', 'approved')
         .gt('room.unlock_until', now)
+        .limit(200),
+    );
+  } else if (kind === 'meeting') {
+    rows = await run(
+      base
+        .select(`${REQUEST_FIELDS}, meeting:meeting_requests!inner(*, there)`)
+        .eq('kind', 'meeting')
+        .eq('status', 'approved')
+        .gt('meeting.ends_at', now)
         .limit(200),
     );
   } else if (kind === 'rental') {
@@ -160,7 +175,9 @@ export async function listActive(kind: RequestKind): Promise<RequestRow[]> {
   }
   const list = rows.map(normalizeRequest);
   const at = (r: RequestRow) =>
-    Date.parse(r.room?.unlock_from ?? r.rental?.return_at ?? r.location?.access_until ?? r.created_at);
+    Date.parse(
+      r.room?.unlock_from ?? r.meeting?.starts_at ?? r.rental?.return_at ?? r.location?.access_until ?? r.created_at,
+    );
   return list.sort((a, b) => at(a) - at(b));
 }
 
@@ -253,6 +270,86 @@ export const approveRoomRequest = (id: string, from: Date, until: Date, message:
     p_message: clean(message),
     p_force: force,
   });
+
+// ---------------------------------------------------------------------------
+// Meetings
+// ---------------------------------------------------------------------------
+
+export interface FreeTime {
+  starts_at: string;
+  there: ClockTime; // the same moment on the owner's clock
+}
+
+export interface MeetingTimes {
+  owner_name: string | null;
+  timezone: string | null; // of the owner's hours; none before they are set
+  max_minutes: number;
+  minutes: number; // the length that these times are for
+  has_hours: boolean;
+  times: FreeTime[];
+}
+
+export const meetingTimes = (minutes: number) => rpc<MeetingTimes>('meeting_times', { p_minutes: minutes });
+
+export interface MeetingInput {
+  startsAt: string;
+  minutes: number;
+  purpose: string;
+  meetBy: MeetBy;
+  details: string;
+}
+
+export const submitMeetingRequest = (m: MeetingInput) =>
+  rpc<string>('submit_meeting_request', {
+    p_starts_at: m.startsAt,
+    p_minutes: m.minutes,
+    p_purpose: m.purpose,
+    p_meet_by: m.meetBy,
+    p_details: clean(m.details),
+  });
+
+export interface MeetingCheck {
+  there: MeetingDetails['there'];
+  overlaps: { name: string | null; starts_at: string; ends_at: string }[];
+}
+
+// What a time would mean, before the owner chooses it.
+export const meetingCheck = (id: string, from: Date, minutes: number) =>
+  rpc<MeetingCheck>('meeting_check', { p_request_id: id, p_starts_at: iso(from), p_minutes: minutes });
+
+// Also moves a meeting that is approved already.
+export const approveMeetingRequest = (id: string, from: Date, minutes: number, message: string, force: boolean) =>
+  rpc('approve_meeting_request', {
+    p_request_id: id,
+    p_starts_at: iso(from),
+    p_minutes: minutes,
+    p_message: clean(message),
+    p_force: force,
+  });
+
+export const cancelMeeting = (id: string, reason: string) => rpc('cancel_meeting', { p_request_id: id, p_reason: reason });
+
+export const getMeetingSettings = () =>
+  run<MeetingSettings>(
+    supabase.from('meeting_settings').select('hours, days_off, timezone, max_minutes, notice_minutes').single(),
+  );
+
+export const saveMeetingSettings = (s: MeetingSettings) =>
+  rpc('save_meeting_settings', {
+    p_hours: s.hours,
+    p_days_off: s.days_off,
+    p_timezone: s.timezone,
+    p_max_minutes: s.max_minutes,
+    p_notice_minutes: s.notice_minutes,
+  });
+
+export interface MemberClock {
+  timezone: string;
+  names: string[];
+  minutes: number; // ahead of the time zone asked about, or behind it if negative
+}
+
+export const memberClocks = (timezone: string) => rpc<MemberClock[]>('member_clocks', { p_timezone: timezone });
 
 // ---------------------------------------------------------------------------
 // Items and rentals
@@ -588,7 +685,7 @@ export const resetPassword = (userId: string, password: string) =>
 export const deleteAccount = (userId: string) => accountsFunction({ action: 'delete', user_id: userId });
 
 // ---------------------------------------------------------------------------
-// Notifications and settings
+// Notifications
 // ---------------------------------------------------------------------------
 
 export const listNotifications = () =>
@@ -607,6 +704,3 @@ export async function unreadCount(): Promise<number> {
 
 export const markNotificationsRead = (ids?: string[]) =>
   rpc('mark_notifications_read', { p_ids: ids ?? null });
-
-export const getAppSettings = () =>
-  run<{ timezone: string } | null>(supabase.from('app_settings').select('timezone').maybeSingle());

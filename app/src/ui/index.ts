@@ -18,6 +18,6 @@ export { confirm, OverlayHost, prompt, showActions, showAlert, type SheetAction 
 export { Badge, HeaderButton, HeaderButtonGroup, HeaderTextButton, Screen } from './screen';
 export { Spinner } from './spinner';
 export { TabBar, tabIcon } from './tabbar';
-export { font, FONTS, Text, TYPE, WEB_INPUT } from './text';
+export { font, FONTS, MAX_GROWTH, Text, TYPE, WEB_INPUT } from './text';
 export { dark, light, navigationTheme, ThemeProvider, toneColors, useColors, withAlpha, type Colors, type Tone } from './theme';
 export { toast, ToastHost, useToast } from './toast';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { accessNow, cancelAction, requestState, requestTitle, requestWhen } from '../src/lib/status.ts';
+import { accessNow, cancelAction, requestElsewhere, requestState, requestTitle, requestWhen } from '../src/lib/status.ts';
 import type { RequestRow } from '../src/lib/types.ts';
 
 const now = new Date('2026-12-23T10:00:00Z');
@@ -31,8 +31,25 @@ function room(status: RequestRow['status'], unlock?: [number, number]): RequestR
       unlock_from: unlock ? at(unlock[0]) : null,
       unlock_until: unlock ? at(unlock[1]) : null,
     },
+    meeting: null,
     location: null,
     rental: null,
+  };
+}
+
+function meeting(status: RequestRow['status'], startsIn: number, clock?: string): RequestRow {
+  return {
+    ...room(status),
+    kind: 'meeting',
+    room: null,
+    meeting: {
+      starts_at: at(startsIn),
+      ends_at: at(startsIn + 1),
+      meet_by: 'video',
+      details: null,
+      asked_for: null,
+      there: clock ? { name: 'Mei', timezone: 'Asia/Tokyo', starts_at: clock, ends_at: clock } : null,
+    },
   };
 }
 
@@ -84,6 +101,21 @@ describe('request state', () => {
     assert.equal(over.active, false);
   });
 
+  it('follows a meeting through time', () => {
+    assert.equal(requestState(meeting('approved', 2), now).label, 'Approved · upcoming');
+    assert.equal(requestState(meeting('approved', 0), now).label, 'Happening now');
+    const over = requestState(meeting('approved', -1), now); // it lasts an hour
+    assert.equal(over.label, 'Meeting over');
+    assert.equal(over.active, false);
+  });
+
+  it('says when a meeting was not answered in time', () => {
+    assert.equal(requestState(meeting('pending', 2), now).label, 'Waiting for approval');
+    const late = requestState(meeting('pending', 0), now);
+    assert.equal(late.label, 'Not answered in time');
+    assert.equal(late.active, true); // the owner can still choose another time
+  });
+
   it('follows a rental from pickup to return', () => {
     assert.equal(requestState(rental(false, false, 24), now).label, 'Approved · to pick up');
     assert.equal(requestState(rental(true, false, 24), now).label, 'Borrowed');
@@ -100,21 +132,26 @@ describe('request state', () => {
 
 describe('cancelling (same rules as cancel_request)', () => {
   it('allows withdrawing a pending request', () => {
-    assert.equal(cancelAction(room('pending'), now), 'Withdraw request');
+    assert.equal(cancelAction(room('pending'), now), 'Withdraw Request');
   });
 
   it('allows cancelling an approved visit until it ends', () => {
-    assert.equal(cancelAction(room('approved', [-1, 1]), now), 'Cancel visit');
+    assert.equal(cancelAction(room('approved', [-1, 1]), now), 'Cancel Visit');
     assert.equal(cancelAction(room('approved', [-3, -1]), now), null);
   });
 
+  it('allows cancelling an approved meeting until it ends', () => {
+    assert.equal(cancelAction(meeting('approved', -0.5), now), 'Cancel Meeting');
+    assert.equal(cancelAction(meeting('approved', -1), now), null);
+  });
+
   it('allows cancelling a rental only before pickup', () => {
-    assert.equal(cancelAction(rental(false, false, 24), now), 'Cancel rental');
+    assert.equal(cancelAction(rental(false, false, 24), now), 'Cancel Rental');
     assert.equal(cancelAction(rental(true, false, 24), now), null);
   });
 
   it('allows ending location access early', () => {
-    assert.equal(cancelAction(location('approved', 1), now), 'Stop viewing location');
+    assert.equal(cancelAction(location('approved', 1), now), 'Stop Viewing Location');
     assert.equal(cancelAction(location('approved', -1), now), null);
     assert.equal(cancelAction(location('rejected', null), now), null);
   });
@@ -123,6 +160,7 @@ describe('cancelling (same rules as cancel_request)', () => {
 describe('titles', () => {
   it('names each kind of request', () => {
     assert.equal(requestTitle(room('pending')), 'Studio');
+    assert.equal(requestTitle(meeting('pending', 2)), 'Video Call');
     assert.equal(requestTitle(rental(false, false, 1)), '2 × Projector');
     assert.equal(requestTitle(location('pending', null)), 'Location for 2 h');
   });
@@ -131,6 +169,34 @@ describe('titles', () => {
     const approved = room('approved', [2, 4]);
     assert.equal(requestWhen(approved, now), requestWhen({ ...approved, room: { ...approved.room!, starts_at: approved.room!.unlock_from!, ends_at: approved.room!.unlock_until! } }, now));
     assert.equal(requestWhen(location('pending', null), now), null);
+  });
+});
+
+describe('a meeting on two clocks', () => {
+  const before = process.env.TZ;
+  beforeEach(() => {
+    process.env.TZ = 'America/New_York'; // it is 05:00 here now
+  });
+  afterEach(() => {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  });
+
+  it('is shown on both', () => {
+    const r = meeting('approved', 4, '2026-12-23T23:00');
+    assert.equal(requestWhen(r, now), 'Wed 23 Dec, 09:00–10:00');
+    assert.equal(requestElsewhere(r), '23:00 in Tokyo');
+    assert.equal(requestElsewhere(meeting('approved', 8, '2026-12-24T03:00')), 'Thu 03:00 in Tokyo');
+  });
+
+  it('is shown once if both clocks are the same, or the other one is not known', () => {
+    assert.equal(requestElsewhere(meeting('approved', 4, '2026-12-23T09:00')), null);
+    assert.equal(requestElsewhere(meeting('approved', 4)), null);
+    assert.equal(requestElsewhere(room('pending')), null);
+    // A list that an older version of the app has saved.
+    const { meeting: _, ...old } = room('pending');
+    assert.equal(requestElsewhere(old as RequestRow), null);
+    assert.equal(requestState(old as RequestRow, now).label, 'Waiting for approval');
   });
 });
 

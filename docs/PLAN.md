@@ -12,8 +12,8 @@ can use the app:
 ## 1. Goal and scope
 
 Pizzicato lets you, the owner, give accounts to a small group and handle their requests from your
-phone. You switch on up to four functions per person: room requests, shared files, your location,
-and rentals.
+phone. You switch on up to five functions per person: room requests, meetings, shared files, your
+location, and rentals.
 
 What you decided:
 
@@ -23,6 +23,7 @@ What you decided:
 - Location is a place you choose, never live tracking.
 - No separate file host.
 - The look follows iOS and iPhone apps.
+- Members can book a time to meet you, also from another time zone.
 
 Not included: iOS, live tracking, a push notification service, or controlling a smart lock: an
 approval only sends a notification.
@@ -46,7 +47,7 @@ Android phones (you and members)
         ▼
 Supabase Free plan
   ├─ Sign-in ......... usernames, passwords, sessions
-  ├─ Database ........ 19 tables, a security rule on each, 59 server functions
+  ├─ Database ........ 20 tables, a security rule on each, 71 server functions
   ├─ Live updates .... sends new notifications and request changes to open apps
   ├─ Scheduled job ... reminders every 15 minutes
   └─ admin-accounts .. server function: create and delete accounts, reset passwords
@@ -93,7 +94,7 @@ system keyboard.
   old phone loses access at once. It shows "signed in on another phone" at its next check: every
   minute while open, or when reopened.
 
-## 6. The four functions
+## 6. The five functions
 
 **Room requests**
 
@@ -109,6 +110,34 @@ system keyboard.
 - **Reminder:** the member gets one in the hour before the visit.
 - **Cancelling:** members can withdraw a pending request, or cancel an approved visit until it
   ends.
+
+**Meetings**
+
+- **You set your hours once:** the days and times at which members can meet you (several parts a day if
+  you like, also past midnight), the longest meeting, how long before they must ask, and days off.
+- **Members see** the free times of the next 60 days, by length and day. A time that someone has asked
+  for or booked is no longer offered.
+- **Member fills in:** the time, in person, by phone or by video, a place, number or link if they have
+  one, and the topic. A member can have up to 5 meetings waiting for an answer.
+- **You decide:** approve, optionally at another time or with another length, or decline with a
+  reason. If it overlaps another approved meeting, you're warned and asked to confirm.
+- **Afterwards:** you can move an approved meeting, or cancel it with a reason. Members can cancel it
+  too, until it ends.
+- **Reminder:** both of you get one in the hour before it starts.
+
+**Meetings across time zones**
+
+- A meeting is stored as one moment. Each phone shows it on its own clock, with the other person's
+  time next to it when that differs, and the weekday if it is another day there.
+- Your hours are times on the clock on which you set them. The server turns them into moments day by
+  day, so daylight saving moves nothing. While you set them, you see what they are for members
+  elsewhere.
+- The server works out every time on somebody else's clock, because an old phone may not know the
+  current rules of other countries.
+- When a phone travels, the app follows it: all times change to the new clock, also in notifications.
+  Your hours stay until you change them, and the app reminds you of that.
+- Members see the time zone of your hours, never the one your phone is in. That would be a hint at
+  where you are, which only your location page may give.
 
 **Shared files**
 
@@ -152,26 +181,30 @@ system keyboard.
 - While the app is open, updates arrive instantly and also show as phone notifications.
 - While it's closed, the app checks about every 15 minutes. Android decides the exact timing: two
   checks can be half an hour apart, and further when the phone saves battery.
-- Tapping a notification opens the request.
-- Times in notifications use your phone's time zone.
+- Tapping a notification opens the request. Newer versions of Android bundle several of them, and
+  tapping the bundle opens the app.
+- Times in notifications are on the clock of the phone that shows them. If your meeting hours are on
+  another clock, the text says which one it is.
 
-## 8. Screens (26)
+## 8. Screens (30)
 
 | Who | Screens |
 |---|---|
 | You, tabs | Requests (To decide / Approved / All), Rooms, Items, Files, Location, People |
-| You, forms | Room, Item, Share a file or folder, Your location, Share your location, New account, Account |
-| Members, tabs | Home (shortcuts and my requests), Rooms, Rent, Files, Location. Tabs for functions they don't have are hidden. |
-| Members, forms | Request a room. They apply for an item on the item's own screen. |
+| You, more | Meetings, opened from Requests because the tab bar is full |
+| You, forms | Room, Meeting hours, Item, Share a file or folder, Your location, Share your location, New account, Account |
+| Members, tabs | Home (shortcuts and my requests), Rooms, Meetings, Rent, Files, Location. Tabs for functions they don't have are hidden. |
+| Members, forms | Request a room, Book a meeting. They apply for an item on the item's own screen. |
 | Everyone | Sign in, Request details, Item, Folder, Notifications, Settings, App icon |
 
 ## 9. Data
 
 | Area | Tables |
 |---|---|
-| Accounts | profiles, device_sessions, app_settings |
-| Requests | requests (shared fields), plus room_requests, location_requests, rental_requests |
+| Accounts | profiles, device_sessions |
+| Requests | requests (shared fields), plus room_requests, meeting_requests, location_requests, rental_requests |
 | Rooms | rooms |
+| Meetings | meeting_settings (your hours, days off and rules) |
 | Location | owner_location, saved_places |
 | Rentals | items, item_photos |
 | Files | folders, files, file_chunks, file_grants, file_views |
@@ -236,11 +269,12 @@ other numbers; that test is part of phase 4.
 
 - [x] Database, security rules, server functions and reminders
 - [x] Server function for managing accounts
-- [x] Android app: 26 screens, notifications, background checks
+- [x] Android app: 30 screens, notifications, background checks
 - [x] iOS-style design kit, every screen redesigned, light and dark
 - [x] Black and gold piggy icons: the Note as the app's icon, and 12 to choose from in Settings
 - [x] Tuned for Android phones, and made to cope with lost connections (section 11)
-- [x] 33 server tests, 82 app tests, type and lint checks, all passing
+- [x] Meetings, with both clocks for people in different time zones
+- [x] 52 server tests, 114 app tests, type and lint checks, all passing
 - [x] Browser run-through of every flow with two "phones", including lost connections and a paused
   server, in light and dark mode, all passing
 - [x] Setup guide (`README.md`) and the GitHub workflow that builds the APK
@@ -296,8 +330,8 @@ The times are rough estimates.
 - Check the storage meter now and then, and delete old files to stay under 500 MB.
 - **Backups:** don't rely on the Free plan for these. A one-command backup script would be worth
   adding before the pilot.
-- **Updates:** raise the version in `app/app.json`, run the workflow, and send the new APK. Always
-  sign it with the same key.
+- **Updates:** update the server first (README, "Update to a new version"). Then raise the version in
+  `app/app.json`, run the workflow, and send the new APK. Always sign it with the same key.
 - If nobody uses the app for about a week, Supabase pauses the project. Restore it from the
   dashboard; phones stay signed in.
 - **Forgotten passwords:** you reset members' passwords in the app; the README has the SQL to
@@ -323,7 +357,8 @@ The times are rough estimates.
 - A calendar view of room bookings
 - Opening a smart lock automatically during the approved time
 - Exporting history to a spreadsheet
-- A fifth function; the per-person switches make that straightforward
+- Adding an approved meeting to the phone's calendar
+- Another function; the per-person switches make that straightforward
 
 ## 17. Decisions needed from you
 

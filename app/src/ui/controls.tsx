@@ -17,8 +17,8 @@ import { Icon, type IconName } from './icon';
 import { ListRow, MARGIN, ROW_HEIGHT, RowSeparator, type ListRowProps } from './list';
 import { showActions } from './overlay';
 import { NATIVE_DRIVER, useAnimatedValue } from './anim';
-import { font, Text, WEB_INPUT } from './text';
-import { useColors } from './theme';
+import { font, MAX_GROWTH, Text, TYPE, WEB_INPUT } from './text';
+import { useColors, useTextSize } from './theme';
 
 // --- Switch ------------------------------------------------------------------
 
@@ -135,7 +135,7 @@ export function CheckRow({
       onPress={onPress}
       accessibilityRole={multiple ? 'checkbox' : 'radio'}
       accessibilityState={{ checked }}
-      accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityLabel={accessibilityLabel ?? (subtitle ? `${title}, ${subtitle}` : title)}
       leading={
         multiple ? (
           <Icon
@@ -233,16 +233,16 @@ export function StepperRow({
   onChange,
   min = 1,
   max = 10000,
-  subtitle,
 }: {
   label: string;
   value: number;
   onChange: (value: number) => void;
   min?: number;
   max?: number;
-  subtitle?: string;
 }) {
   const c = useColors();
+  // Room for the label in two lines. Where there is less, the stepper goes under it.
+  const labelWidth = 5 * TYPE.body.size * Math.min(useTextSize(), MAX_GROWTH);
   const clamp = (n: number) => Math.min(max, Math.max(min, n));
   const [text, setText] = useState(String(value));
   const [shown, setShown] = useState(value);
@@ -253,46 +253,48 @@ export function StepperRow({
   const lower = label.toLowerCase();
   return (
     <ListRow
-      title={label}
-      subtitle={subtitle}
-      trailing={
-        <View style={stepStyles.end}>
-          <TextInput
-            value={text}
-            onChangeText={(t) => {
-              const digits = t.replace(/\D/g, '');
-              setText(digits);
-              const n = parseInt(digits, 10);
-              if (Number.isFinite(n)) onChange(clamp(n));
-            }}
-            onBlur={() => setText(String(value))}
-            keyboardType="number-pad"
-            accessibilityLabel={label}
-            selectionColor={c.tint}
-            cursorColor={c.tint}
-            maxLength={6}
-            style={[font('body'), stepStyles.number, { color: c.label }, WEB_INPUT]}
-          />
-          <View style={[stepStyles.stepper, { backgroundColor: c.tertiaryFill }]}>
-            <Pressable
-              onPress={() => onChange(clamp(value - 1))}
-              disabled={value <= min}
-              accessibilityRole="button"
-              accessibilityLabel={`Fewer ${lower}`}
-              style={({ pressed }) => [stepStyles.half, pressed ? { backgroundColor: c.fill } : null]}
-            >
-              <Icon name="remove" size={22} color={value <= min ? c.tertiaryLabel : c.label} />
-            </Pressable>
-            <View style={[stepStyles.divider, { backgroundColor: c.separator }]} />
-            <Pressable
-              onPress={() => onChange(clamp(value + 1))}
-              disabled={value >= max}
-              accessibilityRole="button"
-              accessibilityLabel={`More ${lower}`}
-              style={({ pressed }) => [stepStyles.half, pressed ? { backgroundColor: c.fill } : null]}
-            >
-              <Icon name="add" size={22} color={value >= max ? c.tertiaryLabel : c.label} />
-            </Pressable>
+      title={
+        <View style={stepStyles.row}>
+          <Text style={[stepStyles.label, { flexBasis: labelWidth }]}>{label}</Text>
+          <View style={stepStyles.end}>
+            <TextInput
+              value={text}
+              onChangeText={(t) => {
+                const digits = t.replace(/\D/g, '');
+                setText(digits);
+                const n = parseInt(digits, 10);
+                if (Number.isFinite(n)) onChange(clamp(n));
+              }}
+              onBlur={() => setText(String(value))}
+              keyboardType="number-pad"
+              accessibilityLabel={label}
+              selectionColor={c.tint}
+              cursorColor={c.tint}
+              maxLength={6}
+              maxFontSizeMultiplier={MAX_GROWTH}
+              style={[font('body'), stepStyles.number, { color: c.label }, WEB_INPUT]}
+            />
+            <View style={[stepStyles.stepper, { backgroundColor: c.tertiaryFill }]}>
+              <Pressable
+                onPress={() => onChange(clamp(value - 1))}
+                disabled={value <= min}
+                accessibilityRole="button"
+                accessibilityLabel={`Fewer ${lower}`}
+                style={({ pressed }) => [stepStyles.half, pressed ? { backgroundColor: c.fill } : null]}
+              >
+                <Icon name="remove" size={22} color={value <= min ? c.tertiaryLabel : c.label} />
+              </Pressable>
+              <View style={[stepStyles.divider, { backgroundColor: c.separator }]} />
+              <Pressable
+                onPress={() => onChange(clamp(value + 1))}
+                disabled={value >= max}
+                accessibilityRole="button"
+                accessibilityLabel={`More ${lower}`}
+                style={({ pressed }) => [stepStyles.half, pressed ? { backgroundColor: c.fill } : null]}
+              >
+                <Icon name="add" size={22} color={value >= max ? c.tertiaryLabel : c.label} />
+              </Pressable>
+            </View>
           </View>
         </View>
       }
@@ -301,7 +303,9 @@ export function StepperRow({
 }
 
 const stepStyles = StyleSheet.create({
-  end: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: 14, rowGap: 8 },
+  label: { flexGrow: 1, flexShrink: 1 },
+  end: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }, // Android wraps a row only if both parts may shrink
   number: { width: 64, textAlign: 'right', paddingVertical: 4, includeFontPadding: false },
   stepper: { flexDirection: 'row', alignItems: 'center', height: 34, borderRadius: 17, overflow: 'hidden' },
   half: { width: 48, height: 34, alignItems: 'center', justifyContent: 'center' },
@@ -340,6 +344,7 @@ export function FieldRow({ placeholder, label, accessibilityLabel, trailing, mul
         cursorColor={c.tint}
         underlineColorAndroid="transparent"
         textAlignVertical={multiline ? 'top' : 'center'}
+        maxFontSizeMultiplier={MAX_GROWTH}
         {...input}
         style={[
           font('body'),
@@ -358,7 +363,7 @@ export function FieldRow({ placeholder, label, accessibilityLabel, trailing, mul
 const fieldStyles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', minHeight: ROW_HEIGHT, paddingHorizontal: MARGIN, gap: 10 },
   multiline: { alignItems: 'flex-start' },
-  label: { width: 112, flexShrink: 0 },
+  label: { minWidth: 112, flexShrink: 0 },
   input: { flex: 1, minWidth: 0, paddingVertical: 13, paddingHorizontal: 0, includeFontPadding: false },
   inputWithLabel: { textAlign: 'right' },
   inputMultiline: { minHeight: 96, paddingTop: 14 },

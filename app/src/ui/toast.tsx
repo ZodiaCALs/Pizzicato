@@ -46,8 +46,11 @@ function ToastView({ id, message }: { id: number; message: string }) {
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
-    Animated.spring(progress, { toValue: 1, useNativeDriver: NATIVE_DRIVER, speed: 18, bounciness: 6 }).start();
-    const timer = setTimeout(() => setLeaving(true), Math.min(6000, 2600 + message.length * 30));
+    let timer: ReturnType<typeof setTimeout>;
+    // Its time counts from when it is really there: after a start, a slow phone may draw nothing for a while.
+    Animated.spring(progress, { toValue: 1, useNativeDriver: NATIVE_DRIVER, speed: 18, bounciness: 6 }).start(() => {
+      timer = setTimeout(() => setLeaving(true), Math.min(6000, 2200 + message.length * 30));
+    });
     return () => clearTimeout(timer);
   }, [message, progress]);
 
