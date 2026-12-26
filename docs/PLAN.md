@@ -1,13 +1,12 @@
 # Pizzicato project plan
 
-**Where things stand:** the app and its server are built and tested, with a local copy of the server
-and on every Android version from 7 to 16, in emulators. GitHub builds the APK (**Actions > Android
-APK**). So far it is a test build that is not connected to a server. Two things remain before anyone
-can use the app:
+**Where things stand:** version 1.0.0 is built and connected to its server, a free Supabase project.
+Every function has been tested on that server, and on every Android version from 7 to 16, in
+emulators. GitHub builds the APK (**Actions > Android APK**). What remains (section 13):
 
-- setting up your free Supabase project, and building the APK again with its address (section 13,
-  phases 2 and 3)
-- testing on real phones
+- creating your owner account (phase 2)
+- publishing the release (phase 3)
+- testing on real phones (phase 4)
 
 ## 1. Goal and scope
 
@@ -282,7 +281,8 @@ other numbers; that test is part of phase 4.
 - [x] Pushed to GitHub
 - [x] Compiled into an APK on GitHub, as a test build
 - [x] Run-through on every Android version from 7 to 16, in emulators on GitHub (`tests/android`)
-- [ ] Your Supabase project set up
+- [x] Supabase project set up, and the app connected to it: all server tests and the browser
+  run-through also pass there
 - [ ] Tested on real phones
 
 ## 13. Steps to launch
@@ -293,18 +293,18 @@ The times are rough estimates.
 
 - [x] Commit and push everything to this repository.
 
-**Phase 2: server (30 to 45 minutes, you, following README steps 1 to 5)**
+**Phase 2: server (README, steps 1 to 5)**
 
-- [ ] Create the Supabase project and turn off public sign-up.
-- [ ] Run `supabase link`, `supabase db push` and `supabase functions deploy admin-accounts`.
-- [ ] Create your owner account in the dashboard and check that reminders are on.
+- [x] Create the Supabase project and turn off public sign-up.
+- [x] Put the database and the server function in place, and check that reminders are on.
+- [ ] Create your owner account in the dashboard (README, step 4). It takes a few minutes.
 
 **Phase 3: APK (about 20 minutes, mostly waiting)**
 
 - [x] First APK, without a server, to see that it builds, installs and opens.
-- [ ] Put the server's address and its publishable key into `app/server.json` (README, step 5), then
-  run the "Android APK" workflow again. It needs no signing key yet. If the build fails, the run's
-  page says why.
+- [x] Put the server's address and its publishable key into `app/server.json`, and build it again.
+- [ ] Publish version 1.0.0 on the Releases page. GitHub builds the APK and adds it there. It needs no
+  signing key yet. If the build fails, the run's page says why.
 
 **Phase 4: test on your phone (1 to 2 hours)**
 

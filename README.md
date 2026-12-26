@@ -218,9 +218,11 @@ key, put the `PIZZICATO_KEYSTORE` (absolute path), `PIZZICATO_KEYSTORE_PASSWORD`
 
 ### 7. Install it on phones
 
-The app runs on Android 7 and newer. Send the APK file to each phone, for example through a cloud
-drive or a chat app, and open it there. Android asks once to allow installing apps from that
-source. It may also warn that the app is from an unknown developer; choose to install anyway.
+The app runs on Android 7 and newer. On the phone, open the page of the
+[newest release](https://github.com/ZodiaCALs/Pizzicato/releases/latest) and tap the APK under
+**Assets**. Or send the APK file to the phone, for example with a chat app, and open it there. Android
+asks once to allow installing apps from that source. It may also warn that the app is from an unknown
+developer; choose to install anyway.
 
 ## Update to a new version
 
