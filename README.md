@@ -55,7 +55,8 @@ You need a computer with [Node.js](https://nodejs.org) 22 or newer, and this rep
 ### 1. Create a Supabase project
 
 Sign up at [supabase.com](https://supabase.com), create a new project (the Free plan) and pick a
-region near you. Keep the database password somewhere safe.
+region near you. Keep the database password somewhere safe. You don't need to change anything under
+**Data access**.
 
 ### 2. Turn off public sign-up
 
@@ -121,36 +122,47 @@ username. To change it, run this in the SQL Editor:
 
 You create every other account from inside the app.
 
-### 5. Find the app's server settings
+### 5. Give the app its server
 
-In **Project Settings > API Keys** (and **Data API** for the URL) you need two values:
+In **Project Settings > API Keys** (and **Data API** for the URL) you find the project URL and the
+**publishable** key. Put both into `app/server.json` and commit the file:
 
-- the project URL, `https://<project-ref>.supabase.co`
-- the **publishable** key, which starts with `sb_publishable_`
+```json
+{
+  "url": "https://<project-ref>.supabase.co",
+  "publishableKey": "sb_publishable_..."
+}
+```
 
-The publishable key is meant to be built into apps, so it is safe to share. Never put the
-**secret** key (`sb_secret_...`) in the app, in `app/.env`, or in GitHub variables. The server
-function gets it from Supabase by itself.
+Both are public, also in a public repository: they are inside every copy of the app, and without an
+account they open nothing. Never put the **secret** key (`sb_secret_...`) into this file, `app/.env`
+or GitHub variables. Everyone could read it in the app, so the build on GitHub stops when it finds
+one. The server function gets it from Supabase by itself.
+
+To build the app for another server without changing the file, set two variables instead, always
+both of them: `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` on GitHub (**Settings > Secrets and
+variables > Actions > Variables**), or the ones in `app/.env.example` on your own computer.
 
 ### 6. Build the APK
 
 #### Option A: on GitHub (free, no Android tools needed)
 
-1. Put this repository on GitHub (a private repository is fine).
-2. In the repository's **Settings > Secrets and variables > Actions > Variables**, add
-   `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` with the values from step 5. The build also works
-   without them, but that app only opens a page saying it is not set up yet.
-3. Open **Actions > Android APK > Run workflow**. After about 10 to 15 minutes, the APK is listed
+1. Put this repository on GitHub (a private repository is fine), with your `app/server.json` from
+   step 5. The build also works without a server, but that app only opens a page saying it is not
+   set up yet.
+2. Open **Actions > Android APK > Run workflow**. After about 10 to 15 minutes, the APK is listed
    under the run's **Artifacts**.
 
 To give a version a page and a lasting download link, make a release instead: **Releases > Draft a
-new release**, type a new tag such as `v1.0.1`, and publish it. GitHub builds the APK and adds it to
-the release about 15 minutes later.
+new release**, type a new tag with the version from `app/app.json`, such as `v1.0.1`, and publish
+it. GitHub builds the APK and adds it to the release about 15 minutes later, as
+`pizzicato-1.0.1.apk`.
 
 Your own signing key (next section) can wait until you give the app to other people. Android
 refuses an APK with no signature at all, so without your key the build uses the test signature
-that every React Native project shares, and the file name ends in `-test`. Phones have to
-uninstall a test build before they can install one signed with your key.
+that every React Native project shares. The files under **Artifacts** then end in `-test`. Anyone
+can use that signature, so a phone would also accept an update that somebody else made. Phones have
+to uninstall such a build before they can install one signed with your key.
 
 Builds are free. In a public repository there is no limit, and anyone can see the code and download
 what is on the Releases page (nobody gets in without an account from you). A private repository gets
@@ -181,7 +193,7 @@ phone must uninstall the app before it can install a new version. For GitHub, ad
 #### Option B: on your own computer
 
 You need the Android SDK (installed with [Android Studio](https://developer.android.com/studio))
-and Java 17. Create `app/.env` from `app/.env.example` with the values from step 5. Then:
+and Java 17. With your server in `app/server.json` (step 5), run:
 
 ```bash
 cd app

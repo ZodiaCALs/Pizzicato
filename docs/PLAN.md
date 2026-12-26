@@ -218,7 +218,8 @@ system keyboard.
 - Every rule also checks that the phone is the account's current one. A replaced or signed-out
   phone sees nothing, even if its old sign-in token hasn't expired yet.
 - Public sign-up is off, so only you create accounts.
-- The app contains only the publishable key; the secret key stays inside Supabase.
+- The app contains only the publishable key; the secret key stays inside Supabase. The build on
+  GitHub stops if it finds a secret key in the app's settings.
 - Each phone keeps the sign-in, the main lists, item photos it has shown and files that were opened,
   in the app's private storage. Signing out deletes all of it, and Google's phone backup leaves it
   out. Your location and saved places are never kept there.
@@ -274,7 +275,7 @@ other numbers; that test is part of phase 4.
 - [x] Black and gold piggy icons: the Note as the app's icon, and 12 to choose from in Settings
 - [x] Tuned for Android phones, and made to cope with lost connections (section 11)
 - [x] Meetings, with both clocks for people in different time zones
-- [x] 52 server tests, 114 app tests, type and lint checks, all passing
+- [x] 52 server tests, 121 app tests, type and lint checks, all passing
 - [x] Browser run-through of every flow with two "phones", including lost connections and a paused
   server, in light and dark mode, all passing
 - [x] Setup guide (`README.md`) and the GitHub workflow that builds the APK
@@ -301,8 +302,9 @@ The times are rough estimates.
 **Phase 3: APK (about 20 minutes, mostly waiting)**
 
 - [x] First APK, without a server, to see that it builds, installs and opens.
-- [ ] Add the GitHub variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, then run the "Android
-  APK" workflow again. It needs no signing key yet. If the build fails, the run's page says why.
+- [ ] Put the server's address and its publishable key into `app/server.json` (README, step 5), then
+  run the "Android APK" workflow again. It needs no signing key yet. If the build fails, the run's
+  page says why.
 
 **Phase 4: test on your phone (1 to 2 hours)**
 

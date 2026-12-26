@@ -3,15 +3,18 @@
 # APK appears under the run's Artifacts. Or make a release with a new tag such as
 # v1.0.1 (or push the tag), and the APK is also put on the Releases page.
 #
-# It builds without any settings, for a first try. For an APK that members can
-# use, set these in Settings > Secrets and variables > Actions:
+# The app connects to the server in app/server.json (README, step 5). Without
+# one, it opens on a page that says it is not set up yet.
 #
-#   Variables SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (README, step 5).
-#     Without them, the app opens on a page that says it is not set up yet.
+# It builds without any other settings. These are for later, in Settings >
+# Secrets and variables > Actions:
+#
 #   Secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (README,
 #     "Your signing key"). Without them, the APK has the test signature that
 #     every React Native project shares. If yours differ from the defaults, also
 #     ANDROID_KEY_ALIAS (pizzicato) and ANDROID_KEY_PASSWORD (the keystore's).
+#   Variables SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY, both, only to build the
+#     app for another server than the one in app/server.json.
 name: Android APK
 
 on:
@@ -42,20 +45,32 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check the server settings
-        run: |
-          case "$EXPO_PUBLIC_SUPABASE_KEY" in
-            sb_secret_*) echo "::error::SUPABASE_PUBLISHABLE_KEY holds a secret key. Use the publishable key (sb_publishable_...)."; exit 1 ;;
-          esac
-          if [ -z "$EXPO_PUBLIC_SUPABASE_URL" ] || [ -z "$EXPO_PUBLIC_SUPABASE_KEY" ]; then
-            echo "::warning title=No server yet::The variables SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are not set, so this app opens on a page that says it is not set up yet. Add them (README, step 5) and run this again."
-          fi
-
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
+
+      # Asks the app's own code which server it will use. Everything in app/server.json is in the
+      # APK, also when the variables name another server, so all of it is checked for secret keys.
+      - name: Check the server settings
+        id: server
+        run: |
+          node --no-warnings --experimental-strip-types --input-type=module -e '
+            import { appendFileSync } from "node:fs";
+            import file from "./server.json" with { type: "json" };
+            import { IS_CONFIGURED, isSecretKey, SUPABASE_KEY, SUPABASE_URL } from "./src/lib/config.ts";
+            if ([SUPABASE_KEY, ...Object.values(file)].some(isSecretKey)) {
+              console.log("::error title=This is a secret key::Everyone could read it in the app. Use the publishable key (sb_publishable_...) in app/server.json, or in the variable SUPABASE_PUBLISHABLE_KEY. If the secret key was public, delete it in the Supabase dashboard and make a new one.");
+              process.exit(1);
+            }
+            if (!IS_CONFIGURED) {
+              console.log("::warning title=No server yet::This app opens on a page that says it is not set up yet. Put the address and the key of your server into app/server.json (README, step 5) and run this again.");
+            }
+            const url = IS_CONFIGURED ? SUPABASE_URL : "";
+            console.log(`Server: ${url || "none"}`);
+            appendFileSync(process.env.GITHUB_OUTPUT, `url=${url}\n`);
+          '
 
       - uses: actions/setup-java@v6
         with:
@@ -113,10 +128,15 @@ jobs:
 
       - name: Name and check the APK
         id: apk
+        env:
+          SERVER: ${{ steps.server.outputs.url }}
         run: |
           version=$(node -p "require('./app.json').expo.version")
           case "$SIGNED_WITH" in "your own key") suffix="" ;; *) suffix="-test" ;; esac
-          apk="pizzicato-${version}-build${GITHUB_RUN_NUMBER}${suffix}.apk"
+          case "$GITHUB_REF" in
+            refs/tags/v*) apk="pizzicato-${version}.apk" ;; # the one file of a release
+            *) apk="pizzicato-${version}-build${GITHUB_RUN_NUMBER}${suffix}.apk" ;;
+          esac
           cp android/app/build/outputs/apk/release/app-release.apk "$apk"
 
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
@@ -126,7 +146,7 @@ jobs:
           size="$(( $(stat -c %s "$apk") / 1048576 )) MB"
           abis=$(sed -n "s/^native-code: //p" <<< "$badging" | tr -d "'")
           min=$(sed -nE "s/^(minSdkVersion|sdkVersion):'([0-9]+)'.*/\2/p" <<< "$badging" | head -n 1)
-          server="${EXPO_PUBLIC_SUPABASE_URL:-not set yet}"
+          server="${SERVER:-not set yet}"
           {
             echo "### $apk"
             echo
@@ -142,7 +162,7 @@ jobs:
             echo "file=$apk"
             echo "version=$version"
             [ "$SIGNED_WITH" = "your own key" ] && echo "own_key=yes" || echo "own_key="
-            [ -n "$EXPO_PUBLIC_SUPABASE_URL" ] && echo "server=yes" || echo "server="
+            [ -n "$SERVER" ] && echo "server=yes" || echo "server="
           } >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7
@@ -177,12 +197,13 @@ jobs:
         run: |
           {
             echo "Download **$FILE** on an Android phone (Android 7 or newer) and open it to install the app."
+            [ -z "$SERVER" ] || echo $'\nTo sign in, you need an account from the owner.'
             [ -n "$SERVER" ] || echo $'\nThis build is not connected to a server yet. It installs and opens, but only shows a page that says it is not set up.'
-            [ -n "$OWN_KEY" ] || echo $'\nThis build has a test signature. Before a phone can install a later build with the final signature, this one has to be uninstalled.'
+            [ -n "$OWN_KEY" ] || echo $'\nThe app is signed with the test key that every React Native project shares, so only install updates from the owner or from this page. If a later version is signed with a key of its own, uninstall this one first. Accounts and everything in them stay on the server.'
             echo $'\n<sub>SHA-256: '"$(sha256sum "apk/$FILE" | cut -d' ' -f1)</sub>"
           } > notes.md
           title="Pizzicato $VERSION" kind=--latest
-          [ -n "$SERVER" ] && [ -n "$OWN_KEY" ] || { title="$title (test build)"; kind=--prerelease; }
+          [ -n "$SERVER" ] || { title="$title (test build)"; kind=--prerelease; }
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then # made by hand, together with the tag
             gh release upload "$GITHUB_REF_NAME" "apk/$FILE" --clobber
           else
