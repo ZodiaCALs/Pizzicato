@@ -1,0 +1,5 @@
+- Android 7.0 (API 24), 720 x 1560 pixels
+- "Room request approved" arrived 10 minutes later
+- **FAILED: she swipes the app away, and the next answer arrives all the same** (picture 04-FAILED): Missing: the app shows none of its pages
+- On the screen: Pizzicato Is Locked | Confirm that it is you with your fingerprint, your face or this phone's screen lock. | Unlock | Sign Out
+- **on_its_own: 1 failed** after 818 s
