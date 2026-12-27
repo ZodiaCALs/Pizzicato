@@ -4,7 +4,6 @@
 Every function has been tested on that server, and on every Android version from 7 to 16, in
 emulators. GitHub builds the APK (**Actions > Android APK**). What remains (section 13):
 
-- creating your owner account (phase 2)
 - publishing the release (phase 3)
 - testing on real phones (phase 4)
 
@@ -297,7 +296,7 @@ The times are rough estimates.
 
 - [x] Create the Supabase project and turn off public sign-up.
 - [x] Put the database and the server function in place, and check that reminders are on.
-- [ ] Create your owner account in the dashboard (README, step 4). It takes a few minutes.
+- [x] Create your owner account in the dashboard (README, step 4).
 
 **Phase 3: APK (about 20 minutes, mostly waiting)**
 
