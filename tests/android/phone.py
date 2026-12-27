@@ -439,11 +439,19 @@ class Phone:
             print(f'    (typed "{value}" into "{label}", it shows "{now}")', flush=True)
         else:
             raise Missing(f'the field "{label}" shows "{now}" instead of "{value}"')
-        keys = [n.box[1] for n in self.nodes(None) if 'inputmethod' in n.package and n.size[0] > self.width * 0.9]
-        if keys and self.field(label).middle[1] > min(keys):
-            raise Missing(f'the keyboard covers the field "{label}"')
+        if self.under_keyboard(label):  # or only under a tip above the keys, which goes away with them and does not come back
+            self.hide_keyboard()
+            self.ui.click(*self.field(label).middle)
+            self.until(self.keyboard, 5)
+            time.sleep(1)
+            if self.under_keyboard(label):
+                raise Missing(f'the keyboard covers the field "{label}"')
         if hide:
             self.hide_keyboard()
+
+    def under_keyboard(self, label):
+        keys = [n.box[1] for n in self.nodes(None) if 'inputmethod' in n.package and n.size[0] > self.width * 0.9]
+        return bool(keys) and self.field(label).middle[1] > min(keys)
 
     def answer(self, *answers, timeout=8, packages=('permissioncontroller', 'packageinstaller')):
         """Answers a question of Android itself, if it asks one."""
