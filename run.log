@@ -1,0 +1,29 @@
+   Android 7.0 (API 24), 720 x 1560 pixels
+
+######## update
+   ok: the old version is installed: Performing Streamed Install
+Success
+
+== Uma signs in to the old version and chooses another icon
+   ok: the home screen has the Face: ['com.pizzicato.app/.icon.face_gold_on_black']
+
+== the new version goes over it
+   ok: Android installs it: Performing Streamed Install
+Success
+   ok: the icon is still the one she chose: ['com.pizzicato.app/.icon.face_gold_on_black']
+   Checks on the list of Android after the update: 1
+
+== it asks who it is, and shows what was there
+   ok: Android asks
+   ok: she is still signed in
+
+== an answer arrives while the app is closed
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the notification is there
+   Notification: "Room request approved" / "Studio V is unlocked Mon 28 Dec, 09:07–11:07. Come in by the side door."
+
+- Android 7.0 (API 24), 720 x 1560 pixels
+- Checks on the list of Android after the update: 1
+- Notification: "Room request approved" / "Studio V is unlocked Mon 28 Dec, 09:07–11:07. Come in by the side door."
+- **update: passed** after 63 s
