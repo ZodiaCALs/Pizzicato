@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -17,9 +17,16 @@ export default function SignIn() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [isShown, setIsShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const notice = state.status === 'signed_out' ? state.notice : null;
+
+  // React Native loses a new kind of keyboard if it has to show the password in the same step.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setIsShown(showPassword));
+    return () => cancelAnimationFrame(frame);
+  }, [showPassword]);
 
   const submit = async () => {
     setBusy(true);
@@ -73,7 +80,7 @@ export default function SignIn() {
               autoCorrect={false}
               autoComplete="current-password"
               textContentType="password"
-              keyboardType={showPassword ? 'visible-password' : 'default'}
+              keyboardType={showPassword && isShown ? 'visible-password' : 'default'}
               returnKeyType="go"
               onSubmitEditing={() => void submit()}
               trailing={
