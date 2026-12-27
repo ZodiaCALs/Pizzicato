@@ -1,0 +1,4 @@
+- Android 13 (API 33), 720 x 1560 pixels
+- Checks on the list of Android after the update: 1
+- Notification: "Room request approved" / "Studio V is unlocked Mon 28 Dec, 09:08–11:08. Come in by the side door."
+- **update: passed** after 68 s
