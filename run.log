@@ -1,0 +1,154 @@
+   Android 16 (API 36), 720 x 1560 pixels
+
+######## live
+
+== the released APK installs and opens
+   ok: Android installs it: Performing Streamed Install
+Success
+   The released APK opens, 7050 ms until the first picture
+
+== 1 (es): she types in "Contraseña" while Android clears away the old fields
+   ok: it is still the same run of the app
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 40, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/live.py", line 94, in typing_through_a_clean_up
+    check(now == before, f'the app has not crashed ({before}, now {now or "gone"}; typing took {took:.1f} s)')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 61, in check
+    raise AssertionError(what)
+AssertionError: the app has not crashed (3089, now gone; typing took 5.1 s)
+   On the screen: At a glance | Sun, Dec 27 | Gmail | Photos | YouTube | Home | Phone | Messages | Chrome | Pizzicato | Google search | Google app | Voice search | Google Lens
+
+== 2 (ja): she types in "ユーザー名" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (4554, now 4554; typing took 3.8 s)
+   ok: all 108 letters are there (108)
+
+== 3 (zh-Hans): she types in "密码" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (4554, now 4554; typing took 4.3 s)
+   ok: all 108 letters are there (108)
+
+== 4 (ko): she types in "사용자 이름" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (4554, now 4554; typing took 3.8 s)
+   ok: all 108 letters are there (108)
+
+== 5 (ru): she types in "Пароль" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (4554, now 4554; typing took 4.3 s)
+   ok: all 108 letters are there (108)
+
+== 6 (es): she types in "Usuario" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (4554, now 4554; typing took 3.5 s)
+   ok: all 108 letters are there (108)
+
+== 7 (ja): she types in "パスワード" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (4554, now 4554; typing took 3.3 s)
+   ok: all 108 letters are there (108)
+
+== 8 (zh-Hans): she types in "用户名" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (4554, now 4554; typing took 3.3 s)
+   ok: all 108 letters are there (108)
+
+== 9 (ko): she types in "비밀번호" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (4554, now 4554; typing took 2.7 s)
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 40, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/live.py", line 95, in typing_through_a_clean_up
+    shows = p.field(label).text
+            ~~~~~~~^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 420, in field
+    return self.find(lambda n: 'EditText' in n.kind and named(label)(n), f'the field "{label}"', timeout)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 366, in find
+    raise Missing(f'{what} is not there{f" (only under {over[0]})" if hits else ""}{where}. On the screen: {seen[:900]}')
+phone.Missing: the field "비밀번호" is not there (com.google.android.apps.nexuslauncher/.NexusLauncherActivity is in front). On the screen: 
+
+== 10 (ru): she types in "Логин" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (6207, now 6207; typing took 3.7 s)
+   ok: all 108 letters are there (108)
+
+== 11 (es): she types in "Contraseña" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (6207, now 6207; typing took 3.4 s)
+   ok: all 108 letters are there (108)
+
+== 12 (ja): she types in "ユーザー名" while Android clears away the old fields
+   ok: it is still the same run of the app
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 40, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/live.py", line 94, in typing_through_a_clean_up
+    check(now == before, f'the app has not crashed ({before}, now {now or "gone"}; typing took {took:.1f} s)')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 61, in check
+    raise AssertionError(what)
+AssertionError: the app has not crashed (6207, now gone; typing took 2.7 s)
+   On the screen: At a glance | Sun, Dec 27 | Gmail | Photos | YouTube | Home | Phone | Messages | Chrome | Pizzicato | Google search | Google app | Voice search | Google Lens
+
+== 13 (zh-Hans): she types in "密码" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (6739, now 6739; typing took 3.6 s)
+   ok: all 108 letters are there (108)
+
+== 14 (ko): she types in "사용자 이름" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (6739, now 6739; typing took 3.3 s)
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 40, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/live.py", line 95, in typing_through_a_clean_up
+    shows = p.field(label).text
+            ~~~~~~~^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 420, in field
+    return self.find(lambda n: 'EditText' in n.kind and named(label)(n), f'the field "{label}"', timeout)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 366, in find
+    raise Missing(f'{what} is not there{f" (only under {over[0]})" if hits else ""}{where}. On the screen: {seen[:900]}')
+phone.Missing: the field "사용자 이름" is not there (com.google.android.apps.nexuslauncher/.NexusLauncherActivity is in front). On the screen: 
+   Typing while Android clears away the old fields: 2 of 14 rounds crashed [1, 12]
+
+- Android 16 (API 36), 720 x 1560 pixels
+- The released APK opens, 7050 ms until the first picture
+- **FAILED: 1 (es): she types in "Contraseña" while Android clears away the old fields** (picture 02-FAILED): AssertionError: the app has not crashed (3089, now gone; typing took 5.1 s)
+- On the screen: At a glance | Sun, Dec 27 | Gmail | Photos | YouTube | Home | Phone | Messages | Chrome | Pizzicato | Google search | Google app | Voice search | Google Lens
+- **FAILED: 9 (ko): she types in "비밀번호" while Android clears away the old fields** (picture 03-FAILED): Missing: the field "비밀번호" is not there (com.google.android.apps.nexuslauncher/.NexusLauncherActivity is in front). On the screen: 
+- **FAILED: 12 (ja): she types in "ユーザー名" while Android clears away the old fields** (picture 04-FAILED): AssertionError: the app has not crashed (6207, now gone; typing took 2.7 s)
+- On the screen: At a glance | Sun, Dec 27 | Gmail | Photos | YouTube | Home | Phone | Messages | Chrome | Pizzicato | Google search | Google app | Voice search | Google Lens
+- **FAILED: 14 (ko): she types in "사용자 이름" while Android clears away the old fields** (picture 05-FAILED): Missing: the field "사용자 이름" is not there (com.google.android.apps.nexuslauncher/.NexusLauncherActivity is in front). On the screen: 
+- Typing while Android clears away the old fields: 2 of 14 rounds crashed [1, 12]
+- **live: 4 failed** after 337 s
+- live: Android wrote down 68 problem(s):
+```
+12-27 08:31:43.765 E/ReactNativeJS( 3089): { [Error: Exception in HostFunction: java.lang.IllegalStateException: Required value was null.
+12-27 08:31:43.765 E/ReactNativeJS( 3089): 	at f53.q(r8-map-id-06357aa3cf85a239336427c1972c20453efcc90f0be3c0f07e0bb29b6b307c0d:3)
+12-27 08:31:43.765 E/ReactNativeJS( 3089): 	at wx3.h(r8-map-id-06357aa3cf85a239336427c1972c20453efcc90f0be3c0f07e0bb29b6b307c0d:32)
+12-27 08:31:43.765 E/ReactNativeJS( 3089): 	at wx3.f(r8-map-id-06357aa3cf85a239336427c1972c20453efcc90f0be3c0f07e0bb29b6b307c0d:1)
+12-27 08:31:43.765 E/ReactNativeJS( 3089): 	at com.facebook.react.fabric.FabricUIManager.measureText(r8-map-id-06357aa3cf85a239336427c1972c20453efcc90f0be3c0f07e0bb29b6b307c0d:64)
+12-27 08:31:43.765 E/ReactNativeJS( 3089): 	at com.facebook.jni.NativeRunnable.run(Native Method)
+12-27 08:31:43.765 E/ReactNativeJS( 3089): 	at android.os.Handler.handleCallback(Handler.java:995)
+12-27 08:31:43.765 E/ReactNativeJS( 3089): 	at android.os.Handler.dispatchMessage(Handler.java:103)
+12-27 08:31:43.765 E/ReactNativeJS( 3089): 	at com.facebook.react.bridge.queue.MessageQueueThreadHandler.dispatchMessage(r8-map-id-06357aa3cf85a239336427c1972c20453efcc90f0be3c0f07e0bb29b6b307c0d:4)
+12-27 08:31:43.765 E/ReactNativeJS( 3089): 	at android.os.Looper.loopOnce(Looper.java:248)
+12-27 08:31:43.765 E/ReactNativeJS( 3089): 	at android.os.Looper.loop(Looper.java:338)
+12-27 08:31:43.765 E/ReactNativeJS( 3089): 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion.startNewBackgroundThread$lambda$0(r8-map-id-06357aa3cf85a239336427c1972c20453efcc90f0be3c0f07e0bb29b6b307c0d:29)
+12-27 08:31:43.765 E/ReactNativeJS( 3089): 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion.a(r8-map-id-06357aa3cf85a239336427c1972c20453efcc90f0be3c0f07e0bb29b6b307c0d:1)
+12-27 08:31:43.765 E/ReactNativeJS( 3089): 	at x6.run(r8-map-id-06357aa3cf85a239336427c1972c20453efcc90f0be3c0f07e0bb29b6b307c0d:174)
+12-27 08:31:43.765 E/ReactNativeJS( 3089): 	at java.lang.Thread.run(Thread.java:1119)
+12-27 08:31:43.765 E/ReactNativeJS( 3089): ] componentStack: '', isComponentError: true }
+12-27 08:31:43.871 E/AndroidRuntime( 3089): FATAL EXCEPTION: mqt_v_native
+12-27 08:31:43.871 E/AndroidRuntime( 3089): Process: com.pizzicato.app, PID: 3089
+12-27 08:31:43.871 E/AndroidRuntime( 3089): com.facebook.react.common.JavascriptException: Error: Exception in HostFunction: java.lang.IllegalStateException: Required value was null.
+12-27 08:31:43.871 E/AndroidRuntime( 3089): 	at f53.q(r8-map-id-06357aa3cf85a239336427c1972c20453efcc90f0be3c0f07e0bb29b6b307c0d:3)
+12-27 08:31:43.871 E/AndroidRuntime( 3089): 	at wx3.h(r8-map-id-06357aa3cf85a239336427c1972c20453efcc90f0be3c0f07e0bb29b6b307c0d:32)
+12-27 08:31:43.871 E/AndroidRuntime( 3089): 	at wx3.f(r8-map-id-06357aa3cf85a239336427c1972c20453efcc90f0be3c0f07e0bb29b6b307c0d:1)
+12-27 08:31:43.871 E/AndroidRuntime( 3089): 	at com.facebook.react.fabric.FabricUIManager.measureText(r8-map-id-06357aa3cf85a239336427c1972c20453efcc90
+```
