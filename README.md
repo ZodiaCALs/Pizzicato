@@ -116,6 +116,9 @@ In **Authentication > Users**, choose **Add user > Create new user**:
 - Password: at least 8 characters.
 - Tick **Auto Confirm User**. The email address is not real; it only carries the username.
 
+If Supabase answers `Database error creating new user`, the email does not have this form. It has to
+end in `@pizzicato.invalid`; your real email address does not work here.
+
 The first account becomes the owner, with every function. Your name in the app starts as your
 username. To change it, run this in the SQL Editor:
 `update public.profiles set display_name = 'Your name' where role = 'owner';`
