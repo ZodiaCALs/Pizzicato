@@ -1,0 +1,8 @@
+- Android 9 (API 28), 720 x 1560 pixels
+- **FAILED: she comes back with a PIN, and Android asks for it without a tap** (picture 08-FAILED): AssertionError: the PIN opens the app
+- On the screen: Pizzicato Is Locked | Confirm that it is you with your fingerprint, your face or this phone's screen lock. | Unlock | Sign Out
+- **FAILED: Android builds the window of the app anew while it asks** (picture 11-FAILED): AssertionError: the PIN opens the app
+- On the screen: Pizzicato Is Locked | Confirm that it is you with your fingerprint, your face or this phone's screen lock. | Unlock | Sign Out
+- **lock: 2 failed** after 502 s
+- Notification: "入室申請が承認されました" / "Studio Kが解錠される時間：12月28日(月) 18:15～20:15。Come in by the side door."
+- **languages: passed** after 64 s
