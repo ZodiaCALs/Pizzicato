@@ -13,7 +13,7 @@ import { startBackgroundChecks } from '@/lib/background';
 import { IS_CONFIGURED } from '@/lib/config';
 import { useFontsReady } from '@/lib/fonts';
 import { useLiveUpdates } from '@/lib/live';
-import { lock, useLocked } from '@/lib/lock';
+import { useLocked, windowClosed } from '@/lib/lock';
 import { setupNotifications, useNotificationTaps } from '@/lib/notify';
 import { usePhoneWatch } from '@/lib/phone-watch';
 import { queryClient } from '@/lib/query';
@@ -25,8 +25,7 @@ void SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ duration: 200, fade: true });
 
 export default function RootLayout() {
-  // Android can close the app without ending it. Opening it is a new start all the same.
-  useEffect(() => lock, []);
+  useEffect(() => windowClosed, []);
   return (
     <SafeAreaProvider>
       <ThemeProvider>

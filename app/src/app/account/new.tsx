@@ -76,6 +76,7 @@ export default function NewAccountScreen() {
           onChangeText={setUsername}
           autoCapitalize="none"
           autoCorrect={false}
+          keyboardType="email-address"
           maxLength={32}
           invalid={usernameInvalid}
         />
@@ -87,6 +88,7 @@ export default function NewAccountScreen() {
           onChangeText={setPassword}
           autoCapitalize="none"
           autoCorrect={false}
+          keyboardType="visible-password"
           trailing={
             <FieldButton icon="dice-outline" onPress={() => setPassword(randomPassword())} accessibilityLabel={t.accounts.randomPassword} />
           }

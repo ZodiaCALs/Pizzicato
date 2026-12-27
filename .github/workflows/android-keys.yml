@@ -1,0 +1,65 @@
+name: Keyboards
+on:
+  push:
+    branches: [android-again]
+    paths: [.github/workflows/android-keys.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  phone:
+    name: Android API ${{ matrix.api }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [36, 35, 34]
+    env:
+      API: ${{ matrix.api }}
+      OUT: ${{ github.workspace }}/phone-test
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash keys/build.sh
+      - name: Start the emulator
+        run: |
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export PATH=$ANDROID_HOME/platform-tools:$PATH
+          mkdir -p "$OUT" "$ANDROID_AVD_HOME"
+          (python3 -m venv "$RUNNER_TEMP/python" && "$RUNNER_TEMP/python/bin/pip" install -q -r tests/android/requirements.txt) > "$OUT/python.log" 2>&1 & python=$!
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools=$ANDROID_HOME/cmdline-tools/latest/bin
+          image="system-images;android-$API;google_apis;x86_64"
+          (yes || true) | "$tools/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$tools/sdkmanager" --install emulator platform-tools "$image" > "$OUT/sdk.log" 2>&1 || { tail -n 20 "$OUT/sdk.log"; exit 1; }
+          echo no | "$tools/avdmanager" create avd --force --name phone --package "$image" --device pixel_6
+          config=$ANDROID_AVD_HOME/phone.avd/config.ini
+          sed -i -E '/^(hw\.lcd|hw\.ramSize|hw\.keyboard|hw\.gpu|hw\.cpu\.ncore|skin\.|disk\.dataPartition|showDeviceFrame)/d' "$config"
+          printf '%s\n' hw.lcd.width=720 hw.lcd.height=1560 hw.lcd.density=280 hw.ramSize=3072 hw.keyboard=no \
+            hw.gpu.enabled=yes hw.gpu.mode=swiftshader_indirect hw.cpu.ncore="$(nproc)" skin.name=720x1560 \
+            skin.path=720x1560 disk.dataPartition.size=6G showDeviceFrame=no >> "$config"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -camera-back none -camera-front none -accel on > "$OUT/emulator.log" 2>&1 &
+          wait $python || { cat "$OUT/python.log"; exit 1; }
+          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -n 40 "$OUT/emulator.log"; exit 1; }
+          adb shell getprop ro.product.cpu.abilist
+      - name: Try the keyboards
+        run: |
+          "$RUNNER_TEMP/python/bin/python" -u keys/keys.py 2>&1 | tee "$OUT/run.log"
+      - name: Say what was found
+        if: always()
+        run: |
+          text=$(cat "$OUT/summary.md" 2>/dev/null || tail -n 60 "$OUT/run.log" 2>/dev/null || tail -n 30 "$OUT"/*.log)
+          text=$(head -c 9000 <<< "$text"); text="${text//'%'/%25}"
+          echo "::notice title=Android API $API::${text//$'\n'/%0A}"
+      - name: Put the pictures on a branch
+        if: always()
+        run: |
+          cd "$OUT" && git init -q -b pictures --object-format=sha256 && git add -A
+          git -c user.name=ZodiaCALs -c user.email=148352868+ZodiaCALs@users.noreply.github.com commit -q -m "Keyboards, API $API"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/android-pictures-keys-$API; rm -rf .git

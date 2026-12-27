@@ -136,7 +136,8 @@ class Phone:
 
     def choose_pin(self):
         """Goes through the pages of Android's settings for a new screen lock, as people do."""
-        self.press(r'(.* [+•] )?PIN( [+•] .*)?|No|No thanks|Not now|Do it later|Skip|Skip anyway|Next|Continue|Confirm|OK|Done')
+        self.press('Continue without .*', r'(.* [+•] )?PIN( [+•] .*)?',  # Android would like a fingerprint and a face as well
+                   'No( thanks)?|Not now|Do it later|Skip( anyway)?|Cancel', 'More|Next|Continue|Confirm|OK|Done')
         self.has_pin = True
 
     def add_fingerprint(self):
@@ -144,7 +145,7 @@ class Phone:
         page = 'android.settings.FINGERPRINT_ENROLL' if self.api >= 28 else '-n com.android.settings/.fingerprint.FingerprintEnrollIntroduction'
         self.sh(f'su 0 am start {"-a " if self.api >= 28 else ""}{page}')
         time.sleep(2)
-        self.press(r'More|I agree|Agree|Next|Start|Continue|Done', self.touch)
+        self.press('More|I agree|Agree|Next|Start|Continue|Done', otherwise=self.touch)
 
     def touch(self, finger=1):
         """Puts a finger on the sensor."""
@@ -152,20 +153,23 @@ class Phone:
         time.sleep(0.4)
         self.adb('emu', 'finger', 'remove')
 
-    def press(self, buttons, otherwise=None, timeout=120):
-        """Presses these buttons on the pages of Android's settings, one after the other, and types the PIN where one is
-        asked for. It ends with the last page, or when the app has a question of its own: that can be such a page too."""
+    def press(self, *buttons, otherwise=None, timeout=120):
+        """Goes through the pages of Android's settings. On each, it presses the first of these buttons that is there, or
+        types the PIN. It ends with the last page, or when the app has a question of its own: that can be such a page too."""
         end = time.time() + timeout
         while self.front().startswith('com.android.settings/'):
             nodes = [n for n in self.nodes(None) if 'settings' in n.package]
             if any(n.text == self.lock['question'] for n in nodes):
                 return
-            button = next((n for n in nodes if re.fullmatch(buttons, n.text, re.IGNORECASE) and n.flags['enabled']), None)
+            found = (n for text in buttons for n in nodes if re.fullmatch(text, n.text, re.IGNORECASE) and n.flags['enabled'])
+            button = next(found, None)
             if any('EditText' in n.kind for n in nodes):
                 self.type_pin()
             elif button:
                 self.shot('android-page')
+                before = self.words()
                 self.ui.click(*button.middle)
+                self.until(lambda: self.words() != before, 5)  # another tap would hit something on the next page
             elif otherwise:
                 otherwise()
             time.sleep(1.2)
@@ -173,14 +177,17 @@ class Phone:
                 raise Missing(f'no way on from this page of Android: {self.words()[:900]}')
 
     def type_pin(self, pin=PIN):
-        def field():
+        def ready():
             nodes = self.nodes(None)
+            # Android would rather have a fingerprint, or it has chosen the button to cancel, as after keys on Android 7.
             other = next((n for n in nodes if re.fullmatch(r'Use (PIN|password|screen lock)', n.text, re.IGNORECASE)), None)
-            if other:  # it would rather have a fingerprint
-                self.ui.click(*other.middle)
-            return not other and any('EditText' in n.kind and n.flags['focused'] for n in nodes)
+            field = next((n for n in nodes if 'EditText' in n.kind), None)
+            if other or (field and not field.flags['focused']):
+                self.ui.click(*(other or field).middle)
+                return False
+            return field
 
-        self.until(field, 6)
+        self.until(ready, 6)
         time.sleep(0.5)  # Android's page may still be sliding in, and misses the first keys
         self.sh(f'input text {pin}')
         self.key(66)
@@ -268,16 +275,17 @@ class Phone:
                 time.sleep(1)
         found = []
 
-        def walk(element):
+        def walk(element, bars=''):
             order = len(found)
             found.append(None)
+            package = bars or element.get('package') or ''
             for child in element:
-                walk(child)
+                walk(child, package if 'systemui' in package else '')  # a notification says that it is a part of its app
             numbers = re.findall(r'-?\d+', element.get('bounds', ''))
             box = tuple(map(int, numbers)) if len(numbers) == 4 else (0, 0, 0, 0)
             flags = {k: element.get(k) == 'true' for k in ('clickable', 'checked', 'selected', 'enabled', 'focused', 'scrollable', 'checkable')}
             found[order] = Node(element.get('text') or '', element.get('content-desc') or '', element.get('class') or '',
-                                element.get('package') or '', box, order, len(found) - 1, flags, element.get('resource-id') or '')
+                                package, box, order, len(found) - 1, flags, element.get('resource-id') or '')
 
         walk(root)
         buttons = [n.box[1] for n in found if 'systemui' in n.package and n.desc in ('Back', 'Home', 'Overview', 'Recents')]

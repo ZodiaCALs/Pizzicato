@@ -61,6 +61,7 @@ export default function SignIn() {
               autoCorrect={false}
               autoComplete="username"
               textContentType="username"
+              keyboardType="email-address" // its letters are a to z, also where the language has others
               returnKeyType="next"
             />
             <FieldRow
@@ -71,6 +72,7 @@ export default function SignIn() {
               autoCapitalize="none"
               autoComplete="current-password"
               textContentType="password"
+              keyboardType={showPassword ? 'visible-password' : 'default'}
               returnKeyType="go"
               onSubmitEditing={() => void submit()}
               trailing={

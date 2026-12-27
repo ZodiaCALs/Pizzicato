@@ -103,7 +103,7 @@ def lock(p):
         p.shot('after-the-settings')
 
     with step(p, 'she comes back with a PIN, and Android asks for it without a tap'):
-        if not p.in_front(timeout=3):
+        if not p.until(lambda: p.asks() or p.in_front(timeout=0), 3):
             p.launch(unlock=False)
         check(p.until(p.asks, 20), 'Android asks')
         p.shot('question')
