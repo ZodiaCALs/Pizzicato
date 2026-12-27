@@ -563,11 +563,19 @@ class Phone:
         if not self.until(ended, 20):
             raise Missing('the app keeps running in the background')
 
-    def clean_up(self):
-        """Has Android clear away everything that the app no longer uses, as it does now and then."""
-        for _ in range(2):  # some of it only goes the second time
-            self.sh(f'su 0 kill -10 {self.running()}')
-            time.sleep(1.5)
+    def fill_while_clearing(self, label, after):
+        """Types a long text, and in the middle of it has Android clear away what the app no longer uses, as it does now and then."""
+        text = 'abcdefghijklmnopqrstuvwxyz0123456789' * 3
+        app = self.running()
+        self.ui.click(*self.field(label).middle)
+        self.until(self.keyboard, 5)
+        self.sh(f"input text '{text}' & sleep {after}; for i in 1 2 3 4 5 6; do su 0 kill -10 {app}; sleep 0.15; done; wait")
+        time.sleep(1)
+        if self.running() != app:
+            raise Missing('the app: it has crashed')
+        if len(self.field(label).text) != len(text):
+            raise Missing(f'some of the text: the field "{label}" shows "{self.field(label).text}"')
+        self.hide_keyboard()
 
     def cards(self):
         """How often the app is among the recent apps."""
