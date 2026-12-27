@@ -1,0 +1,6 @@
+- Android 11 (API 30), 720 x 1560 pixels
+- **FAILED: Android builds the window of the app anew while it asks** (picture 09-FAILED): AssertionError: it asks again for a new window, and opens
+- On the screen: Pizzicato Is Locked | Confirm that it is you with your fingerprint, your face or this phone's screen lock. | Unlock | Sign Out
+- **lock: 1 failed** after 337 s
+- Notification: "入室申請が承認されました" / "Studio Kが解錠される時間：12月28日(月) 18:12～20:12。Come in by the side door."
+- **languages: passed** after 58 s
