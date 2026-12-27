@@ -1,0 +1,6 @@
+- Android 7.0 (API 24), 720 x 1560 pixels
+- Notification: "入室申請が承認されました" / "Studio Kが解錠される時間：12月28日(月) 19:30～21:30。Come in by the side door."
+- **languages: passed** after 87 s
+- First start: 1387 ms until Android showed the first picture
+- Notification: "Room request approved" / "Studio A is unlocked Sun 27 Dec, 18:04–20:04. The key is in the box by the door.", color 0xff8a6a1f
+- **first_day: passed** after 144 s
