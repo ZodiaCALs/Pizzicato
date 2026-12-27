@@ -19,6 +19,7 @@ import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import type { SavedPlace } from '@/lib/types';
 import { useNow } from '@/lib/use-now';
+import { t } from '@/text';
 import { Button, confirm, Icon, ListRow, ListSection, QueryView, Screen, useColors } from '@/ui';
 
 export default function OwnerLocation() {
@@ -43,34 +44,34 @@ export default function OwnerLocation() {
   const sharePlace = (p: SavedPlace) =>
     act(
       () => setOwnerLocation({ label: p.label, address: p.address, latitude: p.latitude, longitude: p.longitude, note: null }),
-      `Now sharing: ${p.label}`,
+      t.location.nowSharing(p.label),
     );
 
   const current = location.data && 'location' in location.data ? location.data.location : null;
 
   return (
-    <Screen largeTitle="Location" tabs headerRight={<HeaderActions />} shows={[location, shares, places]}>
+    <Screen largeTitle={t.tabs.location} tabs headerRight={<HeaderActions />} shows={[location, shares, places]}>
       <QueryView query={location}>
         {() =>
           current ? (
-            <LocationCard location={current} header="You Are Sharing" />
+            <LocationCard location={current} header={t.location.sharing} />
           ) : (
-            <ListSection header="You Are Sharing" footer="Members who have access see nothing until you set a location.">
-              <ListRow title="No location" icon="location-outline" iconColor={c.gray} disabled />
+            <ListSection header={t.location.sharing} footer={t.location.notSharingText}>
+              <ListRow title={t.location.none} icon="location-outline" iconColor={c.gray} disabled />
             </ListSection>
           )
         }
       </QueryView>
       <ListSection>
-        <ListRow title="Set Location" icon="navigate" tint onPress={() => openScreen('/set-location')} />
+        <ListRow title={t.location.set} icon="navigate" tint onPress={() => openScreen('/set-location')} />
         {current ? (
           <ListRow
-            title="Stop Sharing This Place"
+            title={t.location.clear}
             icon="close-circle-outline"
             destructive
             onPress={async () => {
-              if (await confirm('Stop Sharing a Location?', 'Members with access will see no location.', 'Clear')) {
-                await act(clearOwnerLocation, 'Location cleared');
+              if (await confirm(t.location.clearQuestion, t.location.clearText, t.location.clearConfirm)) {
+                await act(clearOwnerLocation, t.location.cleared);
               }
             }}
           />
@@ -80,27 +81,27 @@ export default function OwnerLocation() {
       <QueryView query={shares}>
         {(list) => (
           <ListSection
-            header="Who Can See It"
+            header={t.location.whoCanSee}
             headerRight={
               <Button
-                title="Share"
+                title={t.location.share}
                 icon="person-add-outline"
                 variant="plain"
                 size="small"
                 onPress={() => openScreen('/location-share')}
-                accessibilityLabel="Share with members"
+                accessibilityLabel={t.location.shareLabel}
               />
             }
-            footer="Members can also ask for access. You approve each request."
+            footer={t.location.whoCanSeeText}
           >
             {list.length ? (
               list.map((r) => (
                 <ListRow
                   key={r.id}
-                  title={r.requester?.display_name ?? 'Member'}
+                  title={r.requester?.display_name ?? t.location.member}
                   subtitle={
                     r.location?.access_until
-                      ? `Until ${fmtDateTime(r.location.access_until)} · ${fmtTimeLeft(r.location.access_until, now)}`
+                      ? t.location.accessUntil(fmtDateTime(r.location.access_until), fmtTimeLeft(r.location.access_until, now))
                       : undefined
                   }
                   icon="eye"
@@ -108,14 +109,14 @@ export default function OwnerLocation() {
                   onPress={() => openScreen({ pathname: '/request/[id]', params: { id: r.id } })}
                   action={
                     <Button
-                      title="Stop"
+                      title={t.location.stop}
                       variant="tinted"
                       size="small"
                       destructive
                       onPress={async () => {
-                        const who = r.requester?.display_name ?? 'This member';
-                        if (await confirm('Stop Sharing?', `${who} will no longer see your location.`, 'Stop')) {
-                          await act(() => revokeLocationAccess(r.id), 'Stopped sharing');
+                        const text = t.location.stopText(r.requester?.display_name ?? null);
+                        if (await confirm(t.location.stopQuestion, text, t.location.stop)) {
+                          await act(() => revokeLocationAccess(r.id), t.location.stopped);
                         }
                       }}
                     />
@@ -123,7 +124,7 @@ export default function OwnerLocation() {
                 />
               ))
             ) : (
-              <ListRow title="Nobody can see your location." disabled />
+              <ListRow title={t.location.nobody} disabled />
             )}
           </ListSection>
         )}
@@ -132,12 +133,8 @@ export default function OwnerLocation() {
       <QueryView query={places}>
         {(list) => (
           <ListSection
-            header="Saved Places"
-            footer={
-              list.length
-                ? 'Tap a place to share it now.'
-                : 'When you set a location, turn on “Save to My Places” to pick it with one tap next time.'
-            }
+            header={t.location.savedPlaces}
+            footer={list.length ? t.location.savedPlacesText : t.location.noSavedPlacesText}
           >
             {list.length ? (
               list.map((p) => (
@@ -151,11 +148,11 @@ export default function OwnerLocation() {
                   action={
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Delete ${p.label}`}
+                      accessibilityLabel={t.location.deletePlace(p.label)}
                       hitSlop={10}
                       onPress={async () => {
-                        if (await confirm('Delete Saved Place?', p.label, 'Delete', true)) {
-                          await act(() => deleteSavedPlace(p.id), 'Place deleted');
+                        if (await confirm(t.location.deletePlaceQuestion, p.label, t.rooms.deleteConfirm, true)) {
+                          await act(() => deleteSavedPlace(p.id), t.location.placeDeleted);
                         }
                       }}
                     >
@@ -165,7 +162,7 @@ export default function OwnerLocation() {
                 />
               ))
             ) : (
-              <ListRow title="No saved places" disabled />
+              <ListRow title={t.location.noSavedPlaces} disabled />
             )}
           </ListSection>
         )}

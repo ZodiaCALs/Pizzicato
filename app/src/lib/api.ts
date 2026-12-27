@@ -1,7 +1,10 @@
 // Everything the app reads and writes. Members only read through the
 // database's row level security and write through its functions.
-import { supabase } from './supabase';
+import { t } from '@/text';
+import { refusalText } from '@/text/server';
+
 import { AppError, toAppError } from './errors';
+import { supabase } from './supabase';
 import type {
   Account,
   AppNotification,
@@ -57,8 +60,8 @@ function one<T>(value: T | T[] | null | undefined): T | null {
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 const clean = (text: string | null | undefined) => {
-  const t = (text ?? '').trim();
-  return t ? t : null;
+  const typed = (text ?? '').trim();
+  return typed ? typed : null;
 };
 
 export { keys } from './keys.ts';
@@ -616,7 +619,7 @@ export async function listFileViews(fileId: string): Promise<{ viewed_at: string
   );
   return rows.map((r) => ({
     viewed_at: r.viewed_at,
-    name: one(r.user as { display_name: string } | null)?.display_name ?? 'Someone',
+    name: one(r.user as { display_name: string } | null)?.display_name ?? t.share.someone,
   }));
 }
 
@@ -664,7 +667,7 @@ async function accountsFunction<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error, response } = await supabase.functions.invoke('admin-accounts', { body });
   if (!error) return data as T;
   const refusal = await response?.json().catch(() => null);
-  if (typeof refusal?.message === 'string') throw new AppError(String(refusal.error ?? 'error'), refusal.message);
+  if (typeof refusal?.message === 'string') throw new AppError(String(refusal.error ?? 'error'), refusalText(refusal.message));
   // Without a response, the reason why the request failed is in `context`.
   throw toAppError(error.context ?? error, response?.status ?? 0);
 }

@@ -4,6 +4,8 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View, type ColorValue } from 'react-native';
 
+import { t } from '@/text';
+
 import { Icon, type IconName } from './icon';
 import { Badge } from './screen';
 import { Text, TYPE } from './text';
@@ -13,7 +15,6 @@ const MARGIN = 14;
 const PADDING = 5;
 const MAX_WIDTH = 560;
 const LETTERS = TYPE.caption2.size;
-const LONGEST = 4.8 * LETTERS; // room for "Meetings" and "Requests"
 
 export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const c = useColors();
@@ -24,7 +25,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
   // The names grow with Android's text size, but only as far as every word fits.
   const { width } = useWindowDimensions();
   const itemWidth = (Math.min(width - 2 * MARGIN, MAX_WIDTH) - 2 * PADDING) / routes.length;
-  const fits = itemWidth / LONGEST;
+  const fits = itemWidth / (t.tabs.widest * LETTERS);
   const item = [styles.item, { borderRadius: Math.max(17, Math.min(itemWidth - 34, 28)) }]; // round where a word leaves room
 
   return (
@@ -48,7 +49,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
               }}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
-              accessibilityLabel={badge ? `${title}, ${badge} new` : title}
+              accessibilityLabel={badge ? t.kit.newOnTab(title, badge) : title}
               style={({ pressed }) => [
                 item,
                 focused ? { backgroundColor: c.glassSelected } : null,

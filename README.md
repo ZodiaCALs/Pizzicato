@@ -22,7 +22,9 @@ The owner gives out accounts. People with an account (members) can:
    person's next to it.
 
 Each account can be signed in on **one phone at a time**. Signing in on a new phone signs the old
-one out.
+one out. At every start, the app asks for the phone's **fingerprint, face or screen lock**.
+
+It speaks **English, Spanish, Japanese, Chinese, Korean and Russian**, and follows the phone's language.
 
 ## How it looks
 
@@ -315,6 +317,26 @@ The newest sign-in wins. When an account signs in on another phone, the old phon
 once, and shows that it was signed out the next time it checks: within a minute while it is open,
 or when it is opened again. **Sign Out** in Settings (the gear button) ends the sign-in on that phone.
 
+### Fingerprint, face or PIN
+
+Pizzicato is locked every time it starts, and again when you have been away from it for more than a
+minute. Android then asks for your fingerprint or face, or else for the PIN, pattern or password of
+the phone's screen lock. A phone without a screen lock has to get one first, and the app opens the
+phone's settings for that.
+
+After you have signed in with your password, the app is open. If the phone cannot tell that it is you,
+sign out on the locked page and sign in again with the password.
+
+### Languages
+
+The app is in the phone's language: English, Spanish, Japanese, Chinese (Simplified), Korean or
+Russian, and English for every other one. **Settings > Language** chooses another one for the app
+alone. On Android 13 and newer, Pizzicato's page in the phone's settings can do that as well. The app
+then starts again by itself.
+
+Notifications come in the same language. Names, messages and whatever else people have written are not
+translated.
+
 ### App icon
 
 **Settings > App Icon** changes the app's icon on that phone's home screen. There are six designs,
@@ -364,10 +386,11 @@ Check [supabase.com/pricing](https://supabase.com/pricing) for the current Free 
 | Folder | What is in it |
 | --- | --- |
 | `app/src/app` | The screens (Expo Router: every file is a screen; `_layout.tsx` files hold the navigation) |
-| `app/src/lib` | Sign-in and the one-phone rule (`session.tsx`), server calls (`api.ts`), what is kept on the phone (`last-visit.ts`, `photo-cache.ts`), time zones (`zones.ts`, `zone-watch.ts`), files, notifications |
+| `app/src/lib` | Sign-in and the one-phone rule (`session.tsx`), server calls (`api.ts`), what is kept on the phone (`last-visit.ts`, `photo-cache.ts`), the lock (`lock.ts`, `phone-check.ts`), time zones and languages (`zones.ts`, `language.ts`, `phone-watch.ts`), files, notifications |
+| `app/src/text` | Every text of the app, one file for each language |
 | `app/src/ui` | The iOS-style design kit: colors and type, lists, buttons, switches, date and time pickers, alerts, sheets, the tab bar |
 | `app/src/components` | Shared pieces of the screens |
-| `app/modules` | The app's own Android code: `app-icon` changes the icon on the home screen (the images are there too), `background-check` has Android start the app every 15 minutes or so to look for news while it is closed, `dark-mode` keeps the colors right after a change of Android's text size, `open-file` opens a shared file in another app even when Android has lost track of which apps there are, `splash-end` keeps the app in its place after a slow start, `time-zone` says where the phone is without slowing the start down |
+| `app/modules` | The app's own Android code: `app-icon` changes the icon on the home screen (the images are there too), `background-check` has Android start the app every 15 minutes or so to look for news while it is closed, `dark-mode` keeps the colors right after a change of Android's text size, `language` keeps the language chosen for the app, `open-file` opens a shared file in another app even when Android has lost track of which apps there are, `phone-check` has Android ask for the fingerprint, the face or the screen lock, `splash-end` keeps the app in its place after a slow start, `time-zone` says where the phone is without slowing the start down |
 | `design/icons` | The paintings of the icons, as Python scripts. `python3 design/icons/make.py` makes every image again; it needs numpy and Pillow |
 | `supabase/migrations` | The whole database: tables, security rules and functions |
 | `supabase/functions/admin-accounts` | The server function for creating and removing accounts |
@@ -388,6 +411,11 @@ npm test
 `npm test` resets the local database and runs the backend tests. In `app/`, `npm run typecheck`,
 `npm test` (unit tests) and `npm run lint` check the app.
 
+A text that you add to `app/src/text/en.ts` has to be in the other languages as well; the type check
+says where it is missing. The server writes its errors and notifications in English, and the app
+translates them, so they are in these files too (at the end). For another language, add its file, then
+its name in `app/src/text/index.ts` and in `app/plugins/withLanguages.js`.
+
 The app also runs in a web browser, for trying changes on a computer. Point it at the local
 backend (the publishable key is shown by `npx supabase status`) and start it:
 
@@ -399,11 +427,12 @@ With that running on a freshly reset database (`npm run db:reset`), `npm run tes
 repository folder runs the browser test. It needs [Playwright](https://playwright.dev) with
 Chromium installed.
 
-What a browser cannot show is tested on Android 7, 8, 10, 13 and 16: the phone's own file and photo
-pickers, GPS, notifications while the app is closed, a phone that moves to another time zone, the
-icon on the home screen, and more. On GitHub, open **Actions > Android test > Run workflow**. Most of
-it takes about half an hour, and its pictures are under the run's **Artifacts**. Two of the phones
-only wait for the background check that Android starts by itself, which can take an hour.
+What a browser cannot show is tested on Android 7, 8, 10, 13 and 16: the phone's own question for a
+fingerprint or PIN, its file and photo pickers, GPS, notifications while the app is closed, a phone
+that moves to another time zone or gets another language, the icon on the home screen, and more. On
+GitHub, open **Actions > Android test > Run workflow**. Most of it takes about half an hour, and its
+pictures are under the run's **Artifacts**. Two of the phones only wait for the background check that
+Android starts by itself, which can take an hour.
 
 ### Security notes
 
@@ -419,6 +448,9 @@ only wait for the background check that Android starts by itself, which can take
   changes.
 - A signed-out or replaced phone keeps no access, even while its old sign-in token has not
   expired.
+- The lock at every start is for a phone that lies around unlocked or is lent to someone. It comes on top
+  of the sign-in, which is what protects the data on the server. Android checks the fingerprint or face
+  and only tells the app whether it was right, so neither the app nor the server ever has them.
 - Each phone keeps the sign-in, the main lists, item photos it has shown and files that were opened,
   in the app's private storage, so that it opens quickly. Signing out deletes all of it. The owner's
   location is never kept there.

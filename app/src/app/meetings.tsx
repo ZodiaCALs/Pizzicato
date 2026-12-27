@@ -7,6 +7,7 @@ import { phoneZone } from '@/lib/phone-zone';
 import { useScreenQuery } from '@/lib/query';
 import type { DaysOff, MeetingSettings } from '@/lib/types';
 import { sameClock, zoneName, zoneTime } from '@/lib/zones';
+import { t } from '@/text';
 import { Button, Empty, ListRow, ListSection, Notice, QueryView, Screen } from '@/ui';
 
 // The owner's meetings, and the hours in which members can book one.
@@ -15,15 +16,15 @@ export default function MeetingsScreen() {
   const settings = useScreenQuery({ queryKey: keys.meetingSettings, queryFn: getMeetingSettings });
   const hasHours = Boolean(settings.data?.hours.length);
   return (
-    <Screen title="Meetings" shows={[meetings, settings]}>
+    <Screen title={t.meetings.title} shows={[meetings, settings]}>
       <QueryView query={meetings}>
         {(list) =>
           list.length || hasHours ? (
-            <ListSection header="Approved Meetings" prominent>
+            <ListSection header={t.meetings.approved} prominent>
               {list.length ? (
                 list.map((r) => <RequestRow key={r.id} request={r} showRequester />)
               ) : (
-                <ListRow title="No upcoming meetings." disabled />
+                <ListRow title={t.meetings.noUpcoming} disabled />
               )}
             </ListSection>
           ) : null
@@ -35,7 +36,7 @@ export default function MeetingsScreen() {
 }
 
 const day = (text: string) => fmtDay(`${text}T12:00:00`);
-const daysOffText = ({ first, last }: DaysOff) => (first === last ? day(first) : `${day(first)} – ${day(last)}`);
+const daysOffText = ({ first, last }: DaysOff) => (first === last ? day(first) : `${day(first)}${t.dates.toDay}${day(last)}`);
 
 function Hours({ settings }: { settings: MeetingSettings }) {
   const here = phoneZone();
@@ -43,9 +44,9 @@ function Hours({ settings }: { settings: MeetingSettings }) {
     return (
       <Empty
         icon="calendar-outline"
-        title="No Meeting Hours Yet"
-        message="Say when you have time. Members then book a free time, shown on their own clock, and you approve it."
-        action={<Button title="Set Meeting Hours" onPress={() => openScreen('/meeting-hours')} />}
+        title={t.meetings.noHours}
+        message={t.meetings.noHoursText}
+        action={<Button title={t.meetings.setHours} onPress={() => openScreen('/meeting-hours')} />}
       />
     );
   }
@@ -53,24 +54,24 @@ function Hours({ settings }: { settings: MeetingSettings }) {
     <>
       {here && !sameClock(here, settings.timezone) ? (
         <Notice icon="airplane" style={{ marginHorizontal: 16, marginTop: 26 }}>
-          {`This phone is now on ${zoneTime(here)}. Your meeting hours are still in ${zoneTime(settings.timezone)}.`}
+          {t.meetings.travelling(zoneTime(here), zoneTime(settings.timezone))}
         </Notice>
       ) : null}
       <ListSection
-        header="Your Meeting Hours"
+        header={t.meetings.yourHours}
         prominent
-        footer={`These are in ${zoneTime(settings.timezone)}. Members see them on their own clock.`}
+        footer={t.meetings.yourHoursText(zoneTime(settings.timezone))}
       >
         {settings.hours.map((block, i) => (
           <ListRow key={i} title={daysText(block.weekdays)} value={hoursText(block)} />
         ))}
         {settings.days_off.map((off) => (
-          <ListRow key={off.first + off.last} title="Off" value={daysOffText(off)} />
+          <ListRow key={off.first + off.last} title={t.meetings.off} value={daysOffText(off)} />
         ))}
-        <ListRow title="Time Zone" value={zoneName(settings.timezone)} />
-        <ListRow title="Longest Meeting" value={fmtMinutes(settings.max_minutes)} />
-        <ListRow title="Shortest Notice" value={noticeText(settings.notice_minutes)} />
-        <ListRow title="Change Hours" icon="create-outline" tint onPress={() => openScreen('/meeting-hours')} />
+        <ListRow title={t.meetings.timeZone} value={zoneName(settings.timezone)} />
+        <ListRow title={t.meetings.longest} value={fmtMinutes(settings.max_minutes)} />
+        <ListRow title={t.meetings.notice} value={noticeText(settings.notice_minutes)} />
+        <ListRow title={t.meetings.changeHours} icon="create-outline" tint onPress={() => openScreen('/meeting-hours')} />
       </ListSection>
     </>
   );

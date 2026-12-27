@@ -20,7 +20,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from phone import APP, OUT, Missing, Phone, named
+from phone import APP, ENGLISH, OUT, Missing, Phone, named
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -79,6 +79,227 @@ def falls_silent(seconds):
 
 
 # --- The parts. Each works on its own, on a fresh app.
+
+
+def lock(p):
+    """The question who it is, at every start. The phone has no screen lock at first."""
+    others('member', 'ida', 'Ida')
+    with step(p, 'a password opens the app, also on a phone without a screen lock', needed=True):
+        p.launch()
+        p.sign_in('ida')
+        p.answer('Allow')
+        p.see('Rooms', 30)
+        check(p.at_home(), 'the app is open')
+
+    with step(p, 'at the next start, the app wants a screen lock, and leads to where one is set up', needed=True):
+        p.home()
+        p.end()
+        p.launch(unlock=False)
+        p.see(p.lock['noScreenLock'], 60)
+        p.shot('no-screen-lock')
+        p.tap('Open Settings')
+        check(p.until(lambda: p.front().startswith('com.android.settings/'), 15), f'it leads to the settings: {p.front()}')
+        p.choose_pin()
+        p.shot('after-the-settings')
+
+    with step(p, 'she comes back with a PIN, and Android asks for it without a tap'):
+        if not p.in_front(timeout=3):
+            p.launch(unlock=False)
+        check(p.until(p.asks, 20), 'Android asks')
+        p.shot('question')
+        p.confirm()
+        check(p.until(p.at_home, 20), 'the PIN opens the app')
+
+    with step(p, 'she does not answer: the app stays locked, and does not ask again by itself'):
+        p.home()
+        p.end()
+        p.launch(unlock=False)
+        check(p.until(p.asks, 60), 'Android asks at the start')
+        no_answer(p)
+        p.see(p.lock['title'])
+        check(not p.until(p.asks, 6), 'there is no other question')
+        check(not p.at_home(), 'nothing else can be reached')
+        p.shot('locked')
+        p.tap('Unlock')
+        check(p.until(p.asks, 10), 'the button asks again')
+        p.type_pin('9999')
+        time.sleep(1.5)
+        p.shot('wrong-pin')
+        check(not p.at_home(), 'a wrong PIN opens nothing')
+        p.confirm()
+        check(p.until(p.at_home, 20), 'the right one does')
+
+    with step(p, 'away for a moment, the app stays open; for more than a minute, it is locked again'):
+        p.tab('Rooms')
+        p.home()
+        time.sleep(15)
+        p.launch(unlock=False)
+        time.sleep(2)
+        check(p.at_home() and not p.asks(), 'nobody asks after 15 seconds')
+        p.home()
+        time.sleep(65)
+        p.launch(unlock=False)
+        check(p.until(p.asks, 20), 'Android asks after 65 seconds')
+        no_answer(p)
+        p.see(p.lock['title'])
+        p.key(4)
+        check(p.until(lambda: not p.front().startswith(APP + '/'), 10), 'Back leaves the app')
+        time.sleep(4)
+        p.launch(unlock=False)
+        check(p.until(p.asks, 20), 'and Android asks when she comes back')
+        p.confirm()
+        check(p.until(p.at_home, 20), 'the app is where she left it')
+
+    with step(p, 'she leaves while Android asks, and comes back'):
+        p.home()
+        p.end()
+        p.launch(unlock=False)
+        check(p.until(p.asks, 60), 'Android asks')
+        p.home()
+        time.sleep(5)
+        p.launch(unlock=False)
+        if p.api < 30:  # Android has a page of its own for the question there, and leaving it counts as an answer
+            p.tap('Unlock')
+        check(p.until(p.asks, 20), 'it asks again')
+        p.confirm()
+        check(p.until(p.at_home, 20), 'the PIN opens the app')
+
+    with step(p, 'Android builds the window of the app anew while it asks'):
+        p.home()
+        p.end()
+        p.launch(unlock=False)
+        check(p.until(p.asks, 60), 'Android asks')
+        p.sh('settings put system font_scale 1.15')
+        time.sleep(3)
+        p.confirm()
+        if p.api < 30:  # it does that only now, after its page for the question, and the app may ask once more
+            p.unlock()
+        check(p.until(p.at_home, 20), 'the PIN opens the app')
+        p.sh('settings put system font_scale 1.0')
+        time.sleep(2)
+        p.unlock()
+        check(p.until(p.at_home, 20), 'it asks again for a new window, and opens')
+
+    with step(p, 'a fingerprint opens the app'):
+        try:
+            p.add_fingerprint()
+        except Missing as problem:
+            note(f'No fingerprint could be set up: {str(problem)[:600]}')
+        else:
+            p.home()
+            p.end()
+            p.launch(unlock=False)
+            check(p.until(p.asks, 60), 'Android asks')
+            p.shot('fingerprint')
+            p.touch(finger=7)
+            time.sleep(1)
+            check(not p.at_home(), 'the finger of somebody else does nothing')
+            p.touch()
+            check(p.until(p.at_home, 20), 'her finger opens the app')
+
+    with step(p, 'she signs out while the app is locked'):
+        p.home()
+        p.end()
+        p.launch(unlock=False)
+        check(p.until(p.asks, 60), 'Android asks')
+        no_answer(p)
+        p.tap('Sign Out')
+        p.see('Sign in with the account you were given.', 20)
+        p.shot('signed-out')
+
+
+def no_answer(p):
+    """Closes Android's question. The first Back may only close the keyboard."""
+    for _ in range(4):
+        p.key(4)
+        if p.until(lambda: p.question() == 'gone', 5):
+            return
+    raise Missing('the question does not go away')
+
+
+def languages(p):
+    """The app in other languages than English."""
+    others('member', 'kim', 'Kim')
+    others('room', 'Studio K')
+    others('asks', 'kim', 'Studio K', 'Recording')
+    with step(p, 'Kim chooses Japanese; the app starts again in it, and does not ask who it is', needed=True):
+        p.time_zone('Asia/Tokyo')
+        p.launch()
+        p.sign_in('kim')
+        p.answer('Allow')
+        p.see('Studio K', 30)
+        p.tap('Settings')
+        p.tap('Language')
+        p.see('Same as This Phone')
+        p.shot('language')
+        p.tap('日本語')
+        ja = speaks(p, 'ja')
+        p.find(named(ja['tabs']['rooms']), 'the tab with the rooms', 45)
+        check(not p.asks(), 'nobody asks')
+        p.shot('japanese')
+
+    with step(p, "times, places and the rest are Japanese too, in Android's own words"):
+        p.see(ja['status']['waiting'])
+        p.tap(ja['settings']['title'])
+        p.see('東京')
+        p.shot('japanese-settings')
+        p.key(4)
+
+    with step(p, 'the app is closed, and the answer to her request comes in Japanese'):
+        p.home()
+        p.end()
+        others('approves', 'kim', 'Come in by the side door.')
+        news = background_check(p, ja['news']['roomApproved'], seconds=40)
+        check(news, 'the notification has a Japanese title')
+        note(f'Notification: "{news[0]["title"]}" / "{news[0]["text"]}"')
+        check('月' in news[0]['text'] and 'Come in by the side door.' in news[0]['text'], 'and a Japanese date, with the words of the owner as they are')
+
+    with step(p, 'the next start is Japanese, and so is the question'):
+        p.end()
+        p.launch(unlock=False)
+        check(p.until(p.asks, 60), 'Android asks in Japanese')
+        p.shot('japanese-question')
+        p.confirm()
+        p.find(named(ja['tabs']['rooms']), 'the tab with the rooms', 30)
+
+    if p.api >= 33:
+        with step(p, "Android's settings know the language, and can change it"):
+            told = p.sh(f'cmd locale get-app-locales {APP}')
+            check('ja' in told, f'Android knows: {told}')
+            p.home()
+            p.sh(f'cmd locale set-app-locales {APP} --locales ru')
+            ru = speaks(p, 'ru')
+            p.launch()
+            p.find(named(ru['tabs']['rooms']), 'the tab with the rooms', 45)
+            p.shot('russian')
+            p.home()
+            p.sh(f'cmd locale set-app-locales {APP} --locales ja')
+            speaks(p, 'ja')
+            p.launch()
+            p.find(named(ja['tabs']['rooms']), 'the tab with the rooms', 45)
+
+    with step(p, 'she goes through the other languages, and back to the one of the phone'):
+        now = ja
+        for language, name in (('zh', '简体中文'), ('ko', '한국어'), ('es', 'Español'), ('ru', 'Русский')):
+            p.tap(now['settings']['title'])
+            p.tap(now['language']['title'])
+            p.tap(name)
+            now = speaks(p, language)
+            p.find(named(now['tabs']['rooms']), 'the tab with the rooms', 45)
+            p.shot(f'home-{language}')
+        p.tap(now['settings']['title'])
+        p.tap(now['language']['title'])
+        p.tap(now['language']['likePhone'])
+        speaks(p, 'en')
+        p.see('Studio K', 45)
+        check(p.at_home(), 'the app is in English again, as the phone')
+
+
+def speaks(p, language):
+    """What the app says in this language. From now on, it is expected to ask who it is in it."""
+    texts = others('texts', language)
+    p.lock = texts['lock']
+    return texts
 
 
 def first_day(p):
@@ -169,6 +390,7 @@ def first_day(p):
         node = p.open_notifications('Room request approved')
         p.shot('notification')
         p.ui.click(*node.middle)
+        p.unlock()
         p.see('The key is in the box by the door.', 45)
         p.shot('approved')
         p.key(4)
@@ -187,6 +409,7 @@ def first_day(p):
         others('declines', 'alice', 'The attic is being painted.')
         check(p.until(lambda: any(n['title'] == 'Room request declined' for n in p.notifications()), 90), 'a notification arrives')
         p.ui.click(*p.open_notifications('Room request declined').middle)
+        p.unlock()
         p.see('The attic is being painted.', 30)
         p.shot('declined-notification')
         p.key(4)
@@ -260,6 +483,7 @@ def files_and_photos(p):
         p.tap('Upload a file (up to 25 MB)')
         p.shot('file-picker')
         pick_file(p, name)
+        p.unlock()
         p.see(name, 90)
         p.shot('owner-files')
         stored = others('stored', path)
@@ -279,6 +503,7 @@ def files_and_photos(p):
         p.tap('Add item')
         p.tap('Add Photo')
         pick_photo(p)
+        p.unlock()
         p.see('Change Photo', 45)
         p.fill('Name', 'Cello')
         p.fill('Category (optional)', 'Instruments')
@@ -314,6 +539,7 @@ def files_and_photos(p):
             p.key(4)
             time.sleep(1.5)
         check(p.in_front(), 'Back leads to Pizzicato again')
+        p.unlock()
 
     with step(p, 'Bea sends a file on that no app of the phone can open'):
         score = f'{OUT}/sonata.sib'
@@ -331,6 +557,7 @@ def files_and_photos(p):
         check(left, f'Android asks where to: {p.front()}')
         p.key(4)
         check(p.in_front(), 'Back leads to Pizzicato again')
+        p.unlock()
 
     with step(p, 'Bea applies to borrow the cello'):
         p.tab('Rent')
@@ -460,6 +687,7 @@ def big_file(p):
         p.tap('Upload a file (up to 25 MB)')
         pick_file(p, 'programme.pdf')
         started = time.time()
+        p.unlock()
         p.see('programme.pdf uploaded', 300)
         note(f'Sending 24 MB took {time.time() - started:.0f} s')
         p.shot('big-file')
@@ -625,6 +853,7 @@ def meetings(p):
 
     with step(p, 'she opens the answer, and the link to the call'):
         p.ui.click(*p.open_notifications('Meeting moved').middle)
+        p.unlock()
         p.see('Join here', 45)
         p.see(shown(start, tokyo))
         p.see(shown(start, new_york))
@@ -644,6 +873,7 @@ def meetings(p):
         process = p.running()
         p.time_zone(new_york)
         p.ui.click(*p.open_notifications('Meeting moved').middle)
+        p.unlock()
         check(p.until(lambda: p.sees('All times are now in New York time.'), 45), 'the app says that the time zone has changed')
         p.see('Join here', 30)
         p.see(shown(start, new_york))
@@ -680,8 +910,7 @@ def icons(p):
         p.tap('Check Notifications')
         p.key(223)
         time.sleep(2)
-        p.key(224)
-        p.sh('wm dismiss-keyguard')
+        p.wake()
         check(p.in_front() and p.entry().endswith('.icon.main'), 'the phone went dark and back: still in the app, same icon')
 
     with step(p, 'he leaves the app'):
@@ -728,6 +957,7 @@ def icons(p):
 def first_page(p):
     """Waits for the app, and goes back to its first page where it was left on another one. Before
     Android 10, the app is not closed for a new icon."""
+    p.unlock()
     if not p.until(lambda: p.at_home() or p.sees('Back'), 45):
         raise Missing('the app shows none of its pages')
     for _ in range(4):
@@ -855,6 +1085,7 @@ def colors_and_text(p):
         p.shot('dark-settings')
         p.sh('settings put system font_scale 1.3')
         time.sleep(3)
+        p.unlock()  # Android has built the app's window anew, and the app asks again
         p.shot('large-text')
         p.dark(False)
         check(p.until(lambda: brightness(p) > 170, 8), 'the app is light again')
@@ -864,8 +1095,14 @@ def colors_and_text(p):
             p.dark(mode == 'dark')
             p.sh(f'settings put system font_scale {size}')
 
+        def before_her_eyes(mode, size):
+            settings(mode, size)
+            time.sleep(2)
+            p.unlock()
+
         def follows(mode, when):
             right = p.until(lambda: brightness(p) < 90 if mode == 'dark' else brightness(p) > 170, 8)
+            time.sleep(0.5)
             p.shot(f'three-buttons-{mode}')
             check(right, f'the app is {mode} {when}')
             # The app asks for the color. Android may take its time after so many changes.
@@ -874,13 +1111,13 @@ def colors_and_text(p):
             if not p.until(lambda: (buttons_contrast(p) or 0) > 60, 6):
                 note(f'Android has not drawn the {wanted} buttons yet {when}')
 
-        settings('light', 1.0)
+        before_her_eyes('light', 1.0)
         p.home()
         p.sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton')
         time.sleep(5)
         p.launch()
         follows('light', 'at first')
-        settings('dark', 1.0)
+        before_her_eyes('dark', 1.0)
         follows('dark', 'after the change')
         # Android builds the app's window anew for another size of the text.
         for mode, size in (('light', 1.15), ('dark', 1.0), ('light', 1.0), ('dark', 1.3)):
@@ -890,15 +1127,16 @@ def colors_and_text(p):
             time.sleep(2)
             p.launch()
             follows(mode, f'after a change in the settings (text {size})')
-        settings('dark', 1.15)
+        before_her_eyes('dark', 1.15)
         follows('dark', 'after another size of the text')
-        settings('light', 1.0)
+        before_her_eyes('light', 1.0)
         follows('light', 'after a change of both before her eyes')
-        settings('dark', 1.0)
+        before_her_eyes('dark', 1.0)
         follows('dark', 'after one more change')
         settings('light', 1.0)
         p.sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural')
         time.sleep(3)
+        p.unlock()
 
 
 def on_its_own(p):
@@ -944,8 +1182,7 @@ def arrives(p, title, minutes=40):
         print(f'   {states[-1]}', flush=True)
         came = p.until(lambda: any(n['title'] == title for n in p.notifications()), 120, every=10)
     after = (time.time() - started) / 60
-    p.key(224)
-    p.sh('wm dismiss-keyguard')
+    p.wake()
     check(came, f'"{title}" arrives within {minutes} minutes. ' + ' / '.join(states[:1] + states[7:9] + [look()]))
     note(f'"{title}" arrived {after:.0f} minutes later')
 
@@ -992,7 +1229,7 @@ def brightness(p):
     return max(ImageStat.Stat(edge).median[0] for edge in edges)
 
 
-PARTS = {part.__name__: part for part in (first_day, meetings, files_and_photos, big_file, location, icons, bad_days, as_released, on_its_own)}
+PARTS = {part.__name__: part for part in (lock, languages, first_day, meetings, files_and_photos, big_file, location, icons, bad_days, as_released, on_its_own)}
 
 
 def trouble(p):
@@ -1021,6 +1258,8 @@ def main():
     for name in parts:
         print(f'\n######## {name}', flush=True)
         started = time.time()
+        p.screen_lock(name != 'lock')
+        p.lock = dict(ENGLISH)
         p.sh(f'pm clear {APP}')
         time.sleep(3)  # Android goes on clearing up after the app, and would end a new start with it
         p.adb('logcat', '-c')

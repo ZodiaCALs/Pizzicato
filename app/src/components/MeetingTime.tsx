@@ -7,6 +7,7 @@ import { useScreenQuery } from '@/lib/query';
 import { requestElsewhere } from '@/lib/status';
 import type { RequestRow } from '@/lib/types';
 import { clockHere, fmtClockRange, zoneName } from '@/lib/zones';
+import { t } from '@/text';
 import { DateTimeRow, ListSection, Notice } from '@/ui';
 
 import { DurationPicker } from './pickers';
@@ -46,23 +47,29 @@ export function MeetingTime({
   return (
     <>
       <ListSection
-        header="Meeting Time"
+        header={t.decision.meetingTime}
         footer={
           other && zone
-            ? `${r.requester?.display_name ?? 'The member'}'s time (${zoneName(zone)}): ${there ? fmtClockRange(there.starts_at, there.ends_at) : '…'}`
+            ? t.decision.memberTime(
+                r.requester?.display_name ?? null,
+                zoneName(zone),
+                there ? fmtClockRange(there.starts_at, there.ends_at) : '…',
+              )
             : undefined
         }
       >
-        <DateTimeRow label="Starts" value={from} onChange={onFrom} minimumDate={startOfDay(new Date())} />
-        <DurationPicker label="Length" value={minutes} onChange={onMinutes} options={lengths} />
+        <DateTimeRow label={t.decision.starts} value={from} onChange={onFrom} minimumDate={startOfDay(new Date())} />
+        <DurationPicker label={t.decision.length} value={minutes} onChange={onMinutes} options={lengths} />
       </ListSection>
       {from.getTime() <= now ? (
         <Notice tone="danger" style={styles.notice}>
-          This time has already passed. Choose another one.
+          {t.decision.timePassed}
         </Notice>
       ) : check?.overlaps.length ? (
         <Notice tone="warning" style={styles.notice}>
-          {`Overlaps: ${check.overlaps.map((o) => `${o.name ?? 'A member'} ${fmtRange(o.starts_at, o.ends_at)}`).join('; ')}`}
+          {t.decision.overlaps(
+            t.dates.list(check.overlaps.map((o) => t.decision.booking(o.name, fmtRange(o.starts_at, o.ends_at)))),
+          )}
         </Notice>
       ) : null}
     </>

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { FreeTime } from '@/lib/api';
 import { fmtTime } from '@/lib/format';
 import { clockHere, otherTime } from '@/lib/zones';
+import { t } from '@/text';
 import { Text, useColors } from '@/ui';
 
 // The free times of one day: large on this phone's clock, small on the other person's.
@@ -32,7 +33,7 @@ export function TimeGrid({
               onPress={() => onChange(starts_at)}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
-              accessibilityLabel={other ? `${time}, ${other} in ${place}` : time}
+              accessibilityLabel={other ? `${time}, ${t.zones.timeIn(other, place)}` : time}
               style={({ pressed }) => [
                 styles.time,
                 { backgroundColor: on ? c.tintFill : c.tertiaryFill, opacity: pressed ? 0.6 : 1 },

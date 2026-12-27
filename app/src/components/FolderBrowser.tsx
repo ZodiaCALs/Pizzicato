@@ -18,6 +18,7 @@ import { fmtBytes } from '@/lib/format';
 import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import type { FileRow, Folder } from '@/lib/types';
+import { t } from '@/text';
 import {
   confirm,
   Empty,
@@ -63,14 +64,18 @@ export function FolderBrowser({
   };
 
   const rename = async (kind: 'folder' | 'file', id: string, name: string) => {
+    const [title, save, done] =
+      kind === 'folder'
+        ? [t.files.renameFolder, renameFolder, t.files.folderRenamed]
+        : [t.files.renameFile, renameFile, t.files.fileRenamed];
     const next = await prompt({
-      title: kind === 'folder' ? 'Rename Folder' : 'Rename File',
-      placeholder: 'Name',
+      title,
+      placeholder: t.files.name,
       initial: name,
-      confirmLabel: 'Rename',
+      confirmLabel: t.files.rename,
       isName: true,
     });
-    if (next) await act(() => (kind === 'folder' ? renameFolder(id, next) : renameFile(id, next)), kind === 'folder' ? 'Folder renamed' : 'File renamed');
+    if (next) await act(() => save(id, next), done);
   };
 
   const startUpload = async () => {
@@ -79,19 +84,24 @@ export function FolderBrowser({
       return null;
     });
     if (!picked) return;
-    const label = `Uploading ${picked.name}…`;
+    const label = t.files.uploading(picked.name);
     setUpload({ label, fraction: 0 });
     await attempt(
       () => uploadFile(picked, folderId, (fraction) => setUpload({ label, fraction })),
-      `${picked.name} uploaded. Share it to let members see it.`,
+      t.files.uploaded(picked.name),
     );
     setUpload(null);
     void refresh();
   };
 
   const newFolder = async () => {
-    const name = await prompt({ title: 'New Folder', placeholder: 'Folder name', confirmLabel: 'Create', isName: true });
-    if (name) await act(() => createFolder(name, folderId), 'Folder created');
+    const name = await prompt({
+      title: t.files.newFolderTitle,
+      placeholder: t.files.folderName,
+      confirmLabel: t.files.create,
+      isName: true,
+    });
+    if (name) await act(() => createFolder(name, folderId), t.files.folderCreated);
   };
 
   const folderMenu = (f: Folder) =>
@@ -99,18 +109,18 @@ export function FolderBrowser({
       title: f.name,
       actions: [
         {
-          label: 'Share with members',
+          label: t.files.share,
           icon: 'person-add-outline',
           onPress: () => openScreen({ pathname: '/share', params: { folderId: f.id, name: f.name } }),
         },
-        { label: 'Rename', icon: 'pencil-outline', onPress: () => void rename('folder', f.id, f.name) },
+        { label: t.files.rename, icon: 'pencil-outline', onPress: () => void rename('folder', f.id, f.name) },
         {
-          label: 'Delete',
+          label: t.files.delete,
           icon: 'trash-outline',
           destructive: true,
           onPress: async () => {
-            const ok = await confirm('Delete Folder?', `"${f.name}" and everything in it will be deleted.`, 'Delete', true);
-            if (ok) await act(() => deleteFolder(f.id), 'Folder deleted');
+            const ok = await confirm(t.files.deleteFolderQuestion, t.files.deleteFolderText(f.name), t.files.delete, true);
+            if (ok) await act(() => deleteFolder(f.id), t.files.folderDeleted);
           },
         },
       ],
@@ -118,26 +128,26 @@ export function FolderBrowser({
 
   const fileMenu = (f: FileRow) => {
     const remove: SheetAction = {
-      label: f.is_complete ? 'Delete' : 'Delete unfinished upload',
+      label: f.is_complete ? t.files.delete : t.files.deleteUnfinished,
       icon: 'trash-outline',
       destructive: true,
       onPress: async () => {
-        const ok = await confirm('Delete File?', `"${f.name}" will be deleted.`, 'Delete', true);
-        if (ok) await act(() => deleteFile(f.id), 'File deleted');
+        const ok = await confirm(t.files.deleteFileQuestion, t.files.deleteFileText(f.name), t.files.delete, true);
+        if (ok) await act(() => deleteFile(f.id), t.files.fileDeleted);
       },
     };
     void showActions({
       title: f.name,
       actions: f.is_complete
         ? [
-            { label: 'Open', icon: 'open-outline', onPress: () => opener.open(f) },
+            { label: t.files.open, icon: 'open-outline', onPress: () => opener.open(f) },
             {
-              label: 'Share with members',
+              label: t.files.share,
               icon: 'person-add-outline',
               onPress: () => openScreen({ pathname: '/share', params: { fileId: f.id, name: f.name } }),
             },
-            { label: 'Send to another app', icon: 'share-outline', onPress: () => opener.share(f) },
-            { label: 'Rename', icon: 'pencil-outline', onPress: () => void rename('file', f.id, f.name) },
+            { label: t.files.send, icon: 'share-outline', onPress: () => opener.share(f) },
+            { label: t.files.rename, icon: 'pencil-outline', onPress: () => void rename('file', f.id, f.name) },
             remove,
           ]
         : [remove],
@@ -147,15 +157,13 @@ export function FolderBrowser({
   const addMenu = () =>
     void showActions({
       actions: [
-        { label: 'New folder', icon: 'folder-outline', onPress: () => void newFolder() },
-        { label: 'Upload a file (up to 25 MB)', icon: 'cloud-upload-outline', onPress: () => void startUpload() },
+        { label: t.files.newFolder, icon: 'folder-outline', onPress: () => void newFolder() },
+        { label: t.files.upload, icon: 'cloud-upload-outline', onPress: () => void startUpload() },
       ],
     });
 
   const storage = usage.data
-    ? `${usage.data.file_count} ${usage.data.file_count === 1 ? 'file' : 'files'}, ${fmtBytes(usage.data.file_bytes)}. Database: ${fmtBytes(
-        usage.data.database_bytes,
-      )} of the free 500 MB.`
+    ? t.files.storage(usage.data.file_count, fmtBytes(usage.data.file_bytes), fmtBytes(usage.data.database_bytes))
     : undefined;
 
   return (
@@ -166,7 +174,7 @@ export function FolderBrowser({
       shows={showUsage ? [listing, usage] : [listing]}
       headerRight={
         <>
-          {canManage ? <HeaderButton icon="add" accessibilityLabel="Add" onPress={addMenu} prominent /> : null}
+          {canManage ? <HeaderButton icon="add" accessibilityLabel={t.files.add} onPress={addMenu} prominent /> : null}
           {headerRight}
         </>
       }
@@ -177,8 +185,8 @@ export function FolderBrowser({
           folders.length + files.length === 0 ? (
             <Empty
               icon="folder-open-outline"
-              title="This Folder Is Empty"
-              message={canManage ? 'Add a folder or upload a file with the + button.' : undefined}
+              title={t.files.emptyFolder}
+              message={canManage ? t.files.emptyFolderText : undefined}
             />
           ) : (
             <ListSection footer={storage}>

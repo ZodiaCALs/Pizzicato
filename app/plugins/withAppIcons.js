@@ -6,7 +6,8 @@
 // with the app's own icon, until another is chosen. modules/app-icon switches them.
 //
 // The list of icons is src/lib/app-icons.json. A new design needs
-//   1. a key there, of only a-z, 0-9 and _, because it becomes part of Android's file names,
+//   1. a key there, of only a-z, 0-9 and _, because it becomes part of Android's file names, and a
+//      name for people under appIcon in every file of src/text,
 //   2. a painting in ALL in design/icons/piggies.py, and a run of design/icons/make.py,
 //   3. its two images in src/components/AppIconImage.tsx, and the new number of icons in the tests.
 //
@@ -16,7 +17,7 @@ const { AndroidConfig, withAndroidManifest } = require('expo/config-plugins');
 
 const { designs, colors } = require('../src/lib/app-icons.json');
 
-const names = Object.keys(designs).flatMap((design) => Object.keys(colors).map((color) => `${design}_${color}`));
+const names = designs.flatMap((design) => colors.map((color) => `${design}_${color}`));
 
 const LAUNCHER = 'android.intent.category.LAUNCHER';
 

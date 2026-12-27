@@ -1,15 +1,5 @@
 {
-  "designs": {
-    "face": "Face",
-    "line": "One Line",
-    "snout": "Snout",
-    "note": "Note",
-    "string": "String",
-    "pattern": "Pattern"
-  },
-  "colors": {
-    "gold_on_black": "Gold on Black",
-    "black_on_gold": "Black on Gold"
-  },
+  "designs": ["face", "line", "snout", "note", "string", "pattern"],
+  "colors": ["gold_on_black", "black_on_gold"],
   "default": { "design": "note", "colors": "gold_on_black" }
 }

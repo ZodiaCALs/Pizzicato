@@ -4,10 +4,11 @@ import { StyleSheet, View } from 'react-native';
 import { keys, listNotifications, markNotificationsRead } from '@/lib/api';
 import { fmtAgo } from '@/lib/format';
 import { openScreen } from '@/lib/open-screen';
-import { textHere } from '@/lib/phone-zone';
+import { newsHere } from '@/lib/phone-zone';
 import { useScreenQuery } from '@/lib/query';
 import type { AppNotification } from '@/lib/types';
 import { useNow } from '@/lib/use-now';
+import { t } from '@/text';
 import { Empty, HeaderTextButton, ListRow, ListSection, QueryView, Screen, Text, useColors } from '@/ui';
 
 export default function NotificationsScreen() {
@@ -28,38 +29,41 @@ export default function NotificationsScreen() {
 
   return (
     <Screen
-      title="Notifications"
+      title={t.notifications.title}
       shows={[list]}
-      headerRight={unread.length ? <HeaderTextButton title="Read All" accessibilityLabel="Mark all read" onPress={() => markRead.mutate(undefined)} /> : undefined}
+      headerRight={unread.length ? <HeaderTextButton title={t.notifications.readAll} accessibilityLabel={t.notifications.markAllRead} onPress={() => markRead.mutate(undefined)} /> : undefined}
     >
       <QueryView query={list}>
         {(items) =>
           items.length ? (
             <ListSection>
-              {items.map((n) => (
-                <ListRow
-                  key={n.id}
-                  onPress={() => open(n)}
-                  accessory={n.request_id ? 'chevron' : 'none'}
-                  leading={<View style={[styles.dot, { backgroundColor: n.read_at ? 'transparent' : c.tint }]} />}
-                  leadingWidth={10}
-                  title={
-                    <View style={styles.top}>
-                      <Text variant="body" weight={n.read_at ? 'regular' : 'semibold'} style={styles.flex} numberOfLines={2}>
-                        {n.title}
-                      </Text>
-                      <Text variant="footnote" color="secondaryLabel">
-                        {fmtAgo(n.created_at, now)}
-                      </Text>
-                    </View>
-                  }
-                  subtitle={n.body ? textHere(n.body) : undefined}
-                  subtitleLines={6}
-                />
-              ))}
+              {items.map((n) => {
+                const news = newsHere(n);
+                return (
+                  <ListRow
+                    key={n.id}
+                    onPress={() => open(n)}
+                    accessory={n.request_id ? 'chevron' : 'none'}
+                    leading={<View style={[styles.dot, { backgroundColor: n.read_at ? 'transparent' : c.tint }]} />}
+                    leadingWidth={10}
+                    title={
+                      <View style={styles.top}>
+                        <Text variant="body" weight={n.read_at ? 'regular' : 'semibold'} style={styles.flex} numberOfLines={3}>
+                          {news.title}
+                        </Text>
+                        <Text variant="footnote" color="secondaryLabel">
+                          {fmtAgo(n.created_at, now)}
+                        </Text>
+                      </View>
+                    }
+                    subtitle={news.body || undefined}
+                    subtitleLines={6}
+                  />
+                );
+              })}
             </ListSection>
           ) : (
-            <Empty icon="notifications-off-outline" title="No Notifications" message="Answers to your requests and other news appear here." />
+            <Empty icon="notifications-off-outline" title={t.notifications.none} message={t.notifications.noneText} />
           )
         }
       </QueryView>

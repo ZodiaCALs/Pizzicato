@@ -130,9 +130,9 @@ async function tapLast(page, name) {
 
 // A text box, found by its label (fields without a visible label are labelled
 // with their placeholder).
-async function field(page, label) {
+async function field(page, label, timeout) {
   const boxes = page.locator('input, textarea').and(page.getByLabel(label, { exact: true }));
-  return onTop(page, boxes, `the field "${label}"`);
+  return onTop(page, boxes, `the field "${label}"`, { timeout });
 }
 
 async function fill(page, label, value) {
@@ -181,9 +181,10 @@ async function goOnline(page) {
   page.offline = false;
 }
 
-// Puts the app in the background for a moment, and returns what it kept for its next start.
-async function savedOnLeaving(page) {
-  return page.evaluate(async () => {
+// Puts the app in the background for a moment, and returns what it kept for its next start. By the phone's clock,
+// that can be for longer.
+async function leave(page, seconds = 1) {
+  return page.evaluate(async (longer) => {
     const become = (value) => {
       Object.defineProperty(document, 'visibilityState', { value, configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
@@ -191,9 +192,21 @@ async function savedOnLeaving(page) {
     become('hidden');
     await new Promise((resolve) => setTimeout(resolve, 1000)); // it still loads what has changed
     const saved = localStorage.getItem('pizzicato.last-visit') ?? '';
+    const now = Date.now;
+    Date.now = () => now() + longer;
     become('visible');
     return saved;
+  }, (seconds - 1) * 1000);
+}
+
+// Gives a phone a screen lock, so that the app is locked as well. The test says what comes of the next questions.
+async function addScreenLock(page) {
+  const lock = { asked: 0, answer: 'passed' };
+  await page.exposeFunction('askPhone', () => {
+    lock.asked += 1;
+    return lock.answer;
   });
+  return lock;
 }
 
 // A photo as large as a phone's camera makes them.
@@ -255,7 +268,8 @@ module.exports = {
   visibleText,
   goOffline,
   goOnline,
-  savedOnLeaving,
+  leave,
+  addScreenLock,
   makePhoto,
   seePhoto,
   BASE,

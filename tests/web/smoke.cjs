@@ -64,7 +64,10 @@ async function turnMinuteWheel(page, row) {
     }
   });
   await wheel.hover();
-  await page.mouse.wheel(0, 3 * 36);
+  for (let turn = 0; turn < 3 && (await chip.getByText(/:02$/).count()); turn++) {
+    await page.mouse.wheel(0, 3 * 36);
+    await chip.getByText(/:05$/).waitFor({ timeout: 2500 }).catch(() => undefined);
+  }
   await chip.getByText(/:05$/).waitFor({ timeout: 5000 });
   await shot(page, 'time-wheel');
   await chip.click();
@@ -218,7 +221,7 @@ async function locationRentalsFiles(browser) {
     await shot(alice, 'location-visible');
 
     step('her phone keeps the main lists for the next start, but not the location');
-    const saved = await ui.savedOnLeaving(alice);
+    const saved = await ui.leave(alice);
     if (!saved.includes('Studio A')) throw new Error('the lists were not kept');
     if (saved.includes('12 Main St') || saved.includes('Ring the bell')) throw new Error('the location was kept');
 
@@ -379,7 +382,7 @@ async function declineAndSignOut(browser) {
     await see(alice, 'Studio A', 1000);
     await shot(alice, 'paused');
     await ui.goOnline(alice);
-    await ui.savedOnLeaving(alice); // coming back to the app asks again at once
+    await ui.leave(alice); // coming back to the app asks again at once
     await ui.visibleText(alice, 'The server is not answering', false).waitFor({ state: 'hidden', timeout: 15000 });
 
     step('a long list is drawn in pieces');
@@ -426,7 +429,7 @@ async function declineAndSignOut(browser) {
     await tapLast(alice, 'Sign Out'); // the button in the confirmation
     await see(alice, 'Sign in with the account you were given.');
     await icon('face_black_on_gold'); // the choice stays with the phone
-    if (await ui.savedOnLeaving(alice)) throw new Error('her lists are still on the phone');
+    if (await ui.leave(alice)) throw new Error('her lists are still on the phone');
     await alice.reload();
     await see(alice, 'Sign in with the account you were given.', 30000);
     await shot(alice, 'signed-out');
@@ -559,7 +562,7 @@ async function meetings(browser) {
     await shot(mei, 'meeting-sent');
 
     step('she leaves the app at once; without a connection it opens with the meeting');
-    await ui.savedOnLeaving(mei);
+    await ui.leave(mei);
     await ui.goOffline(mei);
     await mei.goto(`${ui.BASE}/`);
     await see(mei, range(asked.starts_at, asked.ends_at, TOKYO), 30000);
@@ -620,7 +623,7 @@ async function meetings(browser) {
 
     step('owner lands in Tokyo without a connection; the times move to the new clock, the hours do not');
     await owner.waitForTimeout(500);
-    await ui.savedOnLeaving(owner);
+    await ui.leave(owner);
     owner = await ui.travel(browser, owner, TOKYO);
     current = owner;
     await ui.goOffline(owner);
@@ -666,10 +669,126 @@ async function meetings(browser) {
   }
 }
 
+// The lock, with every answer that a phone can give, and another language.
+async function lockAndLanguage(browser) {
+  const alice = await ui.phone(browser, 'alice');
+  const lock = await ui.addScreenLock(alice);
+  const asked = (times) => {
+    if (lock.asked !== times) throw new Error(`the app has asked ${lock.asked} times, not ${times}`);
+  };
+  const isCovered = async (label) => {
+    const inReach = await ui.field(alice, label, 1000).catch(() => null);
+    if (inReach) throw new Error(`the field "${label}" can be used while the app is locked`);
+  };
+  try {
+    step('a password opens the app; at the next start, it is locked');
+    await ui.signIn(alice, 'alice', 'alice-password-1');
+    await alice.waitForURL('**/member');
+    await tab(alice, 'Rooms');
+    await tap(alice, 'Request to Enter');
+    await fill(alice, 'What is the visit for?', 'Recording');
+    asked(0);
+    lock.answer = 'dismissed';
+    await alice.reload();
+    await see(alice, 'Pizzicato Is Locked', 30000);
+    await see(alice, 'Confirm that it is you');
+    await alice.waitForTimeout(500);
+    asked(1);
+    await isCovered('What is the visit for?');
+    await shot(alice, 'locked');
+
+    step('Alice gets nowhere without a good answer');
+    lock.answer = 'tooManyAttempts';
+    await tap(alice, 'Unlock');
+    await see(alice, 'Too many attempts.');
+    lock.answer = 'failed';
+    await tap(alice, 'Unlock');
+    await see(alice, 'This phone could not check that it is you.');
+    lock.answer = 'noScreenLock';
+    await tap(alice, 'Unlock');
+    await see(alice, 'This Phone Has No Screen Lock');
+    await see(alice, 'Open Settings');
+    await shot(alice, 'no-screen-lock');
+    asked(4);
+
+    step('she sets one up and comes back; the app asks by itself');
+    lock.answer = 'passed';
+    await ui.leave(alice, 30);
+    await fill(alice, 'What is the visit for?', 'Recording a song');
+    asked(5);
+
+    step('away for a moment, it stays open; for longer than a minute, it asks again and nothing is lost');
+    await ui.leave(alice, 50);
+    await fill(alice, 'What is the visit for?', 'Recording a longer song');
+    asked(5);
+    lock.answer = 'dismissed';
+    await ui.leave(alice, 70);
+    await see(alice, 'Pizzicato Is Locked');
+    await isCovered('What is the visit for?');
+    asked(6);
+    lock.answer = 'passed';
+    await tap(alice, 'Unlock');
+    const kept = await (await ui.field(alice, 'What is the visit for?')).inputValue();
+    if (kept !== 'Recording a longer song') throw new Error(`the form now says "${kept}"`);
+    asked(7);
+
+    step('what the app has to say waits until it is open');
+    lock.answer = 'dismissed';
+    await ui.goOffline(alice);
+    await alice.goto(`${ui.BASE}/`);
+    await see(alice, 'Pizzicato Is Locked', 30000);
+    await alice.waitForTimeout(7000);
+    if (await alice.getByText('Still waiting for the server').count()) throw new Error('it did not wait');
+    lock.answer = 'passed';
+    await tap(alice, 'Unlock');
+    await see(alice, 'Still waiting for the server');
+    await ui.goOnline(alice);
+
+    step('in another language, it starts again and stays open');
+    lock.asked = 0;
+    await tap(alice, 'Settings');
+    await tap(alice, 'Language');
+    await shot(alice, 'languages');
+    await tap(alice, 'Español');
+    await see(alice, 'Idioma', 30000);
+    await alice.waitForTimeout(500);
+    asked(0);
+    await shot(alice, 'language');
+    lock.answer = 'dismissed';
+    await alice.goto(`${ui.BASE}/`);
+    await see(alice, 'Pizzicato está bloqueado', 30000);
+    lock.answer = 'passed';
+    await tap(alice, 'Desbloquear');
+    await tap(alice, 'Ajustes');
+    await tap(alice, 'Idioma');
+    await tap(alice, 'Igual que este teléfono');
+    await see(alice, 'Same as This Phone', 30000);
+
+    step('she can sign out while it is locked, and the next password opens it');
+    lock.answer = 'dismissed';
+    await alice.goto(`${ui.BASE}/`);
+    await see(alice, 'Pizzicato Is Locked', 30000);
+    await tap(alice, 'Sign Out');
+    await see(alice, 'Sign in with the account you were given.');
+    lock.asked = 0;
+    await ui.signIn(alice, 'alice', 'alice-password-1');
+    await alice.waitForURL('**/member');
+    await tap(alice, 'Settings');
+    asked(0);
+  } catch (e) {
+    console.log(`FAILED: ${e.message.split('\n')[0]}`);
+    console.log(`screenshot: ${await shot(alice, 'failure')}`);
+    console.log(`page: ${alice.url()}`);
+    throw e;
+  } finally {
+    await alice.context().close();
+  }
+}
+
 // All parts on a fresh database, or one of them on what the last run left:
 //   npm run test:web -- 3
 (async () => {
-  const parts = [roomsAndDevices, locationRentalsFiles, declineAndSignOut, meetings];
+  const parts = [roomsAndDevices, locationRentalsFiles, declineAndSignOut, meetings, lockAndLanguage];
   const only = parts[Number(process.argv[2]) - 1];
   const { count } = await admin.from('profiles').select('id', { count: 'exact', head: true });
   if (!only || !count) await createOwner();

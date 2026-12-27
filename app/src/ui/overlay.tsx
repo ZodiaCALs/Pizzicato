@@ -15,6 +15,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { t } from '@/text';
+
 import { Icon, type IconName } from './icon';
 import { NATIVE_DRIVER, useAnimatedValue } from './anim';
 import { font, MAX_GROWTH, Text, WEB_INPUT } from './text';
@@ -86,9 +88,9 @@ export function showActions(options: SheetOptions): Promise<number | null> {
 export async function confirm(
   title: string,
   message: string,
-  confirmLabel = 'OK',
+  confirmLabel = t.kit.ok,
   destructive = false,
-  cancelLabel = 'Cancel',
+  cancelLabel = t.kit.cancel,
 ): Promise<boolean> {
   const result = await showAlert({
     title,
@@ -115,7 +117,7 @@ export async function prompt(options: {
     title: options.title,
     message: options.message,
     input: { placeholder: options.placeholder, initial: options.initial, allowEmpty: options.allowEmpty, isName: options.isName },
-    buttons: [{ label: options.cancelLabel ?? 'Cancel', style: 'cancel' }, { label: options.confirmLabel }],
+    buttons: [{ label: options.cancelLabel ?? t.kit.cancel, style: 'cancel' }, { label: options.confirmLabel }],
   });
   return result && result.index === 1 ? result.text.trim() : null;
 }
@@ -329,7 +331,7 @@ function SheetView({
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-      <Pressable style={StyleSheet.absoluteFill} onPress={() => finish(null)} accessibilityLabel="Close menu" accessibilityRole="button">
+      <Pressable style={StyleSheet.absoluteFill} onPress={() => finish(null)} accessibilityLabel={t.kit.closeMenu} accessibilityRole="button">
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim, opacity: progress }]} />
       </Pressable>
       <Animated.View
@@ -382,7 +384,7 @@ function SheetView({
           style={({ pressed }) => [styles.sheetCancel, { backgroundColor: pressed ? c.cellPressed : c.elevated }]}
         >
           <Text variant="body" weight="semibold" color="tint">
-            Cancel
+            {t.kit.cancel}
           </Text>
         </Pressable>
       </Animated.View>

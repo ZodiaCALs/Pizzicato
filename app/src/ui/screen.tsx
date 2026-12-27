@@ -18,6 +18,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { errorMessage } from '@/lib/errors';
+import { t } from '@/text';
 
 import { NATIVE_DRIVER, useAnimatedValue } from './anim';
 import { PickerGroup } from './date';
@@ -92,9 +93,9 @@ export function Screen({
   const left =
     headerLeft ??
     (modal ? (
-      <HeaderTextButton title="Cancel" onPress={goBack} />
+      <HeaderTextButton title={t.kit.cancel} onPress={goBack} />
     ) : showBack ? (
-      <HeaderButton icon="chevron-back" accessibilityLabel="Back" onPress={goBack} />
+      <HeaderButton icon="chevron-back" accessibilityLabel={t.kit.back} onPress={goBack} />
     ) : null);
 
   const smallTitle = title ?? largeTitle;
@@ -198,7 +199,7 @@ export function Screen({
             ) : null}
             {outdated ? (
               <Notice tone="neutral" icon="cloud-offline-outline" style={styles.outdated}>
-                {`This may be out of date. ${errorMessage(outdated)}`}
+                {t.kit.outdated(errorMessage(outdated))}
               </Notice>
             ) : null}
             <PageEndContext value={pageEnd}>{children}</PageEndContext>

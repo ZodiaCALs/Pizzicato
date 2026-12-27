@@ -1,38 +1,33 @@
 // Words and rules for meetings: how people meet, and the hours in which they can.
+import { t } from '../text/index.ts';
 import { fmtMinutes } from './format.ts';
 import type { HoursBlock, MeetBy } from './types.ts';
 
 export const MEETING_LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240, 480];
 export const MEETING_LENGTH = 30; // to begin with
 
-export const MEET_BY: Record<MeetBy, { label: string; title: string; details: string; question: string }> = {
-  in_person: { label: 'In Person', title: 'Meeting in Person', details: 'Place', question: 'Where? (optional)' },
-  phone: { label: 'Phone', title: 'Phone Call', details: 'Phone number', question: 'Number to call (optional)' },
-  video: { label: 'Video', title: 'Video Call', details: 'Link', question: 'Link to the call (optional)' },
-};
+export const MEET_BY: MeetBy[] = ['in_person', 'phone', 'video'];
 
 // How long before a meeting members must ask for it, in minutes.
 export const NOTICES = [0, 60, 120, 240, 720, 1440, 2880, 10080];
 
-export const noticeText = (minutes: number) => (minutes ? fmtMinutes(minutes) : 'None');
-
-export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export const noticeText = (minutes: number) => (minutes ? fmtMinutes(minutes) : t.meetings.noNotice);
 
 // "Mon–Fri", "Mon, Wed" or "Every day".
 export function daysText(weekdays: number[]): string {
-  if (weekdays.length === 7) return 'Every day';
+  if (weekdays.length === 7) return t.dates.everyDay;
   const runs: number[][] = [];
   for (const day of [...weekdays].sort()) {
     const run = runs[runs.length - 1];
     if (run && run[run.length - 1] === day - 1) run.push(day);
     else runs.push([day]);
   }
-  return runs
-    .flatMap((run) => {
-      const names = run.map((day) => WEEKDAYS[day - 1]);
-      return names.length > 2 ? [`${names[0]}–${names[names.length - 1]}`] : names;
-    })
-    .join(', ');
+  return t.kit.list(
+    runs.flatMap((run) => {
+      const names = run.map((day) => t.dates.weekdays[day - 1]);
+      return names.length > 2 ? [t.dates.weekdayRange(names[0], names[names.length - 1])] : names;
+    }),
+  );
 }
 
 type Hours = Pick<HoursBlock, 'starts' | 'ends'>;
@@ -42,9 +37,9 @@ export const isAllDay = ({ starts, ends }: Hours) => starts === '00:00' && ends 
 // "09:00–17:00", "22:00–02:00 the next day" or "All day".
 export function hoursText(hours: Hours): string {
   const { starts, ends } = hours;
-  if (isAllDay(hours)) return 'All day';
-  if (ends === '00:00') return `${starts}–24:00`;
-  return ends > starts ? `${starts}–${ends}` : `${starts}–${ends} the next day`;
+  if (isAllDay(hours)) return t.dates.allDay;
+  const range = `${starts}${t.dates.toTime}${ends === '00:00' ? '24:00' : ends}`;
+  return ends === '00:00' || ends > starts ? range : t.dates.nextDay(range);
 }
 
 const minuteOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
@@ -56,9 +51,9 @@ const timeOf = (minute: number) => {
 // The same hours on a clock that is some minutes ahead, or behind if negative.
 export function hoursElsewhere({ starts, ends }: Hours, minutes: number): string {
   const from = minuteOf(starts) + minutes;
-  const range = `${timeOf(from)}–${timeOf(minuteOf(ends) + minutes)}`;
-  if (from < 0) return `${range} the day before`;
-  return from < 1440 ? range : `${range} the next day`;
+  const range = `${timeOf(from)}${t.dates.toTime}${timeOf(minuteOf(ends) + minutes)}`;
+  if (from < 0) return t.dates.dayBefore(range);
+  return from < 1440 ? range : t.dates.nextDay(range);
 }
 
 // The first link in a text. People often leave out the https:// in front.

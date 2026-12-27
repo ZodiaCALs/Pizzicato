@@ -5,12 +5,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppIconImage } from '@/components/AppIconImage';
 import { useSession } from '@/lib/session';
 import { useAppIcon } from '@/lib/use-app-icon';
-import { Button, FieldButton, FieldRow, FormError, ListSection, Notice, Text, useColors } from '@/ui';
+import { useLanguage } from '@/lib/use-language';
+import { LANGUAGES, t } from '@/text';
+import { Button, FieldButton, FieldRow, FormError, ListSection, Notice, showActions, Text, useColors } from '@/ui';
 
 export default function SignIn() {
   const c = useColors();
   const { state, signIn } = useSession();
   const [icon] = useAppIcon();
+  const language = useLanguage();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -41,7 +44,7 @@ export default function SignIn() {
               Pizzicato
             </Text>
             <Text variant="body" color="secondaryLabel" align="center">
-              Sign in with the account you were given.
+              {t.signIn.intro}
             </Text>
           </View>
           {notice ? (
@@ -51,7 +54,7 @@ export default function SignIn() {
           ) : null}
           <ListSection style={styles.form}>
             <FieldRow
-              placeholder="Username"
+              placeholder={t.signIn.username}
               value={username}
               onChangeText={setUsername}
               autoCapitalize="none"
@@ -61,7 +64,7 @@ export default function SignIn() {
               returnKeyType="next"
             />
             <FieldRow
-              placeholder="Password"
+              placeholder={t.signIn.password}
               value={password}
               onChangeText={setPassword}
               secureTextEntry={!showPassword}
@@ -74,16 +77,34 @@ export default function SignIn() {
                 <FieldButton
                   icon={showPassword ? 'eye-off-outline' : 'eye-outline'}
                   onPress={() => setShowPassword(!showPassword)}
-                  accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                  accessibilityLabel={showPassword ? t.signIn.hidePassword : t.signIn.showPassword}
                 />
               }
             />
           </ListSection>
           <FormError error={error} />
-          <Button title="Sign In" onPress={() => void submit()} loading={busy} style={styles.button} />
+          <Button title={t.signIn.title} onPress={() => void submit()} loading={busy} style={styles.button} />
           <Text variant="footnote" color="secondaryLabel" align="center" style={styles.hint}>
-            An account can be signed in on one phone at a time. Signing in here signs it out everywhere else.
+            {t.signIn.onePhone}
           </Text>
+          <Button
+            title={language.name}
+            accessibilityLabel={`${t.language.title}, ${language.name}`}
+            icon="globe-outline"
+            variant="plain"
+            size="medium"
+            onPress={() =>
+              void showActions({
+                title: t.language.title,
+                actions: [{ value: null, label: t.language.likePhone }, ...LANGUAGES].map(({ value, label }) => ({
+                  label,
+                  selected: value === language.chosen,
+                  onPress: () => language.choose(value),
+                })),
+              })
+            }
+            style={styles.language}
+          />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -99,4 +120,5 @@ const styles = StyleSheet.create({
   form: { marginTop: 22 },
   button: { marginHorizontal: 16, marginTop: 22 },
   hint: { marginTop: 18, paddingHorizontal: 32 },
+  language: { marginTop: 14, alignSelf: 'center' },
 });

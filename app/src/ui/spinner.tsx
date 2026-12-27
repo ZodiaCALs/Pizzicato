@@ -2,6 +2,8 @@
 import { useEffect } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
+import { t } from '@/text';
+
 import { NATIVE_DRIVER, useAnimatedValue } from './anim';
 import { useColors } from './theme';
 
@@ -16,7 +18,7 @@ export function Spinner({ size = 20, color }: { size?: number; color?: string })
       Animated.timing(turn, {
         toValue: 1,
         duration: 1000,
-        easing: (t) => Math.floor(t * SPOKES) / SPOKES,
+        easing: (part) => Math.floor(part * SPOKES) / SPOKES,
         useNativeDriver: NATIVE_DRIVER,
       }),
     );
@@ -31,7 +33,7 @@ export function Spinner({ size = 20, color }: { size?: number; color?: string })
   return (
     <Animated.View
       accessibilityRole="progressbar"
-      accessibilityLabel="Loading"
+      accessibilityLabel={t.kit.loading}
       style={{ width: size, height: size, transform: [{ rotate }] }}
     >
       {Array.from({ length: SPOKES }, (_, k) => (

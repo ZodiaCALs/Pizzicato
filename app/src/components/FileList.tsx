@@ -7,6 +7,7 @@ import { fileKind, fileType } from '@/lib/files-core';
 import { fmtBytes, fmtDateTime, fmtDay } from '@/lib/format';
 import { openScreen } from '@/lib/open-screen';
 import type { FileRow, Folder } from '@/lib/types';
+import { t } from '@/text';
 import { confirm, Icon, ListRow, ListSection, ProgressBar, Text, useColors } from '@/ui';
 
 import { fileSymbol } from './symbols';
@@ -41,7 +42,7 @@ export function useFileOpener() {
 
   const run = async (file: FileRow, action: 'open' | 'share') => {
     if (transfer) return;
-    const label = `${action === 'open' ? 'Opening' : 'Preparing'} ${file.name}…`;
+    const label = (action === 'open' ? t.files.opening : t.files.preparing)(file.name);
     setTransfer({ label, fraction: 0 });
     await attempt(async () => {
       const onProgress = (fraction: number) => setTransfer({ label, fraction });
@@ -49,11 +50,7 @@ export function useFileOpener() {
         await shareSharedFile(file, onProgress);
       } else if (!(await openSharedFile(file, onProgress))) {
         setTransfer(null);
-        const send = await confirm(
-          'No App Can Open This File',
-          'No app on this phone can show this type of file. Send it to another app instead?',
-          'Send to…',
-        );
+        const send = await confirm(t.files.noApp, t.files.noAppText, t.files.noAppSend);
         if (send) await shareSharedFile(file, () => undefined);
       }
     });
@@ -73,7 +70,7 @@ function MoreButton({ name, onPress }: { name: string; onPress: () => void }) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`More for ${name}`}
+      accessibilityLabel={t.files.moreFor(name)}
       hitSlop={10}
       style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
     >
@@ -110,8 +107,8 @@ export function FileItem({
 }) {
   const c = useColors();
   const symbol = fileSymbol(c, fileKind(fileType(file.name, file.mime_type)));
-  const parts = file.is_complete ? [fmtBytes(file.size_bytes), fmtDay(file.created_at)] : ['Upload not finished'];
-  if (expiresAt) parts.push(`shared until ${fmtDateTime(expiresAt)}`);
+  const parts = file.is_complete ? [fmtBytes(file.size_bytes), fmtDay(file.created_at)] : [t.files.unfinished];
+  if (expiresAt) parts.push(t.files.sharedUntil(fmtDateTime(expiresAt)));
   return (
     <ListRow
       title={file.name}

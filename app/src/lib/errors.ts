@@ -2,6 +2,8 @@
 // short messages for people. Database functions raise
 //   raise exception '<code>' using detail = '<message for people>'
 // which arrives as { code: 'P0001', message: '<code>', details: '<message>' }.
+import { t } from '../text/index.ts';
+import { refusalText } from '../text/server.ts';
 
 export class AppError extends Error {
   code: string;
@@ -17,25 +19,21 @@ const NETWORK =
   /network request failed|failed to fetch|fetch failed|networkerror|load failed|network error|aborted|ECONNREFUSED|ENOTFOUND/i;
 const TIMEOUT = /timed? ?out|has been canceled/i;
 
-export const NETWORK_MESSAGE = 'No connection. Check your internet and try again.';
-export const SERVER_MESSAGE = 'The server is not answering right now. Please try again in a moment.';
-
 function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
 function humanize(code: string): string {
   const words = code.replace(/[_-]+/g, ' ').trim();
-  return words ? `${words.charAt(0).toUpperCase()}${words.slice(1)}.` : 'Something went wrong.';
+  return words ? `${words.charAt(0).toUpperCase()}${words.slice(1)}.` : t.errors.unknown;
 }
 
 // `status` is 0 when no answer came, or the connection broke while it was read.
 export function toAppError(error: unknown, status?: number): AppError {
+  const { errors } = t;
   if (error instanceof AppError) return error;
   if (typeof error === 'string') return new AppError('error', error);
-  if (!error || typeof error !== 'object') {
-    return new AppError('error', 'Something went wrong. Please try again.');
-  }
+  if (!error || typeof error !== 'object') return new AppError('error', errors.unknownTryAgain);
 
   const e = error as Record<string, unknown>;
   const message = text(e.message);
@@ -45,49 +43,49 @@ export function toAppError(error: unknown, status?: number): AppError {
 
   // Raised by our database functions.
   if (code === 'P0001' && message) {
-    return new AppError(message, details || humanize(message));
+    return new AppError(message, details ? refusalText(details) : humanize(message));
   }
   // The server's libraries pass on why a request failed as text (see request.ts).
-  if (message.includes(SERVER_MESSAGE)) return new AppError('network', SERVER_MESSAGE);
+  if (message.includes(errors.server)) return new AppError('network', errors.server);
   // 'network' errors are tried again at once. Here that would only double the wait.
-  if (TIMEOUT.test(message)) return new AppError('timeout', NETWORK_MESSAGE);
+  if (TIMEOUT.test(message)) return new AppError('timeout', errors.network);
   if (status === 0 || NETWORK.test(message) || NETWORK.test(details) || name === 'AuthRetryableFetchError') {
-    return new AppError('network', NETWORK_MESSAGE);
+    return new AppError('network', errors.network);
   }
   // Sign-in service.
   if (code === 'invalid_credentials' || message === 'Invalid login credentials') {
-    return new AppError('invalid_credentials', 'Wrong username or password.');
+    return new AppError('invalid_credentials', errors.wrongSignIn);
   }
   if (code === 'over_request_rate_limit' || /rate limit/i.test(message)) {
-    return new AppError('rate_limited', 'Too many attempts. Wait a minute and try again.');
+    return new AppError('rate_limited', errors.tooManyAttempts);
   }
   if (code === 'user_banned') {
-    return new AppError('account_disabled', 'This account has been disabled.');
+    return new AppError('account_disabled', errors.disabled);
   }
   // REST API.
   if (code === 'PGRST301' || code === 'PGRST303' || /jwt expired/i.test(message)) {
-    return new AppError('session_expired', 'Your session ended. Please sign in again.');
+    return new AppError('session_expired', errors.sessionExpired);
   }
   if (code === 'PGRST200' || code === 'PGRST202') {
-    return new AppError('old_server', 'The server is older than this app. The README tells the owner how to update it.');
+    return new AppError('old_server', errors.oldServer);
   }
   if (code === 'PGRST116') {
-    return new AppError('not_found', 'This was not found. It may have been deleted.');
+    return new AppError('not_found', errors.notFound);
   }
   if (code === '42501') {
-    return new AppError('not_allowed', 'You are not allowed to do this.');
+    return new AppError('not_allowed', errors.notAllowed);
   }
   if (code === '23505') {
-    return new AppError('name_taken', 'This name is already used.');
+    return new AppError('name_taken', errors.nameTaken);
   }
   if (code === '23514' || code === '22P02' || code === '22001') {
-    return new AppError('invalid', 'Some values are not allowed. Please check the form.');
+    return new AppError('invalid', errors.invalid);
   }
   if (code === '23503') {
-    return new AppError('in_use', 'This is still in use.');
+    return new AppError('in_use', errors.inUse);
   }
   if (message) return new AppError(code || 'error', message);
-  return new AppError(code || 'error', 'Something went wrong. Please try again.');
+  return new AppError(code || 'error', errors.unknownTryAgain);
 }
 
 export function errorMessage(error: unknown): string {

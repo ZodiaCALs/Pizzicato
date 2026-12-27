@@ -10,6 +10,7 @@ import { AppError, errorMessage } from '@/lib/errors';
 import { pickItemPhoto, type PickedPhoto } from '@/lib/photo-picker';
 import { fromLists, useScreenQuery } from '@/lib/query';
 import type { Item } from '@/lib/types';
+import { t } from '@/text';
 import {
   confirm,
   Empty,
@@ -43,8 +44,8 @@ function EditItem({ id }: { id: string }) {
     return <ItemForm key={JSON.stringify(values)} item={item} />;
   }
   return (
-    <Screen title="Edit Item" modal scroll={false}>
-      <QueryView query={query}>{() => <Empty icon="cube-outline" title="Item Not Found" />}</QueryView>
+    <Screen title={t.items.edit} modal scroll={false}>
+      <QueryView query={query}>{() => <Empty icon="cube-outline" title={t.items.notFound} />}</QueryView>
     </Screen>
   );
 }
@@ -69,17 +70,17 @@ function ItemForm({ item }: { item: Item | null }) {
 
   const save = useMutation({
     mutationFn: async () => {
-      if (!name.trim()) throw new AppError('name_required', 'Give the item a name.');
+      if (!name.trim()) throw new AppError('name_required', t.items.nameRequired);
       const id = await saveItem(item?.id ?? null, { name, category, description, quantity, rules, is_visible: visible });
       if (photo === 'remove') await removeItemPhoto(id);
       else if (photo) await setItemPhoto(id, photo);
     },
-    onSuccess: () => done(item ? 'Item saved' : 'Item added'),
+    onSuccess: () => done(item ? t.items.saved : t.items.added),
     onError: sayError,
   });
   const remove = useMutation({
     mutationFn: () => deleteItem(item?.id ?? ''),
-    onSuccess: () => done('Item deleted'),
+    onSuccess: () => done(t.items.deleted),
   });
 
   const choosePhoto = async () => {
@@ -95,10 +96,10 @@ function ItemForm({ item }: { item: Item | null }) {
 
   return (
     <Screen
-      title={item ? 'Edit Item' : 'New Item'}
+      title={item ? t.items.edit : t.items.new}
       modal
       headerRight={
-        <HeaderTextButton title="Save" prominent loading={save.isPending} onPress={() => save.mutate(undefined, leave)} />
+        <HeaderTextButton title={t.rooms.save} prominent loading={save.isPending} onPress={() => save.mutate(undefined, leave)} />
       }
     >
       {hasPhoto ? (
@@ -111,36 +112,30 @@ function ItemForm({ item }: { item: Item | null }) {
         </View>
       ) : null}
       <ListSection>
-        <ListRow title={hasPhoto ? 'Change Photo' : 'Add Photo'} icon="image-outline" tint onPress={() => void choosePhoto()} />
-        {hasPhoto ? <ListRow title="Remove Photo" icon="trash-outline" destructive onPress={() => setPhoto('remove')} /> : null}
+        <ListRow title={hasPhoto ? t.items.changePhoto : t.items.addPhoto} icon="image-outline" tint onPress={() => void choosePhoto()} />
+        {hasPhoto ? <ListRow title={t.items.removePhoto} icon="trash-outline" destructive onPress={() => setPhoto('remove')} /> : null}
       </ListSection>
-      <ListSection header="Details">
-        <FieldRow placeholder="Name" value={name} onChangeText={setName} autoCorrect={false} maxLength={120} />
-        <FieldRow placeholder="Category (optional)" value={category} onChangeText={setCategory} autoCorrect={false} maxLength={60} />
-        <FieldRow placeholder="Description (optional)" value={description} onChangeText={setDescription} multiline maxLength={2000} />
+      <ListSection header={t.items.details}>
+        <FieldRow placeholder={t.items.name} value={name} onChangeText={setName} autoCorrect={false} maxLength={120} />
+        <FieldRow placeholder={t.items.category} value={category} onChangeText={setCategory} autoCorrect={false} maxLength={60} />
+        <FieldRow placeholder={t.items.description} value={description} onChangeText={setDescription} multiline maxLength={2000} />
       </ListSection>
-      <ListSection footer="Members see how many are free for the dates they choose.">
-        <StepperRow label="How many you have" value={quantity} onChange={setQuantity} min={0} max={100000} />
-        <SwitchRow title="Show to members" value={visible} onValueChange={setVisible} />
+      <ListSection footer={t.items.showText}>
+        <StepperRow label={t.items.youHave} value={quantity} onChange={setQuantity} min={0} max={100000} />
+        <SwitchRow title={t.items.show} value={visible} onValueChange={setVisible} />
       </ListSection>
-      <ListSection header="Rules" footer="Members must agree to these before they apply.">
-        <FieldRow
-          placeholder="Rules members must agree to (optional)"
-          value={rules}
-          onChangeText={setRules}
-          multiline
-          maxLength={2000}
-        />
+      <ListSection header={t.items.rules} footer={t.items.rulesText}>
+        <FieldRow placeholder={t.items.rulesField} value={rules} onChangeText={setRules} multiline maxLength={2000} />
       </ListSection>
       <FormError error={save.error ?? remove.error} />
       {item ? (
-        <ListSection footer="Past rentals keep the item name. To keep the item but hide it, turn off “Show to members”.">
+        <ListSection footer={t.items.deleteText}>
           <ListRow
-            title="Delete Item"
+            title={t.items.delete}
             destructive
             centered
             onPress={async () => {
-              if (await confirm('Delete Item?', 'This cannot be undone.', 'Delete', true)) remove.mutate(undefined, leave);
+              if (await confirm(t.items.deleteQuestion, t.rooms.noUndo, t.rooms.deleteConfirm, true)) remove.mutate(undefined, leave);
             }}
           />
         </ListSection>

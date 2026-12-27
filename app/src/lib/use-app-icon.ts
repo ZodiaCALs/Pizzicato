@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { t } from '@/text';
 import { toast } from '@/ui';
 
 import home from '../../modules/app-icon';
@@ -22,7 +23,7 @@ function write(icon: AppIcon) {
     if (!home) throw new Error('This phone has no icons to choose from.');
     home.setIcon(nameOf(icon));
   } catch {
-    toast('The icon could not be changed.');
+    toast(t.appIcon.failed);
   }
 }
 

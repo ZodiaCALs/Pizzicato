@@ -4,6 +4,7 @@ import { RequestRow } from '@/components/RequestCard';
 import { keys, listActive, listItems } from '@/lib/api';
 import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
+import { t } from '@/text';
 import { Empty, HeaderButton, ListRow, ListSection, QueryView, Screen, StatusPill } from '@/ui';
 
 export default function OwnerItems() {
@@ -11,12 +12,12 @@ export default function OwnerItems() {
   const rentals = useScreenQuery({ queryKey: keys.active('rental'), queryFn: () => listActive('rental') });
   return (
     <Screen
-      largeTitle="Items"
+      largeTitle={t.tabs.items}
       tabs
       shows={[rentals, items]}
       headerRight={
         <>
-          <HeaderButton icon="add" accessibilityLabel="Add item" onPress={() => openScreen('/item-edit')} prominent />
+          <HeaderButton icon="add" accessibilityLabel={t.items.add} onPress={() => openScreen('/item-edit')} prominent />
           <HeaderActions />
         </>
       }
@@ -24,11 +25,11 @@ export default function OwnerItems() {
       <QueryView query={rentals}>
         {(list) =>
           list.length || items.data?.length ? (
-            <ListSection header="Lent Out and to Pick Up" prominent>
+            <ListSection header={t.items.lentOut} prominent>
               {list.length ? (
                 list.map((r) => <RequestRow key={r.id} request={r} showRequester />)
               ) : (
-                <ListRow title="Nothing is lent out." disabled />
+                <ListRow title={t.items.nothingLent} disabled />
               )}
             </ListSection>
           ) : null
@@ -37,22 +38,22 @@ export default function OwnerItems() {
       <QueryView query={items}>
         {(list) =>
           list.length ? (
-            <ListSection header="Catalog" prominent>
+            <ListSection header={t.items.catalog} prominent>
               {list.map((item) => (
                 <ListRow
                   key={item.id}
                   title={item.name}
-                  subtitle={[item.category, `${item.available_now} of ${item.quantity} free now`].filter(Boolean).join(' · ')}
+                  subtitle={[item.category, t.items.freeNow(item.available_now, item.quantity)].filter(Boolean).join(' · ')}
                   leading={<ItemPhoto item={item} size={46} />}
                   leadingWidth={46}
-                  trailing={item.is_visible ? undefined : <StatusPill label="Hidden" tone="neutral" />}
+                  trailing={item.is_visible ? undefined : <StatusPill label={t.rooms.hidden} tone="neutral" />}
                   accessory="chevron"
                   onPress={() => openScreen({ pathname: '/item/[id]', params: { id: item.id } })}
                 />
               ))}
             </ListSection>
           ) : (
-            <Empty icon="cube-outline" title="No Items Yet" message="Add the things members can borrow with the + button." />
+            <Empty icon="cube-outline" title={t.items.none} message={t.items.noneText} />
           )
         }
       </QueryView>

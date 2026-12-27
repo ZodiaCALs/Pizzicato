@@ -19,6 +19,7 @@ import {
 } from '@/lib/format';
 import { useScreenQuery } from '@/lib/query';
 import type { MovedItem } from '@/lib/types';
+import { t } from '@/text';
 import {
   CheckRow,
   DateTimeRow,
@@ -70,10 +71,10 @@ export default function RoomRequest() {
 
   const submit = useMutation({
     mutationFn: () => {
-      if (!room) throw new AppError('room_required', 'Choose a room.');
-      if (!validRange) throw new AppError('invalid_time_range', 'The end must be after the start (30 days at most).');
-      if (!purpose.trim()) throw new AppError('purpose_required', 'Please give the purpose of the visit.');
-      if (items.some((i) => !i.name.trim())) throw new AppError('invalid_items', 'Give each moved item a name, or remove it.');
+      if (!room) throw new AppError('room_required', t.visit.roomRequired);
+      if (!validRange) throw new AppError('invalid_time_range', t.visit.timeRequired);
+      if (!purpose.trim()) throw new AppError('purpose_required', t.visit.purposeRequired);
+      if (items.some((i) => !i.name.trim())) throw new AppError('invalid_items', t.visit.itemNameRequired);
       return submitRoomRequest({
         roomId: room.id,
         startsAt: start,
@@ -86,7 +87,7 @@ export default function RoomRequest() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.requests });
-      toast('Request sent. You will be notified when the owner answers.');
+      toast(t.request.sent);
     },
     onError: sayError,
   });
@@ -102,12 +103,12 @@ export default function RoomRequest() {
 
   return (
     <Screen
-      title="Request a Room"
+      title={t.visit.title}
       modal
       headerRight={
         <HeaderTextButton
-          title="Send"
-          accessibilityLabel="Send request"
+          title={t.visit.send}
+          accessibilityLabel={t.visit.sendLabel}
           prominent
           loading={submit.isPending}
           onPress={() =>
@@ -122,15 +123,15 @@ export default function RoomRequest() {
       <QueryView query={rooms}>
         {(list) =>
           list.length === 0 ? (
-            <Empty icon="key-outline" title="No Rooms Available" />
+            <Empty icon="key-outline" title={t.visit.noRooms} />
           ) : (
             <>
-              <ListSection header="Room" footer={room?.description ?? undefined}>
+              <ListSection header={t.visit.room} footer={room?.description ?? undefined}>
                 {list.map((r) => (
                   <CheckRow
                     key={r.id}
                     title={r.name}
-                    subtitle={r.capacity ? `Up to ${r.capacity} ${r.capacity === 1 ? 'person' : 'people'}` : undefined}
+                    subtitle={r.capacity ? t.rooms.upTo(r.capacity) : undefined}
                     checked={room?.id === r.id}
                     multiple={false}
                     onPress={() => setRoomId(r.id)}
@@ -139,11 +140,11 @@ export default function RoomRequest() {
               </ListSection>
 
               <ListSection
-                header="When"
-                footer={validRange ? `Duration: ${fmtDuration(start, end)}` : undefined}
+                header={t.visit.when}
+                footer={validRange ? t.visit.duration(fmtDuration(start, end)) : undefined}
               >
-                <DateTimeRow label="Starts" value={start} onChange={changeStart} minimumDate={startOfDay(new Date())} />
-                <DateTimeRow label="Ends" value={end} onChange={setEnd} minimumDate={startOfDay(start)} />
+                <DateTimeRow label={t.visit.starts} value={start} onChange={changeStart} minimumDate={startOfDay(new Date())} />
+                <DateTimeRow label={t.visit.ends} value={end} onChange={setEnd} minimumDate={startOfDay(start)} />
                 <DurationChips
                   value={minutesBetween(start, end)}
                   onChange={(m) => setEnd(addMinutes(start, m))}
@@ -152,22 +153,22 @@ export default function RoomRequest() {
               </ListSection>
               {!validRange ? (
                 <Notice tone="danger" style={styles.notice}>
-                  The end must be after the start, and a visit can last 30 days at most.
+                  {t.visit.invalidTime}
                 </Notice>
               ) : clashing.length ? (
                 <Notice tone="warning" style={styles.notice}>
-                  {`Already booked: ${clashing.map((s) => fmtRange(s.unlock_from, s.unlock_until)).join('; ')}. You can still ask.`}
+                  {t.visit.booked(t.dates.list(clashing.map((s) => fmtRange(s.unlock_from, s.unlock_until))))}
                 </Notice>
               ) : busy.data?.length ? (
                 <Notice tone="neutral" icon="calendar-outline" style={styles.notice}>
-                  {`Booked on these days: ${busy.data.map((s) => fmtRange(s.unlock_from, s.unlock_until)).join('; ')}`}
+                  {t.visit.bookedNearby(t.dates.list(busy.data.map((s) => fmtRange(s.unlock_from, s.unlock_until))))}
                 </Notice>
               ) : null}
 
-              <ListSection header="Visitors" footer={room?.capacity ? `${room.name} holds up to ${room.capacity}.` : undefined}>
-                <StepperRow label="Number of visitors" value={visitors} onChange={setVisitors} max={room?.capacity ?? 10000} />
+              <ListSection header={t.visit.visitors} footer={room?.capacity ? t.visit.holds(room.name, room.capacity) : undefined}>
+                <StepperRow label={t.visit.visitorCount} value={visitors} onChange={setVisitors} max={room?.capacity ?? 10000} />
                 <FieldRow
-                  placeholder="Names of visitors (optional)"
+                  placeholder={t.visit.visitorNames}
                   value={names}
                   onChangeText={setNames}
                   autoCapitalize="words"
@@ -177,10 +178,7 @@ export default function RoomRequest() {
                 />
               </ListSection>
 
-              <ListSection
-                header="Items Moved In or Out"
-                footer={items.length ? undefined : 'Add the things you will bring in or take out.'}
-              >
+              <ListSection header={t.visit.items} footer={items.length ? undefined : t.visit.itemsText}>
                 {items.map((item, index) => (
                   <MovedItemRow
                     key={index}
@@ -190,7 +188,7 @@ export default function RoomRequest() {
                   />
                 ))}
                 <ListRow
-                  title="Add Item"
+                  title={t.visit.addItem}
                   tint
                   leading={<Icon name="add-circle" size={26} color={c.green} />}
                   leadingWidth={26}
@@ -198,9 +196,9 @@ export default function RoomRequest() {
                 />
               </ListSection>
 
-              <ListSection header="Purpose">
+              <ListSection header={t.visit.purpose}>
                 <FieldRow
-                  placeholder="What is the visit for?"
+                  placeholder={t.visit.purposeQuestion}
                   value={purpose}
                   onChangeText={setPurpose}
                   multiline
@@ -230,15 +228,15 @@ function MovedItemRow({
     <View style={styles.item}>
       <RowSeparator />
       <View style={styles.itemTop}>
-        <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel="Remove item" hitSlop={8}>
+        <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={t.visit.removeItem} hitSlop={8}>
           <Icon name="remove-circle" size={26} color={c.red} />
         </Pressable>
         <TextInput
           value={item.name}
           onChangeText={(name) => onChange({ name })}
-          placeholder="Item"
+          placeholder={t.visit.item}
           placeholderTextColor={c.tertiaryLabel}
-          accessibilityLabel="Item"
+          accessibilityLabel={t.visit.item}
           autoCorrect={false}
           maxLength={120}
           selectionColor={c.tint}
@@ -251,7 +249,7 @@ function MovedItemRow({
           value={String(item.quantity)}
           onChangeText={(text) => onChange({ quantity: Math.max(1, parseInt(text.replace(/\D/g, ''), 10) || 1) })}
           keyboardType="number-pad"
-          accessibilityLabel="Quantity"
+          accessibilityLabel={t.visit.quantity}
           selectionColor={c.tint}
           cursorColor={c.tint}
           underlineColorAndroid="transparent"
@@ -263,8 +261,8 @@ function MovedItemRow({
         value={item.direction}
         onChange={(direction) => onChange({ direction })}
         options={[
-          { value: 'in', label: 'Bringing in' },
-          { value: 'out', label: 'Taking out' },
+          { value: 'in', label: t.visit.bringingIn },
+          { value: 'out', label: t.visit.takingOut },
         ]}
         style={styles.itemDirection}
       />

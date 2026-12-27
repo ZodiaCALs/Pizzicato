@@ -11,14 +11,17 @@ import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
+import { t } from '@/text';
+
 import { withRetry } from './api';
 import { stopBackgroundChecks } from './background';
 import { refreshLists } from './cached';
 import { normalizeUsername, USERNAME_PATTERN, usernameToEmail } from './config';
-import { AppError, errorMessage, NETWORK_MESSAGE, toAppError } from './errors';
+import { AppError, errorMessage, toAppError } from './errors';
 import { clearFileCache } from './files';
 import { clearWatermark, resetWatermark } from './inbox-sync';
 import { forgetVisit, saveVisit, takeVisit } from './last-visit';
+import { unlock } from './lock';
 import { clearShownNotifications } from './notify';
 import { clearPhotoCache } from './photo-cache';
 import { queryClient } from './query';
@@ -45,24 +48,18 @@ interface SessionValue {
   keep(): void;
 }
 
-const REPLACED = 'Your account was signed in on another phone, so you were signed out here.';
-const BY_OWNER = 'The owner signed you out. Please sign in again.';
-const DISABLED = 'This account has been disabled. Please contact the owner.';
-const ENDED =
-  'You were signed out. This happens when your account signs in on another phone or the owner signs you out.';
-
-// The answers that end the sign-in on this phone.
-const NOTICES: Record<string, string> = {
-  session_replaced: REPLACED,
-  replaced: REPLACED,
-  session_revoked: BY_OWNER,
-  signed_out_by_owner: BY_OWNER,
-  account_disabled: DISABLED,
-  disabled: DISABLED,
-  no_profile: 'This account is not set up for Pizzicato.',
-  signed_out: ENDED,
-  not_signed_in: ENDED,
-  session_expired: 'Your session ended. Please sign in again.',
+// The answers that end the sign-in on this phone, and what the sign-in page says then.
+const ENDS: Record<string, 'replaced' | 'byOwner' | 'disabled' | 'noProfile' | 'ended' | 'expired'> = {
+  session_replaced: 'replaced',
+  replaced: 'replaced',
+  session_revoked: 'byOwner',
+  signed_out_by_owner: 'byOwner',
+  account_disabled: 'disabled',
+  disabled: 'disabled',
+  no_profile: 'noProfile',
+  signed_out: 'ended',
+  not_signed_in: 'ended',
+  session_expired: 'expired',
 };
 
 async function clearLocalData(): Promise<void> {
@@ -134,7 +131,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   // Without the server, what was saved stays on the screen.
   const offline = useCallback(
-    (message = NETWORK_MESSAGE) => {
+    (message = t.errors.network) => {
       offlineRef.current = true;
       if (stateRef.current.status !== 'signed_in') show({ status: 'offline', message });
     },
@@ -144,7 +141,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Only a clear refusal ends the sign-in. Anything else may be over in a minute.
   const failed = useCallback(
     async ({ code, message }: AppError) => {
-      if (NOTICES[code]) await end(NOTICES[code], false);
+      if (ENDS[code]) await end(t.signIn[ENDS[code]], false);
       else offline(message);
     },
     [end, offline],
@@ -172,7 +169,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     else if (!saved) offline();
     // Still signed in, but the sign-in could not be renewed.
     else if (isAuthRetryableFetchError(saved.error)) offline(errorMessage(saved.error));
-    else if (saved.error || stateRef.current.status === 'signed_in') await end(ENDED, false);
+    else if (saved.error || stateRef.current.status === 'signed_in') await end(t.signIn.ended, false);
     else show({ status: 'signed_out', notice: null });
   }, [end, offline, register, show]);
 
@@ -189,7 +186,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== 'SIGNED_OUT' || endingRef.current || stateRef.current.status !== 'signed_in') return;
-      setTimeout(() => void end(ENDED, false), 0);
+      setTimeout(() => void end(t.signIn.ended, false), 0);
     });
     return () => data.subscription.unsubscribe();
   }, [end]);
@@ -205,8 +202,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (result.status === 'ok' && result.profile) signedIn(result.profile);
     else if (result.status === 'unregistered') await register();
     else if (result.status === 'replaced' && result.device_name) {
-      await end(`Your account was signed in on another phone (${result.device_name}), so you were signed out here.`, false);
-    } else await end(NOTICES[result.status] ?? ENDED, false);
+      await end(t.signIn.replacedBy(result.device_name), false);
+    } else await end(t.signIn[ENDS[result.status] ?? 'ended'], false);
   }, [end, failed, register, signedIn]);
 
   // Every minute, and every 15 seconds while there is no connection.
@@ -244,15 +241,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (username: string, password: string) => {
       const name = normalizeUsername(username);
-      if (!USERNAME_PATTERN.test(name)) {
-        throw new AppError('invalid_username', 'Enter your username: 3-32 letters, digits, dots, dashes or underscores.');
-      }
-      if (!password) throw new AppError('invalid_password', 'Enter your password.');
+      if (!USERNAME_PATTERN.test(name)) throw new AppError('invalid_username', t.signIn.enterUsername);
+      if (!password) throw new AppError('invalid_password', t.signIn.enterPassword);
       const { error } = await supabase.auth.signInWithPassword({ email: usernameToEmail(name), password });
       if (error) throw toAppError(error);
       try {
         const next = await registerDevice();
         await resetWatermark();
+        unlock(); // the password says who it is
         signedIn(next);
       } catch (e) {
         endingRef.current = true;

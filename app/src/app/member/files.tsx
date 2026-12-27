@@ -4,6 +4,7 @@ import { keys, listSharedWithMe } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import { useScreenQuery } from '@/lib/query';
 import { useProfile } from '@/lib/session';
+import { t } from '@/text';
 import { Empty, ListSection, QueryView, Screen } from '@/ui';
 
 export default function MemberFiles() {
@@ -11,23 +12,19 @@ export default function MemberFiles() {
   const shared = useScreenQuery({ queryKey: keys.shared, queryFn: () => listSharedWithMe(profile.id) });
   const opener = useFileOpener();
   return (
-    <Screen largeTitle="Files" tabs headerRight={<HeaderActions />} shows={[shared]}>
+    <Screen largeTitle={t.tabs.files} tabs headerRight={<HeaderActions />} shows={[shared]}>
       <TransferBar transfer={opener.transfer} />
       <QueryView query={shared}>
         {({ folders, files }) =>
           folders.length + files.length === 0 ? (
-            <Empty
-              icon="folder-open-outline"
-              title="Nothing Shared Yet"
-              message="Files and folders the owner shares with you appear here."
-            />
+            <Empty icon="folder-open-outline" title={t.files.nothingShared} message={t.files.nothingSharedText} />
           ) : (
-            <ListSection header="Shared with You" footer="Tap a file to open it.">
+            <ListSection header={t.files.sharedWithYou} footer={t.files.sharedWithYouText}>
               {folders.map((f) => (
                 <FolderItem
                   key={f.id}
                   folder={f}
-                  subtitle={f.expires_at ? `Shared until ${fmtDateTime(f.expires_at)}` : undefined}
+                  subtitle={f.expires_at ? t.files.folderSharedUntil(fmtDateTime(f.expires_at)) : undefined}
                 />
               ))}
               {files.map((f) => (

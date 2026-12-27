@@ -1,6 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { StyleSheet, View } from 'react-native';
 
+import { t } from '@/text';
 import { showAlert, Text, toast, useColors } from '@/ui';
 
 function Credentials({ username, password }: { username: string; password: string }) {
@@ -9,7 +10,7 @@ function Credentials({ username, password }: { username: string; password: strin
     <View style={[styles.box, { backgroundColor: c.tertiaryFill }]}>
       <View style={styles.line}>
         <Text variant="subheadline" color="secondaryLabel" style={styles.label}>
-          Username
+          {t.signIn.username}
         </Text>
         <Text variant="body" weight="semibold" selectable style={styles.value}>
           {username}
@@ -18,7 +19,7 @@ function Credentials({ username, password }: { username: string; password: strin
       <View style={[styles.rule, { backgroundColor: c.separator }]} />
       <View style={styles.line}>
         <Text variant="subheadline" color="secondaryLabel" style={styles.label}>
-          Password
+          {t.signIn.password}
         </Text>
         <Text variant="body" weight="semibold" selectable tabular style={styles.value}>
           {password}
@@ -30,20 +31,20 @@ function Credentials({ username, password }: { username: string; password: strin
 
 // Shows a username and password once, to hand to the person.
 export async function showCredentials(credentials: { username: string; password: string }): Promise<void> {
-  const text = `Pizzicato\nUsername: ${credentials.username}\nPassword: ${credentials.password}`;
+  const text = t.accounts.toCopy(credentials.username, credentials.password);
   await showAlert({
-    title: 'Give These to the Person',
-    message: 'The password is not shown again. You can always set a new one.',
+    title: t.accounts.giveThese,
+    message: t.accounts.giveTheseText,
     content: <Credentials {...credentials} />,
     buttons: [
       {
-        label: 'Copy',
+        label: t.accounts.copy,
         keepOpen: true,
         onPress: () => {
-          void Clipboard.setStringAsync(text).then(() => toast('Copied'));
+          void Clipboard.setStringAsync(text).then(() => toast(t.accounts.copied));
         },
       },
-      { label: 'Done' },
+      { label: t.accounts.done },
     ],
   });
 }

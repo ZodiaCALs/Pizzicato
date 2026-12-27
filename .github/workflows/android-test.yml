@@ -83,13 +83,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: # Android 16, 13, 10, 8 and 7
-          - { api: 36, parts: first_day icons as_released }
-          - { api: 36, parts: files_and_photos big_file location meetings bad_days }
-          - { api: 33, parts: first_day meetings icons files_and_photos location bad_days }
-          - { api: 29, parts: first_day meetings icons files_and_photos location bad_days }
-          - { api: 26, parts: first_day meetings icons files_and_photos location bad_days }
-          - { api: 24, parts: first_day meetings icons files_and_photos location bad_days }
+        include: # Android 16, 13, 10, 8 and 7. The part "lock" comes first: Android 7 cannot lose its PIN again.
+          - { api: 36, parts: lock languages first_day icons as_released }
+          - { api: 36, parts: meetings files_and_photos big_file location bad_days }
+          - { api: 33, parts: lock languages first_day icons }
+          - { api: 33, parts: meetings files_and_photos location bad_days }
+          - { api: 29, parts: lock languages first_day icons }
+          - { api: 29, parts: meetings files_and_photos location bad_days }
+          - { api: 26, parts: lock languages first_day icons }
+          - { api: 26, parts: meetings files_and_photos location bad_days }
+          - { api: 24, parts: lock languages first_day icons }
+          - { api: 24, parts: meetings files_and_photos location bad_days }
           - { api: 36, parts: on_its_own }
           - { api: 24, parts: on_its_own }
     env:

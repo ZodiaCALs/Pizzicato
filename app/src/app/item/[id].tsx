@@ -12,6 +12,7 @@ import { openScreen } from '@/lib/open-screen';
 import { fromLists, useScreenQuery } from '@/lib/query';
 import { useProfile } from '@/lib/session';
 import type { Item } from '@/lib/types';
+import { t } from '@/text';
 import {
   Button,
   CheckRow,
@@ -42,13 +43,13 @@ export default function ItemScreen() {
   });
   return (
     <Screen
-      title={item.data?.name ?? 'Item'}
+      title={item.data?.name ?? t.items.item}
       shows={[item]}
       headerRight={
         isOwner ? (
           <HeaderTextButton
-            title="Edit"
-            accessibilityLabel="Edit item"
+            title={t.items.editButton}
+            accessibilityLabel={t.items.editLabel}
             onPress={() => openScreen({ pathname: '/item-edit', params: { id } })}
           />
         ) : undefined
@@ -62,7 +63,7 @@ export default function ItemScreen() {
               {isOwner ? <ItemRentals itemId={data.id} /> : <RentalForm item={data} />}
             </>
           ) : (
-            <Empty icon="cube-outline" title="Item No Longer Available" />
+            <Empty icon="cube-outline" title={t.items.gone} />
           )
         }
       </QueryView>
@@ -84,18 +85,18 @@ function ItemDetails({ item }: { item: Item }) {
             </Text>
           ) : null}
           <StatusPill
-            label={free ? `${item.available_now} of ${item.quantity} available now` : 'All lent out right now'}
+            label={free ? t.items.available(item.available_now, item.quantity) : t.items.allLent}
             tone={free ? 'success' : 'danger'}
           />
         </View>
       </View>
       {item.description ? (
-        <ListSection header="About">
+        <ListSection header={t.items.about}>
           <ListRow title={<Text variant="body">{item.description}</Text>} />
         </ListSection>
       ) : null}
       {item.rules ? (
-        <ListSection header="Rules">
+        <ListSection header={t.items.rules}>
           <ListRow title={<Text variant="body">{item.rules}</Text>} />
         </ListSection>
       ) : null}
@@ -107,11 +108,11 @@ function ItemRentals({ itemId }: { itemId: string }) {
   const rentals = useScreenQuery({ queryKey: keys.active('rental'), queryFn: () => listActive('rental') });
   const list = (rentals.data ?? []).filter((r) => r.rental?.item_id === itemId);
   return (
-    <ListSection header="Lent Out and to Pick Up">
+    <ListSection header={t.items.lentOut}>
       {list.length ? (
         list.map((r) => <RequestRow key={r.id} request={r} showRequester />)
       ) : (
-        <ListRow title="None right now." disabled />
+        <ListRow title={t.items.noneNow} disabled />
       )}
     </ListSection>
   );
@@ -134,22 +135,22 @@ function RentalForm({ item }: { item: Item }) {
 
   const submit = useMutation({
     mutationFn: () => {
-      if (!validRange) throw new AppError('invalid_time_range', 'The return time must be after pickup.');
-      if (!purpose.trim()) throw new AppError('purpose_required', 'Please say what you need it for.');
-      if (item.rules && !agreed) throw new AppError('must_agree_to_rules', 'Please agree to the rental rules.');
+      if (!validRange) throw new AppError('invalid_time_range', t.items.returnAfterPickup);
+      if (!purpose.trim()) throw new AppError('purpose_required', t.items.purposeRequired);
+      if (item.rules && !agreed) throw new AppError('must_agree_to_rules', t.items.agreeRequired);
       return submitRentalRequest({ itemId: item.id, quantity, pickupAt: pickup, returnAt, purpose, agreedToRules: agreed });
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.requests });
       void queryClient.invalidateQueries({ queryKey: keys.items });
-      toast('Application sent. You will be notified when the owner answers.');
+      toast(t.items.sent);
     },
   });
 
   if (item.quantity < 1) {
     return (
       <Notice tone="warning" style={styles.notice}>
-        This item cannot be borrowed right now.
+        {t.items.unavailable}
       </Notice>
     );
   }
@@ -164,39 +165,39 @@ function RentalForm({ item }: { item: Item }) {
 
   return (
     <>
-      <ListSection header="Apply to Borrow" prominent />
+      <ListSection header={t.items.apply} prominent />
       <ListSection
         footer={
           validRange && availability.data !== undefined
-            ? `${availability.data} available for these dates (${fmtDuration(pickup, returnAt)}).`
+            ? t.items.availableThen(availability.data, fmtDuration(pickup, returnAt))
             : undefined
         }
         style={styles.first}
       >
-        <StepperRow label="How many" value={quantity} onChange={setQuantity} max={item.quantity} />
-        <DateTimeRow label="Pick up" value={pickup} onChange={changePickup} minimumDate={startOfDay(new Date())} />
-        <DateTimeRow label="Return by" value={returnAt} onChange={setReturnAt} minimumDate={startOfDay(pickup)} />
+        <StepperRow label={t.items.howMany} value={quantity} onChange={setQuantity} max={item.quantity} />
+        <DateTimeRow label={t.items.pickUp} value={pickup} onChange={changePickup} minimumDate={startOfDay(new Date())} />
+        <DateTimeRow label={t.items.returnBy} value={returnAt} onChange={setReturnAt} minimumDate={startOfDay(pickup)} />
       </ListSection>
       {!validRange ? (
         <Notice tone="danger" style={styles.notice}>
-          The return time must be after pickup.
+          {t.items.returnAfterPickup}
         </Notice>
       ) : availability.data !== undefined && !enough ? (
         <Notice tone="warning" style={styles.notice}>
-          Not enough are free for these dates. You can still apply.
+          {t.items.notEnough}
         </Notice>
       ) : null}
-      <ListSection header="Purpose">
-        <FieldRow placeholder="What do you need it for?" value={purpose} onChangeText={setPurpose} multiline maxLength={2000} />
+      <ListSection header={t.items.purpose}>
+        <FieldRow placeholder={t.items.purposeQuestion} value={purpose} onChangeText={setPurpose} multiline maxLength={2000} />
       </ListSection>
       {item.rules ? (
         <ListSection>
-          <CheckRow title="I agree to the rules above" checked={agreed} onPress={() => setAgreed(!agreed)} />
+          <CheckRow title={t.items.agree} checked={agreed} onPress={() => setAgreed(!agreed)} />
         </ListSection>
       ) : null}
       <FormError error={submit.error} />
       <Button
-        title="Send Application"
+        title={t.items.send}
         icon="paper-plane-outline"
         onPress={() =>
           submit.mutate(undefined, {

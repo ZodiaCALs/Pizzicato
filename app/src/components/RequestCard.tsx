@@ -27,7 +27,7 @@ export function RequestRow({ request, showRequester }: { request: Request; showR
       accessory="chevron"
       title={
         <View style={styles.top}>
-          <Text variant="headline" numberOfLines={1} style={styles.title}>
+          <Text variant="headline" numberOfLines={2} style={styles.title}>
             {title}
           </Text>
           <Text variant="footnote" color="secondaryLabel" numberOfLines={1} style={styles.ago}>
@@ -47,7 +47,7 @@ export function RequestRow({ request, showRequester }: { request: Request; showR
         </Text>
       ) : null}
       {elsewhere ? (
-        <Text variant="subheadline" color="secondaryLabel" numberOfLines={1}>
+        <Text variant="subheadline" color="secondaryLabel" numberOfLines={2}>
           {elsewhere}
         </Text>
       ) : null}

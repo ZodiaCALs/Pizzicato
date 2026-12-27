@@ -1,8 +1,6 @@
-// Dates, durations and sizes, formatted the same way everywhere in the app.
+// Dates, durations and sizes, formatted the same way everywhere in the app, in its language.
 // Times are shown in the phone's time zone.
-
-export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+import { t, type Day } from '../text/index.ts';
 
 export type DateInput = Date | string | number;
 
@@ -18,35 +16,41 @@ export function sameDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
+// The day that a moment is on here, as the texts take it.
+export function dayOf(value: DateInput): Day {
+  const d = toDate(value);
+  return { year: d.getFullYear(), month: d.getMonth(), day: d.getDate(), weekday: d.getDay() };
+}
+
 export function fmtTime(value: DateInput): string {
   const d = toDate(value);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export function fmtDay(value: DateInput, now: Date = new Date()): string {
-  const d = toDate(value);
-  const base = `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
-  return d.getFullYear() === now.getFullYear() ? base : `${base} ${d.getFullYear()}`;
+  const day = dayOf(value);
+  return t.dates.day(day, day.year !== now.getFullYear());
 }
 
 export function fmtDateTime(value: DateInput, now: Date = new Date()): string {
-  return `${fmtDay(value, now)}, ${fmtTime(value)}`;
+  return t.dates.dayAndTime(fmtDay(value, now), fmtTime(value));
 }
 
 export function fmtRange(from: DateInput, until: DateInput, now: Date = new Date()): string {
   const a = toDate(from);
   const b = toDate(until);
-  if (sameDay(a, b)) return `${fmtDateTime(a, now)}–${fmtTime(b)}`;
-  return `${fmtDateTime(a, now)} – ${fmtDateTime(b, now)}`;
+  if (sameDay(a, b)) return `${fmtDateTime(a, now)}${t.dates.toTime}${fmtTime(b)}`;
+  return `${fmtDateTime(a, now)}${t.dates.toDay}${fmtDateTime(b, now)}`;
 }
 
-// Same wording as fmt_minutes() in the database.
+// The same steps as fmt_minutes() in the database.
 export function fmtMinutes(minutes: number): string {
+  const { dates } = t;
   const m = Math.max(0, Math.round(minutes));
-  if (m < 60) return `${m} min`;
-  if (m % 1440 === 0) return m === 1440 ? '1 day' : `${m / 1440} days`;
-  if (m % 60 === 0) return `${m / 60} h`;
-  return `${Math.floor(m / 60)} h ${m % 60} min`;
+  if (m < 60) return dates.minutes(m);
+  if (m % 1440 === 0) return dates.days(m / 1440);
+  if (m % 60 === 0) return dates.hours(m / 60);
+  return dates.hoursAndMinutes(dates.hours(Math.floor(m / 60)), dates.minutes(m % 60));
 }
 
 export function minutesBetween(from: DateInput, until: DateInput): number {
@@ -60,41 +64,43 @@ export function fmtDuration(from: DateInput, until: DateInput): string {
 // For a range that is too long for one line: "Fri 25 Dec, 23:30 –" over "Sat 26 Dec, 00:00".
 // Left alone, the line would break inside a date.
 export function dayPerLine(range: string): string {
-  return range.replace(' – ', ' –\n');
+  const { toDay } = t.dates;
+  return range.replace(toDay, `${toDay.trimEnd()}\n`);
 }
 
 export function fmtRangeAndLength(from: DateInput, until: DateInput): string {
-  return `${dayPerLine(fmtRange(from, until))} (${fmtDuration(from, until).replace(/ /g, '\u00a0')})`;
+  const length = fmtDuration(from, until).replace(/ /g, '\u00a0');
+  return t.dates.withLength(dayPerLine(fmtRange(from, until)), length);
 }
 
 // What is said here changes all the time, so screens pass the time of useNow().
 export function fmtAgo(value: DateInput, now: DateInput): string {
+  const { dates } = t;
   const seconds = (toDate(now).getTime() - toDate(value).getTime()) / 1000;
-  if (seconds < 60) return 'just now';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
+  if (seconds < 60) return dates.justNow;
+  if (seconds < 3600) return dates.ago(dates.minutes(Math.floor(seconds / 60)));
+  if (seconds < 86400) return dates.ago(dates.hours(Math.floor(seconds / 3600)));
   const days = Math.floor(seconds / 86400);
-  if (days === 1) return 'yesterday';
-  if (days < 7) return `${days} days ago`;
+  if (days === 1) return dates.yesterday;
+  if (days < 7) return dates.ago(dates.days(days));
   return fmtDay(value, toDate(now));
 }
 
 export function fmtTimeLeft(until: DateInput, now: DateInput): string {
   const minutes = Math.ceil((toDate(until).getTime() - toDate(now).getTime()) / 60000);
-  if (minutes <= 0) return 'ended';
-  return `${fmtMinutes(minutes)} left`;
+  return minutes <= 0 ? t.dates.ended : t.dates.left(fmtMinutes(minutes), minutes);
 }
 
 export function fmtBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 1024) return `${Math.max(0, Math.round(bytes || 0))} B`;
-  const units = ['KB', 'MB', 'GB', 'TB'];
+  const { sizes, decimalPoint } = t.dates;
+  if (!Number.isFinite(bytes) || bytes < 1024) return `${Math.max(0, Math.round(bytes || 0))} ${sizes[0]}`;
   let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
+  let unit = 1;
+  while (value >= 1024 && unit < sizes.length - 1) {
     value /= 1024;
     unit += 1;
   }
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
+  return `${value < 10 ? value.toFixed(1).replace('.', decimalPoint) : Math.round(value)} ${sizes[unit]}`;
 }
 
 export function addMinutes(value: DateInput, minutes: number): Date {

@@ -3,6 +3,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
+import { t } from '@/text';
+
 import opener from '../../modules/open-file';
 
 import { rpc, withRetry } from './api';
@@ -40,8 +42,8 @@ export async function uploadFile(picked: PickedFile, folderId: string | null, on
 }
 
 async function uploadCopy(copy: File, picked: PickedFile, folderId: string | null, onProgress: Progress): Promise<string> {
-  if (picked.size < 1) throw new AppError('empty_file', 'This file is empty.');
-  if (picked.size > MAX_FILE_BYTES) throw new AppError('file_too_large', 'Files can be up to 25 MB.');
+  if (picked.size < 1) throw new AppError('empty_file', t.files.empty);
+  if (picked.size > MAX_FILE_BYTES) throw new AppError('file_too_large', t.files.tooLarge);
   const count = chunkCount(picked.size);
   const fileId = await rpc<string>('create_file', {
     p_name: picked.name,
@@ -103,7 +105,7 @@ export async function openSharedFile(f: FileRow, onProgress: Progress): Promise<
 export async function shareSharedFile(f: FileRow, onProgress: Progress): Promise<void> {
   const file = await download(f, onProgress);
   if (!(await Sharing.isAvailableAsync())) {
-    throw new AppError('cannot_share', 'Sharing is not available on this phone.');
+    throw new AppError('cannot_share', t.files.cannotShare);
   }
   await Sharing.shareAsync(file.uri, { mimeType: fileType(f.name, f.mime_type), dialogTitle: f.name });
 }

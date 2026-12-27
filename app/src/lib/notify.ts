@@ -6,8 +6,11 @@ import { AndroidImportance } from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 
+import { t } from '@/text';
+
 import { takeNewNotifications } from './inbox-sync';
-import { hasMoved, textHere } from './phone-zone';
+import { needsRestart } from './needs-restart';
+import { newsHere } from './phone-zone';
 import { deleteSaved, readSaved, writeSaved } from './store';
 
 const CHANNEL = 'updates';
@@ -25,7 +28,7 @@ Notifications.setNotificationHandler({
 export async function setupNotifications(): Promise<boolean> {
   try {
     await Notifications.setNotificationChannelAsync(CHANNEL, {
-      name: 'Requests and updates',
+      name: t.notifications.channel,
       importance: AndroidImportance.HIGH,
     });
     const current = await Notifications.getPermissionsAsync();
@@ -42,8 +45,7 @@ export async function showNewNotifications(): Promise<number> {
   for (const n of list) {
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: n.title,
-        body: textHere(n.body ?? ''),
+        ...newsHere(n),
         data: { requestId: n.request_id, notificationId: n.id },
       },
       trigger: { channelId: CHANNEL },
@@ -73,8 +75,8 @@ function onTap(response: Notifications.NotificationResponse | null): void {
   if (!response) return;
   Notifications.clearLastNotificationResponse();
   const tapped = (response.notification.request.content.data ?? {}) as Tapped;
-  // The app is about to start again (zone-watch), and opens it after that.
-  if (hasMoved()) writeSaved(TAPPED, tapped);
+  // The app is about to start again (phone-watch.ts), and opens it after that.
+  if (needsRestart()) writeSaved(TAPPED, tapped);
   else open(tapped);
 }
 

@@ -5,6 +5,7 @@ import { fmtAgo } from '@/lib/format';
 import { fmtCoordinates, mapsUrl } from '@/lib/places';
 import type { SharedLocation } from '@/lib/types';
 import { useNow } from '@/lib/use-now';
+import { t } from '@/text';
 import { IconTile, ListRow, ListSection, RowSeparator, Text, toast, useColors } from '@/ui';
 
 // A shared place as a list section, with rows to open it in maps or copy it.
@@ -19,13 +20,13 @@ export function LocationCard({ location, header, footer }: { location: SharedLoc
     try {
       await Linking.openURL(url);
     } catch {
-      toast('No maps app found on this phone.');
+      toast(t.location.noMaps);
     }
   };
 
   const copy = async () => {
     await Clipboard.setStringAsync([location.label, location.address, coordinates].filter(Boolean).join('\n'));
-    toast('Copied');
+    toast(t.location.copied);
   };
 
   return (
@@ -47,12 +48,12 @@ export function LocationCard({ location, header, footer }: { location: SharedLoc
             </Text>
           ) : null}
           <Text variant="footnote" color="secondaryLabel">
-            {`Updated ${fmtAgo(location.updated_at, now)}`}
+            {t.location.updated(fmtAgo(location.updated_at, now))}
           </Text>
         </View>
       </View>
-      {url ? <ListRow title="Open in Maps" icon="map-outline" tint onPress={() => void openMaps()} /> : null}
-      <ListRow title="Copy Address" icon="copy-outline" tint onPress={() => void copy()} accessibilityLabel="Copy" />
+      {url ? <ListRow title={t.location.openInMaps} icon="map-outline" tint onPress={() => void openMaps()} /> : null}
+      <ListRow title={t.location.copyAddress} icon="copy-outline" tint onPress={() => void copy()} accessibilityLabel={t.location.copy} />
     </ListSection>
   );
 }

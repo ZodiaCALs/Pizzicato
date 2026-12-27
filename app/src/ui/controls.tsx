@@ -13,6 +13,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { t } from '@/text';
+
 import { Icon, type IconName } from './icon';
 import { ListRow, MARGIN, ROW_HEIGHT, RowSeparator, type ListRowProps } from './list';
 import { showActions } from './overlay';
@@ -250,7 +252,6 @@ export function StepperRow({
     setShown(value);
     setText(String(value));
   }
-  const lower = label.toLowerCase();
   return (
     <ListRow
       title={
@@ -259,8 +260,8 @@ export function StepperRow({
           <View style={stepStyles.end}>
             <TextInput
               value={text}
-              onChangeText={(t) => {
-                const digits = t.replace(/\D/g, '');
+              onChangeText={(typed) => {
+                const digits = typed.replace(/\D/g, '');
                 setText(digits);
                 const n = parseInt(digits, 10);
                 if (Number.isFinite(n)) onChange(clamp(n));
@@ -279,7 +280,7 @@ export function StepperRow({
                 onPress={() => onChange(clamp(value - 1))}
                 disabled={value <= min}
                 accessibilityRole="button"
-                accessibilityLabel={`Fewer ${lower}`}
+                accessibilityLabel={t.kit.fewer(label)}
                 style={({ pressed }) => [stepStyles.half, pressed ? { backgroundColor: c.fill } : null]}
               >
                 <Icon name="remove" size={22} color={value <= min ? c.tertiaryLabel : c.label} />
@@ -289,7 +290,7 @@ export function StepperRow({
                 onPress={() => onChange(clamp(value + 1))}
                 disabled={value >= max}
                 accessibilityRole="button"
-                accessibilityLabel={`More ${lower}`}
+                accessibilityLabel={t.kit.more(label)}
                 style={({ pressed }) => [stepStyles.half, pressed ? { backgroundColor: c.fill } : null]}
               >
                 <Icon name="add" size={22} color={value >= max ? c.tertiaryLabel : c.label} />

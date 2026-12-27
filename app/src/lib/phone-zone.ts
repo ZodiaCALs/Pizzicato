@@ -1,5 +1,7 @@
 import timeZone from '../../modules/time-zone';
+import { newsText } from '../text/server';
 
+import type { AppNotification } from './types';
 import { clockHere, fillTimes } from './zones';
 
 // Where this phone is, such as "America/New_York".
@@ -20,5 +22,8 @@ export const hasMoved = () => phoneZone() !== ZONE_AT_START;
 const phoneClock = (ms: number) =>
   timeZone ? new Date(ms + timeZone.offset(ms) * 60_000).toISOString().slice(0, 16) : clockHere(ms);
 
-// A text from the server, with its times on this phone's clock.
-export const textHere = (text: string) => fillTimes(text, phoneZone(), phoneClock);
+// A notification in the app's language, with its times on this phone's clock.
+export function newsHere(n: Pick<AppNotification, 'title' | 'body'>): { title: string; body: string } {
+  const { title, body } = newsText(n.title, n.body);
+  return { title, body: fillTimes(body, phoneZone(), phoneClock) };
+}

@@ -2,17 +2,18 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { fmtMinutes } from '@/lib/format';
 import type { Account, Feature } from '@/lib/types';
+import { t } from '@/text';
 import { CheckRow, ListRow, PickerRow, RowSeparator, Text, useColors } from '@/ui';
 
 export const DURATIONS = [15, 30, 60, 120, 240, 480, 1440, 4320, 10080];
 
 export function DurationPicker({
-  label = 'For',
+  label,
   value,
   onChange,
   options = DURATIONS,
 }: {
-  label?: string;
+  label: string;
   value: number;
   onChange: (minutes: number) => void;
   options?: number[];
@@ -84,7 +85,7 @@ export function MemberRows({
   onChange: (ids: string[]) => void;
   feature: Feature;
 }) {
-  if (!members.length) return <ListRow title="No member accounts yet." disabled />;
+  if (!members.length) return <ListRow title={t.accounts.noMembers} disabled />;
   return (
     <>
       {members.map((m) => {
@@ -94,7 +95,13 @@ export function MemberRows({
           <CheckRow
             key={m.id}
             title={m.display_name}
-            subtitle={allowed ? `@${m.username}` : m.is_active ? `${feature} is off for this account` : 'Account disabled'}
+            subtitle={
+              allowed
+                ? `@${m.username}`
+                : m.is_active
+                  ? t.accounts.functionOff(t.features[feature].label)
+                  : t.accounts.accountDisabled
+            }
             checked={checked}
             disabled={!allowed}
             onPress={() => onChange(checked ? selected.filter((id) => id !== m.id) : [...selected, m.id])}

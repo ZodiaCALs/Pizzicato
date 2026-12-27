@@ -4,35 +4,37 @@ import { Stack, ThemeProvider as NavigationThemeProvider, usePathname } from 'ex
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { Lock } from '@/components/Lock';
 import { startBackgroundChecks } from '@/lib/background';
 import { IS_CONFIGURED } from '@/lib/config';
 import { useFontsReady } from '@/lib/fonts';
 import { useLiveUpdates } from '@/lib/live';
+import { lock, useLocked } from '@/lib/lock';
 import { setupNotifications, useNotificationTaps } from '@/lib/notify';
+import { usePhoneWatch } from '@/lib/phone-watch';
 import { queryClient } from '@/lib/query';
 import { SessionProvider, useSession } from '@/lib/session';
-import { useZoneWatch } from '@/lib/zone-watch';
+import { t } from '@/text';
 import { Button, Empty, Loading, navigationTheme, OverlayHost, ThemeProvider, toast, ToastHost, useColors } from '@/ui';
 
 void SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ duration: 200, fade: true });
 
 export default function RootLayout() {
-  const fontsReady = useFontsReady();
+  // Android can close the app without ending it. Opening it is a new start all the same.
+  useEffect(() => lock, []);
   return (
     <SafeAreaProvider>
       <ThemeProvider>
         <Themed>
           <QueryClientProvider client={queryClient}>
             <SessionProvider>
-              {fontsReady ? <AppNavigator /> : null}
-              <OverlayHost />
-              <ToastHost />
-              <ZoneWatch />
+              <App />
+              <PhoneWatch />
             </SessionProvider>
           </QueryClientProvider>
         </Themed>
@@ -57,13 +59,36 @@ function Themed({ children }: { children: ReactNode }) {
   );
 }
 
+// Only a sign-in is locked. Without one, there is nothing to protect.
+function useIsLocked(): boolean {
+  const { state } = useSession();
+  return useLocked() && state.status === 'signed_in';
+}
+
+// Under the lock, everything goes on, but nobody can see it, touch it or have it read to them.
+function App() {
+  const fontsReady = useFontsReady();
+  const locked = useIsLocked();
+  return (
+    <>
+      <View style={styles.flex} collapsable={false} importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}>
+        {fontsReady ? <AppNavigator /> : null}
+        <OverlayHost />
+        {locked ? null : <ToastHost />}
+      </View>
+      {fontsReady && locked ? <Lock /> : null}
+    </>
+  );
+}
+
 // Forms slide up from the bottom, like sheets; everything else slides in from the right.
 const FORM = { animation: 'slide_from_bottom', gestureDirection: 'vertical' } as const;
 
 function AppNavigator() {
   const { state } = useSession();
+  const locked = useIsLocked();
   const noScreens = !IS_CONFIGURED || state.status === 'offline';
-  const waiting = state.status === 'signed_in' && !state.checked;
+  const waiting = state.status === 'signed_in' && !state.checked && !locked;
 
   useEffect(() => {
     if (noScreens) SplashScreen.hide();
@@ -72,18 +97,14 @@ function AppNavigator() {
   // The app opened with what it showed last. Say so if the server does not answer.
   useEffect(() => {
     if (!waiting) return;
-    const timer = setTimeout(() => toast('Still waiting for the server. This is what was saved on this phone.'), 5000);
+    const timer = setTimeout(() => toast(t.start.stillWaiting), 5000);
     return () => clearTimeout(timer);
   }, [waiting]);
 
   if (!IS_CONFIGURED) {
     return (
       <SafeAreaView style={styles.flex}>
-        <Empty
-          icon="construct-outline"
-          title="Pizzicato Is Not Set Up Yet"
-          message="This copy of the app is not connected to a server. Steps 1 to 6 in the README show how to set one up and build the app again."
-        />
+        <Empty icon="construct-outline" title={t.start.notSetUp} message={t.start.notSetUpText} />
       </SafeAreaView>
     );
   }
@@ -106,32 +127,33 @@ function AppNavigator() {
           <Stack.Screen name="index" />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn} redirectTo={home}>
-          <Stack.Screen name="sign-in" options={{ title: 'Sign In', animation: 'fade' }} />
+          <Stack.Screen name="sign-in" options={{ title: t.signIn.title, animation: 'fade' }} />
         </Stack.Protected>
         <Stack.Protected guard={isOwner} redirectTo={home}>
-          <Stack.Screen name="owner" options={{ title: 'Home', animation: 'fade' }} />
-          <Stack.Screen name="room-edit" options={{ title: 'Room', ...FORM }} />
-          <Stack.Screen name="meetings" options={{ title: 'Meetings' }} />
-          <Stack.Screen name="meeting-hours" options={{ title: 'Meeting Hours', ...FORM }} />
-          <Stack.Screen name="item-edit" options={{ title: 'Item', ...FORM }} />
-          <Stack.Screen name="share" options={{ title: 'Share' }} />
-          <Stack.Screen name="set-location" options={{ title: 'Your Location', ...FORM }} />
-          <Stack.Screen name="location-share" options={{ title: 'Share Location', ...FORM }} />
-          <Stack.Screen name="account/new" options={{ title: 'New Account', ...FORM }} />
-          <Stack.Screen name="account/[id]" options={{ title: 'Account' }} />
+          <Stack.Screen name="owner" options={{ title: t.tabs.home, animation: 'fade' }} />
+          <Stack.Screen name="room-edit" options={{ title: t.rooms.room, ...FORM }} />
+          <Stack.Screen name="meetings" options={{ title: t.meetings.title }} />
+          <Stack.Screen name="meeting-hours" options={{ title: t.meetingHours.title, ...FORM }} />
+          <Stack.Screen name="item-edit" options={{ title: t.items.item, ...FORM }} />
+          <Stack.Screen name="share" options={{ title: t.share.share }} />
+          <Stack.Screen name="set-location" options={{ title: t.setLocation.title, ...FORM }} />
+          <Stack.Screen name="location-share" options={{ title: t.shareLocation.title, ...FORM }} />
+          <Stack.Screen name="account/new" options={{ title: t.accounts.newTitle, ...FORM }} />
+          <Stack.Screen name="account/[id]" options={{ title: t.accounts.account }} />
         </Stack.Protected>
         <Stack.Protected guard={signedIn && !isOwner} redirectTo={home}>
-          <Stack.Screen name="member" options={{ title: 'Home', animation: 'fade' }} />
-          <Stack.Screen name="room-request" options={{ title: 'Request a Room', ...FORM }} />
-          <Stack.Screen name="meeting-request" options={{ title: 'Book a Meeting', ...FORM }} />
+          <Stack.Screen name="member" options={{ title: t.tabs.home, animation: 'fade' }} />
+          <Stack.Screen name="room-request" options={{ title: t.visit.title, ...FORM }} />
+          <Stack.Screen name="meeting-request" options={{ title: t.meetings.book, ...FORM }} />
         </Stack.Protected>
         <Stack.Protected guard={signedIn} redirectTo={home}>
-          <Stack.Screen name="request/[id]" options={{ title: 'Request' }} />
-          <Stack.Screen name="item/[id]" options={{ title: 'Item' }} />
-          <Stack.Screen name="folder/[id]" options={{ title: 'Folder' }} />
-          <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
-          <Stack.Screen name="settings" options={{ title: 'Settings' }} />
-          <Stack.Screen name="app-icon" options={{ title: 'App Icon' }} />
+          <Stack.Screen name="request/[id]" options={{ title: t.request.title }} />
+          <Stack.Screen name="item/[id]" options={{ title: t.items.item }} />
+          <Stack.Screen name="folder/[id]" options={{ title: t.files.folder }} />
+          <Stack.Screen name="notifications" options={{ title: t.notifications.title }} />
+          <Stack.Screen name="settings" options={{ title: t.settings.title }} />
+          <Stack.Screen name="app-icon" options={{ title: t.appIcon.title }} />
+          <Stack.Screen name="language" options={{ title: t.language.title }} />
         </Stack.Protected>
       </Stack>
       {signedIn ? <NotificationTaps /> : null}
@@ -146,13 +168,13 @@ function CannotConnect({ message }: { message: string }) {
     <SafeAreaView style={styles.flex}>
       <Empty
         icon="cloud-offline-outline"
-        title="Cannot Connect"
+        title={t.start.cannotConnect}
         message={message}
         action={
           <View style={styles.actions}>
-            <Button title="Try Again" onPress={retry} disabled={signingOut} />
+            <Button title={t.kit.tryAgain} onPress={retry} disabled={signingOut} />
             <Button
-              title="Sign Out"
+              title={t.settings.signOut}
               variant="plain"
               loading={signingOut}
               onPress={() => {
@@ -189,18 +211,23 @@ function NotificationTaps() {
   return null;
 }
 
-function ZoneWatch() {
-  useZoneWatch(useSession().keep);
+function PhoneWatch() {
+  usePhoneWatch();
   return null;
 }
 
 function Updates({ userId }: { userId: string }) {
+  const locked = useIsLocked();
+  const isSetUp = useRef(false);
   useLiveUpdates(userId);
+  // Android may ask whether the app can send notifications. That waits for its other question.
   useEffect(() => {
+    if (locked || isSetUp.current) return;
+    isSetUp.current = true;
     void setupNotifications().then((allowed) => {
       if (allowed) void startBackgroundChecks();
     });
-  }, []);
+  }, [locked]);
   return null;
 }
 

@@ -6,28 +6,22 @@ import { HeaderActions } from '@/components/HeaderActions';
 import { RequestRow } from '@/components/RequestCard';
 import { FEATURE_SYMBOL, featureColor } from '@/components/symbols';
 import { keys, listMyRequests } from '@/lib/api';
+import { dayOf } from '@/lib/format';
 import { useScreenQuery } from '@/lib/query';
 import { useProfile } from '@/lib/session';
 import { requestState } from '@/lib/status';
 import type { Feature } from '@/lib/types';
 import { useNow } from '@/lib/use-now';
+import { t } from '@/text';
 import { Empty, Icon, IconTile, ListSection, Notice, QueryView, Screen, Segmented, Text, useColors } from '@/ui';
 
-const SHORTCUTS: { feature: Feature; label: string; detail: string; href: Href }[] = [
-  { feature: 'rooms', label: 'Request a Room', detail: 'Ask to get in', href: '/member/rooms' },
-  { feature: 'meetings', label: 'Book a Meeting', detail: 'Find a time', href: '/member/meetings' },
-  { feature: 'rentals', label: 'Rent an Item', detail: 'Borrow things', href: '/member/items' },
-  { feature: 'files', label: 'Shared Files', detail: 'Open documents', href: '/member/files' },
-  { feature: 'location', label: 'Location', detail: 'See where to go', href: '/member/location' },
+const SHORTCUTS: { feature: Feature; href: Href }[] = [
+  { feature: 'rooms', href: '/member/rooms' },
+  { feature: 'meetings', href: '/member/meetings' },
+  { feature: 'rentals', href: '/member/items' },
+  { feature: 'files', href: '/member/files' },
+  { feature: 'location', href: '/member/location' },
 ];
-
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-function dayOf(now: number): string {
-  const d = new Date(now);
-  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
-}
 
 export default function MemberHome() {
   const c = useColors();
@@ -39,48 +33,48 @@ export default function MemberHome() {
 
   return (
     <Screen
-      title="Home"
-      largeTitle={`Hi, ${profile.display_name}`}
-      eyebrow={dayOf(now)}
+      title={t.tabs.home}
+      largeTitle={t.home.hello(profile.display_name)}
+      eyebrow={t.dates.today(dayOf(now))}
       tabs
       headerRight={<HeaderActions />}
       shows={[requests]}
     >
       {shortcuts.length ? (
         <View style={styles.grid}>
-          {shortcuts.map((s) => (
+          {shortcuts.map(({ feature, href }) => (
             <Pressable
-              key={s.feature}
-              onPress={() => router.navigate(s.href)}
+              key={feature}
+              onPress={() => router.navigate(href)}
               accessibilityRole="button"
-              accessibilityLabel={s.label}
+              accessibilityLabel={t.home.shortcuts[feature].label}
               style={({ pressed }) => [styles.tile, { backgroundColor: pressed ? c.cellPressed : c.cell }]}
             >
               <View style={styles.tileTop}>
-                <IconTile name={FEATURE_SYMBOL[s.feature]} color={featureColor(c, s.feature)} size={36} />
+                <IconTile name={FEATURE_SYMBOL[feature]} color={featureColor(c, feature)} size={36} />
                 <Icon name="chevron-forward" size={18} color={c.tertiaryLabel} />
               </View>
               <Text variant="headline" numberOfLines={2}>
-                {s.label}
+                {t.home.shortcuts[feature].label}
               </Text>
               <Text variant="footnote" color="secondaryLabel" numberOfLines={2}>
-                {s.detail}
+                {t.home.shortcuts[feature].detail}
               </Text>
             </Pressable>
           ))}
         </View>
       ) : (
         <Notice tone="warning" style={styles.notice}>
-          Your account has no functions turned on yet. Ask the owner to turn them on.
+          {t.home.noFunctions}
         </Notice>
       )}
-      <ListSection header="My Requests" prominent />
+      <ListSection header={t.home.myRequests} prominent />
       <Segmented
         value={show}
         onChange={setShow}
         options={[
-          { value: 'active', label: 'Open' },
-          { value: 'past', label: 'Past' },
+          { value: 'active', label: t.home.open },
+          { value: 'past', label: t.home.past },
         ]}
         style={styles.segments}
       />
@@ -92,8 +86,8 @@ export default function MemberHome() {
               <Empty
                 compact
                 icon="file-tray-outline"
-                title={show === 'active' ? 'Nothing Open' : 'No Past Requests'}
-                message={show === 'active' ? 'Requests you send appear here until they are over.' : undefined}
+                title={show === 'active' ? t.home.nothingOpen : t.home.noPast}
+                message={show === 'active' ? t.home.nothingOpenText : undefined}
               />
             );
           }

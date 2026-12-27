@@ -132,26 +132,26 @@ describe('request state', () => {
 
 describe('cancelling (same rules as cancel_request)', () => {
   it('allows withdrawing a pending request', () => {
-    assert.equal(cancelAction(room('pending'), now), 'Withdraw Request');
+    assert.equal(cancelAction(room('pending'), now)?.label, 'Withdraw Request');
   });
 
   it('allows cancelling an approved visit until it ends', () => {
-    assert.equal(cancelAction(room('approved', [-1, 1]), now), 'Cancel Visit');
+    assert.equal(cancelAction(room('approved', [-1, 1]), now)?.label, 'Cancel Visit');
     assert.equal(cancelAction(room('approved', [-3, -1]), now), null);
   });
 
   it('allows cancelling an approved meeting until it ends', () => {
-    assert.equal(cancelAction(meeting('approved', -0.5), now), 'Cancel Meeting');
+    assert.equal(cancelAction(meeting('approved', -0.5), now)?.label, 'Cancel Meeting');
     assert.equal(cancelAction(meeting('approved', -1), now), null);
   });
 
   it('allows cancelling a rental only before pickup', () => {
-    assert.equal(cancelAction(rental(false, false, 24), now), 'Cancel Rental');
+    assert.equal(cancelAction(rental(false, false, 24), now)?.label, 'Cancel Rental');
     assert.equal(cancelAction(rental(true, false, 24), now), null);
   });
 
   it('allows ending location access early', () => {
-    assert.equal(cancelAction(location('approved', 1), now), 'Stop Viewing Location');
+    assert.equal(cancelAction(location('approved', 1), now)?.label, 'Stop Viewing Location');
     assert.equal(cancelAction(location('approved', -1), now), null);
     assert.equal(cancelAction(location('rejected', null), now), null);
   });

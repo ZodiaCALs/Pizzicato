@@ -11,7 +11,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { dayKey, fmtDay, fmtTime, sameDay, startOfDay } from '@/lib/format';
+import { dayKey, dayOf, fmtDay, fmtTime, sameDay, startOfDay } from '@/lib/format';
+import { t } from '@/text';
 
 import { Icon } from './icon';
 import { MARGIN, ROW_HEIGHT, RowSeparator } from './list';
@@ -56,7 +57,7 @@ export function DateTimeRow({ label, value, onChange, minimumDate, dateOnly, tim
               text={fmtDay(value)}
               active={dateOpen}
               onPress={() => setOpen(dateOpen ? null : `${id}:date`)}
-              accessibilityLabel={`${label} date`}
+              accessibilityLabel={t.kit.dateOf(label)}
             />
           )}
           {dateOnly ? null : (
@@ -64,7 +65,7 @@ export function DateTimeRow({ label, value, onChange, minimumDate, dateOnly, tim
               text={fmtTime(value)}
               active={timeOpen}
               onPress={() => setOpen(timeOpen ? null : `${id}:time`)}
-              accessibilityLabel={`${label} time`}
+              accessibilityLabel={t.kit.timeOf(label)}
             />
           )}
         </View>
@@ -124,22 +125,6 @@ function Chip({
 
 // --- Calendar ------------------------------------------------------------------
 
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-
 export function Calendar({
   value,
   onChange,
@@ -173,13 +158,13 @@ export function Calendar({
     <View style={styles.calendar}>
       <View style={styles.calendarHeader}>
         <Text variant="headline" style={styles.flex} accessibilityRole="header">
-          {`${MONTHS[m]} ${year}`}
+          {t.dates.month(m, year)}
         </Text>
         <Pressable
           onPress={() => setMonth(new Date(year, m - 1, 1))}
           disabled={!canGoBack}
           accessibilityRole="button"
-          accessibilityLabel="Previous month"
+          accessibilityLabel={t.kit.previousMonth}
           hitSlop={8}
           style={styles.monthButton}
         >
@@ -189,7 +174,7 @@ export function Calendar({
           onPress={() => setMonth(new Date(year, m + 1, 1))}
           disabled={!canGoOn}
           accessibilityRole="button"
-          accessibilityLabel="Next month"
+          accessibilityLabel={t.kit.nextMonth}
           hitSlop={8}
           style={styles.monthButton}
         >
@@ -197,7 +182,7 @@ export function Calendar({
         </Pressable>
       </View>
       <View style={styles.week}>
-        {WEEKDAYS.map((d) => (
+        {t.dates.calendarWeek.map((d) => (
           <Text
             key={d}
             variant="caption1"
@@ -224,7 +209,7 @@ export function Calendar({
               onPress={() => onChange(date)}
               disabled={disabled}
               accessibilityRole="button"
-              accessibilityLabel={`${day} ${MONTHS[m]} ${year}`}
+              accessibilityLabel={t.dates.calendarDay(dayOf(date))}
               accessibilityState={{ selected, disabled }}
               style={styles.cell}
             >
@@ -448,7 +433,7 @@ export function TimeWheels({ value, onChange, label }: { value: Date; onChange: 
         items={HOURS}
         value={value.getHours()}
         onChange={(h) => set(h, value.getMinutes())}
-        accessibilityLabel={`${label} hour`}
+        accessibilityLabel={t.kit.hourOf(label)}
       />
       <Text variant="title3" style={styles.colon} maxFontSizeMultiplier={1.3}>
         :
@@ -457,7 +442,7 @@ export function TimeWheels({ value, onChange, label }: { value: Date; onChange: 
         items={MINUTES}
         value={value.getMinutes()}
         onChange={(m) => set(value.getHours(), m)}
-        accessibilityLabel={`${label} minute`}
+        accessibilityLabel={t.kit.minuteOf(label)}
       />
     </View>
   );

@@ -13,6 +13,7 @@ import { phoneZone } from '@/lib/phone-zone';
 import { useScreenQuery } from '@/lib/query';
 import type { MeetBy } from '@/lib/types';
 import { clockDifference, clockHere, otherTime, zoneName, zoneTime } from '@/lib/zones';
+import { t } from '@/text';
 import {
   Button,
   Calendar,
@@ -41,7 +42,7 @@ export default function MeetingRequestScreen() {
   const [answer, setAnswer] = useState(times.data);
   if (times.data && times.data !== answer) setAnswer(times.data);
   return (
-    <Screen title="Book a Meeting" modal shows={[times]}>
+    <Screen title={t.meetings.book} modal shows={[times]}>
       {answer ? (
         <MeetingForm
           answer={answer}
@@ -61,11 +62,11 @@ export default function MeetingRequestScreen() {
 // The free times under the days on which they start on this phone's clock.
 function byDay(times: FreeTime[]): Map<string, FreeTime[]> {
   const days = new Map<string, FreeTime[]>();
-  for (const t of times) {
-    const day = dayKey(t.starts_at);
+  for (const time of times) {
+    const day = dayKey(time.starts_at);
     const list = days.get(day);
-    if (list) list.push(t);
-    else days.set(day, [t]);
+    if (list) list.push(time);
+    else days.set(day, [time]);
   }
   return days;
 }
@@ -92,13 +93,12 @@ function MeetingForm({
   const [details, setDetails] = useState<Record<MeetBy, string>>({ in_person: '', phone: '', video: '' });
   const [purpose, setPurpose] = useState('');
 
-  const name = answer.owner_name ?? 'the owner';
-  const { times, timezone } = answer;
+  const { times, timezone, owner_name: owner } = answer;
   const old = answer.minutes !== minutes; // these times are for the length before
   // What was picked, for as long as it is free.
   const day = pickedDay && days.has(pickedDay) ? pickedDay : [...days.keys()].at(0);
   const free = (day && days.get(day)) || [];
-  const time = times.find((t) => t.starts_at === pickedTime);
+  const time = times.find(({ starts_at }) => starts_at === pickedTime);
   const lost = pickedTime !== null && !time && !old;
   const difference = free.length ? clockDifference(clockHere(free[0].starts_at), free[0].there) : null;
   // People with other clocks are rarely in the same place.
@@ -116,14 +116,14 @@ function MeetingForm({
 
   const submit = useMutation({
     mutationFn: () => {
-      if (old) throw new AppError('not_loaded', 'The free times for this length are not loaded yet. Please try again.');
-      if (!time) throw new AppError('time_required', 'Choose a time.');
-      if (!purpose.trim()) throw new AppError('purpose_required', 'Please say what the meeting is about.');
+      if (old) throw new AppError('not_loaded', t.meetings.notLoaded);
+      if (!time) throw new AppError('time_required', t.meetings.timeRequired);
+      if (!purpose.trim()) throw new AppError('purpose_required', t.meetings.topicRequired);
       return submitMeetingRequest({ startsAt: time.starts_at, minutes, purpose, meetBy: way, details: details[way] });
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.requests });
-      toast('Request sent. You will be notified when the owner answers.');
+      toast(t.request.sent);
     },
     onError: (e) => {
       // Somebody was faster: show what is left.
@@ -132,7 +132,7 @@ function MeetingForm({
   });
 
   const lengths = (
-    <ListSection header="How Long">
+    <ListSection header={t.meetings.howLong}>
       <DurationChips
         value={minutes}
         onChange={onMinutes}
@@ -153,11 +153,7 @@ function MeetingForm({
     return (
       <>
         {lengths}
-        <Empty
-          icon="calendar-outline"
-          title="No Free Times"
-          message={`${answer.owner_name ?? 'The owner'} has no time for a meeting this long in the next 60 days.`}
-        />
+        <Empty icon="calendar-outline" title={t.meetings.noFreeTimes} message={t.meetings.noTimeThisLong(owner)} />
       </>
     );
   }
@@ -171,7 +167,7 @@ function MeetingForm({
     <>
       {lengths}
 
-      <ListSection header="Day">
+      <ListSection header={t.meetings.day}>
         <View style={styles.calendar}>
           <Calendar
             key={day.slice(0, 7)} // turns to the month of a day that was not tapped
@@ -187,25 +183,23 @@ function MeetingForm({
       <ListSection
         header={fmtDay(chosenDay)}
         footer={
-          difference
-            ? `Large: your time${here ? ` (${zoneName(here)})` : ''}. Small: ${name}'s time (${place}), ${difference}.`
-            : undefined
+          difference ? t.meetings.legend(here && zoneName(here), owner, place, difference) : undefined
         }
       >
         <TimeGrid times={free} value={pickedTime} onChange={pickTime} place={place} />
       </ListSection>
 
-      <ListSection header="How to Meet">
+      <ListSection header={t.meetings.howToMeet}>
         <View style={styles.ways}>
           <Segmented
             value={way}
             onChange={setPickedWay}
-            options={(Object.keys(MEET_BY) as MeetBy[]).map((value) => ({ value, label: MEET_BY[value].label }))}
+            options={MEET_BY.map((value) => ({ value, label: t.meetBy[value].label }))}
           />
         </View>
         <FieldRow
           key={way}
-          placeholder={MEET_BY[way].question}
+          placeholder={t.meetBy[way].question}
           value={details[way]}
           onChangeText={(text) => setDetails({ ...details, [way]: text })}
           keyboardType={way === 'phone' ? 'phone-pad' : way === 'video' ? 'url' : 'default'}
@@ -215,27 +209,27 @@ function MeetingForm({
         />
       </ListSection>
 
-      <ListSection header="Topic">
-        <FieldRow placeholder="What is the meeting about?" value={purpose} onChangeText={setPurpose} multiline maxLength={2000} />
+      <ListSection header={t.meetings.topic}>
+        <FieldRow placeholder={t.meetings.topicQuestion} value={purpose} onChangeText={setPurpose} multiline maxLength={2000} />
       </ListSection>
 
       {time ? (
         <Notice icon="calendar" style={styles.notice}>
           {[
             dayPerLine(fmtRange(time.starts_at, addMinutes(time.starts_at, minutes))),
-            other ? `${other} for ${name} (${zoneTime(timezone)})` : null,
+            other ? t.meetings.timeFor(other, owner, zoneTime(timezone)) : null,
           ]
             .filter(Boolean)
             .join('\n')}
         </Notice>
       ) : lost ? (
         <Notice tone="warning" style={styles.notice}>
-          {`${fmtDateTime(pickedTime)} is not free for ${fmtMinutes(minutes)}. Choose another time.`}
+          {t.meetings.taken(fmtDateTime(pickedTime), fmtMinutes(minutes))}
         </Notice>
       ) : null}
       <FormError error={lost && errorCode(submit.error) === 'time_not_free' ? null : submit.error} />
       <Button
-        title="Send Request"
+        title={t.request.send}
         icon="paper-plane-outline"
         loading={submit.isPending}
         onPress={() =>

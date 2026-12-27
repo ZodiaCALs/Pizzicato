@@ -3,13 +3,7 @@ export type Feature = 'rooms' | 'meetings' | 'rentals' | 'files' | 'location';
 export type RequestKind = 'room' | 'meeting' | 'location' | 'rental';
 export type RequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
 
-export const FEATURES: { key: Feature; label: string; description: string }[] = [
-  { key: 'rooms', label: 'Rooms', description: 'Ask to enter rooms' },
-  { key: 'meetings', label: 'Meetings', description: 'Book a time to meet you' },
-  { key: 'rentals', label: 'Rentals', description: 'Borrow items from the catalog' },
-  { key: 'files', label: 'Files', description: 'See files shared with them' },
-  { key: 'location', label: 'Location', description: 'Ask to see your location' },
-];
+export const FEATURES: Feature[] = ['rooms', 'meetings', 'rentals', 'files', 'location'];
 
 export interface Profile {
   id: string;

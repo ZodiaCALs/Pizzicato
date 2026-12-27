@@ -2,6 +2,8 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
+import { t } from '@/text';
+
 import { AppError } from './errors';
 
 const FULL_PIXELS = 1024;
@@ -26,7 +28,7 @@ export async function pickItemPhoto(): Promise<PickedPhoto | null> {
   });
   if (result.canceled || !result.assets?.length) return null;
   const full = await shrink(result.assets[0].uri, FULL_PIXELS, 0.7);
-  if (full.base64.length > MAX_FULL) throw new AppError('photo_too_large', 'This photo is too large.');
+  if (full.base64.length > MAX_FULL) throw new AppError('photo_too_large', t.items.photoTooLarge);
   const small = await shrink(full.uri, THUMB_PIXELS, 0.6);
   return {
     uri: full.uri,
@@ -43,6 +45,6 @@ async function shrink(uri: string, pixels: number, compress: number): Promise<{ 
   const saved = await image.saveAsync({ base64: true, compress, format: SaveFormat.JPEG });
   image.release();
   context.release();
-  if (!saved.base64) throw new AppError('photo_failed', 'The photo could not be read.');
+  if (!saved.base64) throw new AppError('photo_failed', t.items.photoFailed);
   return { uri: saved.uri, base64: saved.base64 };
 }

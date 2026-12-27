@@ -11,6 +11,9 @@ import uiautomator2
 from adbutils.errors import AdbError
 
 APP = 'com.pizzicato.app'
+PIN = '1234'
+# What the app says about its lock. Another language has other words for it.
+ENGLISH = {'question': 'Unlock Pizzicato', 'title': 'Pizzicato Is Locked', 'noScreenLock': 'This Phone Has No Screen Lock'}
 OUT = os.environ.get('OUT', 'phone-test')
 os.makedirs(f'{OUT}/screens', exist_ok=True)
 
@@ -67,6 +70,8 @@ class Phone:
         self.floor = self.height  # where Android's own buttons start, if there are any
         self.banner = []  # what Android shows on top of everything, such as a notification that has just come
         self.banner_says = ''
+        self.has_pin = False
+        self.lock = dict(ENGLISH)
         self.dp = int(re.findall(r'(\d+)\s*$', self.sh('wm density').strip())[-1]) / 160
         self.wake()
 
@@ -107,6 +112,78 @@ class Phone:
         self.sh('svc power stayon true')
         self.key(224)
         self.sh('wm dismiss-keyguard')
+        locked = lambda: any(n.id.endswith('/pinEntry') for n in self.nodes(None))
+        if self.has_pin and self.until(locked, 5):
+            for _ in range(3):
+                self.type_pin()
+                if self.until(lambda: not locked(), 10):
+                    break
+            time.sleep(1)  # Android hears no key until its own lock is out of the way
+
+    def screen_lock(self, on):
+        """Gives the phone a PIN, or takes it away."""
+        if self.api < 26:  # Android 7 has no command for that
+            if on and not self.has_pin:
+                self.sh('am start -a android.app.action.SET_NEW_PASSWORD')
+                self.in_front('com.android.settings')
+                self.choose_pin()
+            return
+        self.sh(f'locksettings clear --old {PIN}')
+        said = self.sh(f'locksettings set-pin {PIN}') if on else ''
+        if on and 'set to' not in said:
+            raise Missing(f'the phone takes no PIN: {said}')
+        self.has_pin = on
+
+    def choose_pin(self):
+        """Goes through the pages of Android's settings for a new screen lock, as people do."""
+        self.press(r'(.* [+•] )?PIN( [+•] .*)?|No|No thanks|Not now|Do it later|Skip|Skip anyway|Next|Continue|Confirm|OK|Done')
+        self.has_pin = True
+
+    def add_fingerprint(self):
+        """The same for a fingerprint. The finger is on the sensor whenever there is nothing to press."""
+        page = 'android.settings.FINGERPRINT_ENROLL' if self.api >= 28 else '-n com.android.settings/.fingerprint.FingerprintEnrollIntroduction'
+        self.sh(f'su 0 am start {"-a " if self.api >= 28 else ""}{page}')
+        time.sleep(2)
+        self.press(r'More|I agree|Agree|Next|Start|Continue|Done', self.touch)
+
+    def touch(self, finger=1):
+        """Puts a finger on the sensor."""
+        self.adb('emu', 'finger', 'touch', str(finger))
+        time.sleep(0.4)
+        self.adb('emu', 'finger', 'remove')
+
+    def press(self, buttons, otherwise=None, timeout=120):
+        """Presses these buttons on the pages of Android's settings, one after the other, and types the PIN where one is
+        asked for. It ends with the last page, or when the app has a question of its own: that can be such a page too."""
+        end = time.time() + timeout
+        while self.front().startswith('com.android.settings/'):
+            nodes = [n for n in self.nodes(None) if 'settings' in n.package]
+            if any(n.text == self.lock['question'] for n in nodes):
+                return
+            button = next((n for n in nodes if re.fullmatch(buttons, n.text, re.IGNORECASE) and n.flags['enabled']), None)
+            if any('EditText' in n.kind for n in nodes):
+                self.type_pin()
+            elif button:
+                self.shot('android-page')
+                self.ui.click(*button.middle)
+            elif otherwise:
+                otherwise()
+            time.sleep(1.2)
+            if time.time() > end:
+                raise Missing(f'no way on from this page of Android: {self.words()[:900]}')
+
+    def type_pin(self, pin=PIN):
+        def field():
+            nodes = self.nodes(None)
+            other = next((n for n in nodes if re.fullmatch(r'Use (PIN|password|screen lock)', n.text, re.IGNORECASE)), None)
+            if other:  # it would rather have a fingerprint
+                self.ui.click(*other.middle)
+            return not other and any('EditText' in n.kind and n.flags['focused'] for n in nodes)
+
+        self.until(field, 6)
+        time.sleep(0.5)  # Android's page may still be sliding in, and misses the first keys
+        self.sh(f'input text {pin}')
+        self.key(66)
 
     def dark(self, on):
         """Switches dark mode. As Android itself, because Android 10 lets nobody else do it."""
@@ -167,7 +244,10 @@ class Phone:
                     time.sleep(1)
                     found = self.read()
                     break
-        return [n for n in found if n.size[0] > 2 and n.size[1] > 2 and (package is None or package in n.package)]
+        # The lock covers everything that the app has drawn before it.
+        lock = next((n for n in found if APP in n.package and n.text in (self.lock['title'], self.lock['noScreenLock'])), None)
+        return [n for n in found if n.size[0] > 2 and n.size[1] > 2 and (package is None or package in n.package)
+                and not (lock and APP in n.package and n.order < lock.order)]
 
     def words(self):
         """All that can be read on the screen, without Android's own bars and the keyboard."""
@@ -386,7 +466,9 @@ class Phone:
     def recover(self):
         """Back to one of the main screens, after something went wrong."""
         for _ in range(5):
-            if not self.front().startswith(APP + '/'):
+            if self.front().startswith(APP + '/'):
+                self.unlock(8)
+            else:
                 self.launch()
                 time.sleep(2)
             if self.at_home() or self.sees('Sign in with the account you were given.'):
@@ -396,13 +478,48 @@ class Phone:
 
     # --- The app
 
-    def launch(self):
+    def launch(self, unlock=True):
         """Opens the app through its entry on the home screen."""
         try:
             out = self.sh(f'am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {self.entry()}', 40, again=False)
         except subprocess.TimeoutExpired:  # Android 8 waits for ever where the app only comes to the front
-            return {}
+            out = ''
+        if unlock:
+            self.unlock()
         return dict(re.findall(r'(\w+): (\S+)', out))
+
+    def question(self):
+        """Android's question who it is, for the app: 'open', or 'gone' when the app shows without it. None on the way."""
+        nodes = self.nodes(None)
+        if any(n.text == self.lock['question'] for n in nodes):
+            return 'open'
+        return 'gone' if any(APP in n.package and re.search(r'\w', n.text) for n in nodes) else None
+
+    def asks(self):
+        return self.question() == 'open'
+
+    def confirm(self):
+        """Answers the question with the PIN."""
+        for _ in range(4):
+            if self.asks():
+                self.type_pin()
+            if self.until(lambda: self.question() == 'gone', 8):
+                return
+        raise Missing('the question stays on the screen after the PIN')
+
+    def unlock(self, timeout=60):
+        """Types the PIN if the app wants it: at every start, and after more than a minute away. Not if nobody is signed in."""
+        looks = 0
+
+        def settled():
+            nonlocal looks
+            words = [n.text for n in self.nodes() if re.search(r'\w', n.text)]
+            open_now = words and self.lock['title'] not in words
+            looks = looks + 1 if open_now else 0
+            return 'asks' if self.asks() else 'open' if looks > 1 else None
+
+        if self.until(settled, timeout) == 'asks':
+            self.confirm()
 
     def entry(self):
         """The app's entry on the home screen: com.pizzicato.app/.icon.main until another icon is chosen."""

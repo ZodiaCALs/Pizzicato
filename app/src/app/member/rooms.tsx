@@ -4,13 +4,14 @@ import { HeaderActions } from '@/components/HeaderActions';
 import { keys, listRooms } from '@/lib/api';
 import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
+import { t } from '@/text';
 import { Button, Empty, IconTile, ListSection, QueryView, Screen, Text, useColors } from '@/ui';
 
 export default function MemberRooms() {
   const c = useColors();
   const rooms = useScreenQuery({ queryKey: keys.rooms, queryFn: () => listRooms(false) });
   return (
-    <Screen largeTitle="Rooms" tabs headerRight={<HeaderActions />} shows={[rooms]}>
+    <Screen largeTitle={t.tabs.rooms} tabs headerRight={<HeaderActions />} shows={[rooms]}>
       <QueryView query={rooms}>
         {(list) =>
           list.length ? (
@@ -22,7 +23,7 @@ export default function MemberRooms() {
                     <Text variant="title3">{room.name}</Text>
                     {room.capacity ? (
                       <Text variant="subheadline" color="secondaryLabel">
-                        {`Up to ${room.capacity} ${room.capacity === 1 ? 'person' : 'people'}`}
+                        {t.rooms.upTo(room.capacity)}
                       </Text>
                     ) : null}
                     {room.description ? (
@@ -34,7 +35,7 @@ export default function MemberRooms() {
                 </View>
                 <View style={styles.action}>
                   <Button
-                    title="Request to Enter"
+                    title={t.rooms.enter}
                     icon="enter-outline"
                     size="medium"
                     onPress={() => openScreen({ pathname: '/room-request', params: { roomId: room.id } })}
@@ -43,7 +44,7 @@ export default function MemberRooms() {
               </ListSection>
             ))
           ) : (
-            <Empty icon="key-outline" title="No Rooms Yet" message="The owner has not added any rooms." />
+            <Empty icon="key-outline" title={t.rooms.none} message={t.rooms.noneText} />
           )
         }
       </QueryView>

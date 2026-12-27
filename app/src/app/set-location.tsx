@@ -10,6 +10,7 @@ import { currentPlace, findCoordinates } from '@/lib/geo';
 import { parseCoordinate } from '@/lib/places';
 import { useScreenQuery } from '@/lib/query';
 import type { Place, SharedLocation } from '@/lib/types';
+import { t } from '@/text';
 import {
   FieldRow,
   FormError,
@@ -31,7 +32,7 @@ export default function SetLocationScreen() {
   const current = useScreenQuery({ queryKey: keys.location, queryFn: getOwnerLocation });
   if (current.isPending) {
     return (
-      <Screen title="Your Location" modal scroll={false}>
+      <Screen title={t.setLocation.title} modal scroll={false}>
         <Loading />
       </Screen>
     );
@@ -74,11 +75,11 @@ function LocationForm({ initial }: { initial: SharedLocation | null }) {
 
   const save = useMutation({
     mutationFn: async () => {
-      if (!label.trim()) throw new AppError('label_required', 'Give the place a name.');
+      if (!label.trim()) throw new AppError('label_required', t.setLocation.nameRequired);
       const lat = parseCoordinate(latitude, 90);
       const lng = parseCoordinate(longitude, 180);
       if (lat === 'invalid' || lng === 'invalid' || (lat === null) !== (lng === null)) {
-        throw new AppError('invalid_coordinates', 'Enter both latitude and longitude as numbers, or leave both empty.');
+        throw new AppError('invalid_coordinates', t.setLocation.coordinatesInvalid);
       }
       const place: Place = { label, address: address || null, latitude: lat, longitude: lng };
       await setOwnerLocation({ ...place, note: note || null });
@@ -87,28 +88,28 @@ function LocationForm({ initial }: { initial: SharedLocation | null }) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.location });
       void queryClient.invalidateQueries({ queryKey: keys.places });
-      toast('Location updated. Members with access see it now.');
+      toast(t.setLocation.updated);
     },
     onError: sayError,
   });
 
   return (
     <Screen
-      title="Your Location"
+      title={t.setLocation.title}
       modal
       headerRight={
         <HeaderTextButton
-          title="Share"
-          accessibilityLabel="Share this location"
+          title={t.setLocation.share}
+          accessibilityLabel={t.setLocation.shareLabel}
           prominent
           loading={save.isPending}
           onPress={() => save.mutate(undefined, { onSuccess: () => router.back() })} // unless closed meanwhile
         />
       }
     >
-      <ListSection footer="Your position is read only when you tap this. It is never tracked.">
+      <ListSection footer={t.setLocation.whereIAmText}>
         <ListRow
-          title="Use Where I Am Now"
+          title={t.setLocation.whereIAm}
           icon="locate-outline"
           tint
           disabled={locating}
@@ -141,36 +142,36 @@ function LocationForm({ initial }: { initial: SharedLocation | null }) {
           </View>
         ) : null}
       </ListSection>
-      <ListSection header="Place">
-        <FieldRow placeholder="Name, e.g. Home or Studio" value={label} onChangeText={setLabel} autoCorrect={false} maxLength={120} />
-        <FieldRow placeholder="Address (optional)" value={address} onChangeText={setAddress} autoCorrect={false} multiline maxLength={300} />
+      <ListSection header={t.setLocation.place}>
+        <FieldRow placeholder={t.setLocation.placeName} value={label} onChangeText={setLabel} autoCorrect={false} maxLength={120} />
+        <FieldRow placeholder={t.setLocation.address} value={address} onChangeText={setAddress} autoCorrect={false} multiline maxLength={300} />
         {address.trim() ? (
-          <ListRow title="Find Coordinates for This Address" icon="search-outline" tint onPress={() => void lookUp()} />
+          <ListRow title={t.setLocation.findCoordinates} icon="search-outline" tint onPress={() => void lookUp()} />
         ) : null}
       </ListSection>
-      <ListSection header="Coordinates" footer="Optional. With coordinates, members can open the place in a maps app.">
+      <ListSection header={t.setLocation.coordinates} footer={t.setLocation.coordinatesText}>
         <FieldRow
-          label="Latitude"
+          label={t.setLocation.latitude}
           placeholder="40.7128"
-          accessibilityLabel="Latitude"
+          accessibilityLabel={t.setLocation.latitude}
           value={latitude}
           onChangeText={setLatitude}
           keyboardType="numbers-and-punctuation"
         />
         <FieldRow
-          label="Longitude"
+          label={t.setLocation.longitude}
           placeholder="-74.0060"
-          accessibilityLabel="Longitude"
+          accessibilityLabel={t.setLocation.longitude}
           value={longitude}
           onChangeText={setLongitude}
           keyboardType="numbers-and-punctuation"
         />
       </ListSection>
-      <ListSection header="Note">
-        <FieldRow placeholder="Note for members (optional)" value={note} onChangeText={setNote} multiline maxLength={500} />
+      <ListSection header={t.setLocation.note}>
+        <FieldRow placeholder={t.setLocation.noteField} value={note} onChangeText={setNote} multiline maxLength={500} />
       </ListSection>
       <ListSection>
-        <SwitchRow title="Save to My Places" value={savePlace} onValueChange={setSavePlace} />
+        <SwitchRow title={t.setLocation.save} value={savePlace} onValueChange={setSavePlace} />
       </ListSection>
       <FormError error={save.error} />
     </Screen>

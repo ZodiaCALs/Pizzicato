@@ -1,6 +1,8 @@
 // Browser version of files.ts, used to try the app on a computer.
 import * as DocumentPicker from 'expo-document-picker';
 
+import { t } from '@/text';
+
 import { rpc, withRetry } from './api';
 import { AppError, toAppError } from './errors';
 import { base64ToBytes, bytesToBase64, CHUNK_BYTES, chunkCount, fileType, MAX_FILE_BYTES } from './files-core.ts';
@@ -33,8 +35,8 @@ export async function pickFile(): Promise<PickedFile | null> {
 
 export async function uploadFile(picked: PickedFile, folderId: string | null, onProgress: Progress): Promise<string> {
   const blob = picked.blob ?? (await (await fetch(picked.uri)).blob());
-  if (blob.size < 1) throw new AppError('empty_file', 'This file is empty.');
-  if (blob.size > MAX_FILE_BYTES) throw new AppError('file_too_large', 'Files can be up to 25 MB.');
+  if (blob.size < 1) throw new AppError('empty_file', t.files.empty);
+  if (blob.size > MAX_FILE_BYTES) throw new AppError('file_too_large', t.files.tooLarge);
   const count = chunkCount(blob.size);
   const fileId = await rpc<string>('create_file', {
     p_name: picked.name,

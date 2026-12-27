@@ -6,8 +6,11 @@ import { after, before, describe, it } from 'node:test';
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-import { NETWORK_MESSAGE, SERVER_MESSAGE, toAppError } from '../src/lib/errors.ts';
+import { toAppError } from '../src/lib/errors.ts';
 import { request } from '../src/lib/request.ts';
+import { t as texts } from '../src/text/index.ts';
+
+const { network, server: trouble } = texts.errors;
 
 // The library the app uses, talking to a server that has all kinds of trouble.
 describe('requests', () => {
@@ -49,11 +52,11 @@ describe('requests', () => {
     for (const status of [402, 500, 503, 540]) {
       answer = (r) => r.writeHead(status).end('<html></html>');
       asked = 0;
-      assert.deepEqual(await failure(), { code: 'network', message: SERVER_MESSAGE });
+      assert.deepEqual(await failure(), { code: 'network', message: trouble });
       assert.equal(asked, 1);
     }
     answer = (r) => r.destroy();
-    assert.deepEqual(await failure(), { code: 'network', message: NETWORK_MESSAGE });
+    assert.deepEqual(await failure(), { code: 'network', message: network });
   });
 
   it('notices a connection that breaks while the answer is read', async () => {
@@ -61,7 +64,7 @@ describe('requests', () => {
       r.writeHead(200, { 'content-length': 100 }).write('[{"id":');
       setTimeout(() => r.destroy(), 50);
     };
-    assert.deepEqual(await failure(), { code: 'network', message: NETWORK_MESSAGE });
+    assert.deepEqual(await failure(), { code: 'network', message: network });
   });
 
   it('gives up on a silent connection, later for photos and parts of files', async (t) => {
@@ -72,7 +75,7 @@ describe('requests', () => {
       return timeout(50);
     });
     answer = () => undefined;
-    assert.deepEqual(await failure(), { code: 'timeout', message: NETWORK_MESSAGE });
+    assert.deepEqual(await failure(), { code: 'timeout', message: network });
     await client.from('items').select('*, photo:item_photos(updated_at)');
     await client.from('item_photos').select('data_base64');
     await client.rpc('read_file_chunk', {});
@@ -86,8 +89,8 @@ describe('requests', () => {
       return toAppError(error.context ?? error, response?.status ?? 0).message;
     };
     answer = (r) => r.writeHead(503).end();
-    assert.equal(await create(), SERVER_MESSAGE);
+    assert.equal(await create(), trouble);
     answer = (r) => r.destroy();
-    assert.equal(await create(), NETWORK_MESSAGE);
+    assert.equal(await create(), network);
   });
 });

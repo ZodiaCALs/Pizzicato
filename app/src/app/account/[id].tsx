@@ -23,6 +23,7 @@ import { fromLists, useScreenQuery } from '@/lib/query';
 import { randomPassword } from '@/lib/random-password';
 import { FEATURES, type Account, type Feature } from '@/lib/types';
 import { zoneName } from '@/lib/zones';
+import { t } from '@/text';
 import {
   Button,
   confirm,
@@ -49,8 +50,8 @@ export default function AccountScreen() {
   });
   if (query.data) return <AccountForm key={id} account={query.data} query={query} />;
   return (
-    <Screen title="Account" scroll={false}>
-      <QueryView query={query}>{() => <Empty icon="help-circle-outline" title="Account Not Found" />}</QueryView>
+    <Screen title={t.accounts.account} scroll={false}>
+      <QueryView query={query}>{() => <Empty icon="help-circle-outline" title={t.accounts.notFound} />}</QueryView>
     </Screen>
   );
 }
@@ -84,7 +85,7 @@ function AccountForm({ account, query }: { account: Account; query: UseQueryResu
   const save = useMutation({
     mutationFn: () => updateAccount(account.id, displayName.trim(), features),
     onSuccess: () => {
-      toast('Saved. Their app updates within a minute.');
+      toast(t.accounts.saved);
       refresh();
     },
   });
@@ -101,66 +102,66 @@ function AccountForm({ account, query }: { account: Account; query: UseQueryResu
         <Text variant="subheadline" color="secondaryLabel" align="center">
           {`@${account.username} · ${deviceText(account)}`}
         </Text>
-        {!account.is_active ? <StatusPill label="Disabled: cannot sign in" tone="danger" /> : null}
+        {!account.is_active ? <StatusPill label={t.accounts.cannotSignIn} tone="danger" /> : null}
       </View>
 
-      <ListSection header="Profile">
+      <ListSection header={t.accounts.profile}>
         <FieldRow
-          label="Name"
-          placeholder="Shown in the app"
-          accessibilityLabel="Name shown in the app"
+          label={t.accounts.name}
+          placeholder={t.accounts.nameHint}
+          accessibilityLabel={t.accounts.nameLabel}
           value={displayName}
           onChangeText={setDisplayName}
           autoCapitalize="words"
           autoCorrect={false}
           maxLength={80}
         />
-        {account.timezone ? <ListRow title="Time zone" value={zoneName(account.timezone)} /> : null}
+        {account.timezone ? <ListRow title={t.accounts.timeZone} value={zoneName(account.timezone)} /> : null}
       </ListSection>
-      <ListSection header="What They Can Use">
-        {FEATURES.map((f) => {
-          const on = features.includes(f.key);
+      <ListSection header={t.accounts.canUse}>
+        {FEATURES.map((feature) => {
+          const on = features.includes(feature);
           return (
             <SwitchRow
-              key={f.key}
-              title={f.label}
-              subtitle={f.description}
-              icon={FEATURE_SYMBOL[f.key]}
-              iconColor={featureColor(c, f.key)}
+              key={feature}
+              title={t.features[feature].label}
+              subtitle={t.features[feature].description}
+              icon={FEATURE_SYMBOL[feature]}
+              iconColor={featureColor(c, feature)}
               value={on}
-              onValueChange={() => setFeatures(on ? features.filter((x) => x !== f.key) : [...features, f.key])}
+              onValueChange={() => setFeatures(on ? features.filter((other) => other !== feature) : [...features, feature])}
             />
           );
         })}
       </ListSection>
       <FormError error={save.error} />
       <Button
-        title="Save Changes"
+        title={t.accounts.saveChanges}
         disabled={!changed}
         loading={save.isPending}
         onPress={() => save.mutate()}
         style={styles.button}
       />
 
-      <ListSection header="Sign-In">
+      <ListSection header={t.accounts.signIn}>
         {account.device ? (
           <ListRow
-            title="Sign Out of Their Phone"
+            title={t.accounts.signOut}
             icon="log-out-outline"
             tint
             onPress={async () => {
-              if (await confirm('Sign Out This Phone?', `${account.display_name} must sign in again.`, 'Sign Out')) {
-                await act(() => signOutAccount(account.id), 'Signed out');
+              if (await confirm(t.accounts.signOutQuestion, t.accounts.signOutText(account.display_name), t.accounts.signOutConfirm)) {
+                await act(() => signOutAccount(account.id), t.accounts.signedOut);
               }
             }}
           />
         ) : null}
         <ListRow
-          title="Set a New Password"
+          title={t.accounts.newPassword}
           icon="key-outline"
           tint
           onPress={async () => {
-            if (!(await confirm('Set a New Password?', 'They will be signed out and need the new password.', 'Continue'))) return;
+            if (!(await confirm(t.accounts.newPasswordQuestion, t.accounts.newPasswordText, t.accounts.continue))) return;
             const password = randomPassword();
             if (!(await attempt(() => resetPassword(account.id, password)))) return;
             refresh();
@@ -168,45 +169,33 @@ function AccountForm({ account, query }: { account: Account; query: UseQueryResu
           }}
         />
         <SwitchRow
-          title="Account enabled"
+          title={t.accounts.enabled}
           value={account.is_active}
           onValueChange={async (active) => {
-            if (
-              !active &&
-              !(await confirm('Disable This Account?', 'They are signed out and cannot sign in until you enable it again.', 'Disable', true))
-            ) {
-              return;
-            }
-            await act(() => setAccountActive(account.id, active), active ? 'Account enabled' : 'Account disabled');
+            const { disableQuestion, disableText, disable, nowEnabled, nowDisabled } = t.accounts;
+            if (!active && !(await confirm(disableQuestion, disableText, disable, true))) return;
+            await act(() => setAccountActive(account.id, active), active ? nowEnabled : nowDisabled);
           }}
         />
       </ListSection>
 
       <QueryView query={requests}>
         {(list) => (
-          <ListSection header="Recent Requests">
-            {list.length ? list.map((r) => <RequestRow key={r.id} request={r} />) : <ListRow title="No requests yet." disabled />}
+          <ListSection header={t.accounts.recentRequests}>
+            {list.length ? list.map((r) => <RequestRow key={r.id} request={r} />) : <ListRow title={t.accounts.noRequests} disabled />}
           </ListSection>
         )}
       </QueryView>
 
-      <ListSection footer="Deletes the account and all its requests. This cannot be undone.">
+      <ListSection footer={t.accounts.deleteText}>
         <ListRow
-          title="Delete Account"
+          title={t.accounts.delete}
           destructive
           centered
           onPress={async () => {
-            if (
-              !(await confirm(
-                'Delete This Account?',
-                `${account.display_name} and all their requests are deleted. This cannot be undone.`,
-                'Delete',
-                true,
-              ))
-            ) {
-              return;
-            }
-            if (!(await attempt(() => deleteAccount(account.id), 'Account deleted'))) return;
+            const { deleteQuestion, deleteQuestionText, deleteConfirm, deleted } = t.accounts;
+            if (!(await confirm(deleteQuestion, deleteQuestionText(account.display_name), deleteConfirm, true))) return;
+            if (!(await attempt(() => deleteAccount(account.id), deleted))) return;
             refresh();
             if (navigation.isFocused()) router.back();
           }}

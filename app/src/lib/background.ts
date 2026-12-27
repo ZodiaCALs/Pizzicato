@@ -5,12 +5,14 @@ import * as TaskManager from 'expo-task-manager';
 
 import backgroundCheck from '../../modules/background-check';
 
+import { followLanguage } from './language';
 import { showNewNotifications } from './notify';
 import { reportMove } from './register-device';
 
 const CHECK_TASK = 'pizzicato-check-updates';
 
 TaskManager.defineTask(CHECK_TASK, async () => {
+  followLanguage(); // this may have been started long ago
   // A phone that has just woken up may not be quite connected yet, and the next check may be half an hour away.
   for (const pause of [5_000, 20_000, 0]) {
     try {

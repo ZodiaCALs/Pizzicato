@@ -1,4 +1,5 @@
 // Addresses and map links for the location you share.
+import { t } from '../text/index.ts';
 import type { Place } from './types.ts';
 
 export interface AddressParts {
@@ -25,7 +26,7 @@ export function formatAddress(a: AddressParts): string | null {
 
 export function placeLabel(a: AddressParts): string {
   const street = [a.street, a.streetNumber].filter(Boolean).join(' ').trim();
-  return (a.name && !/^\d+$/.test(a.name) ? a.name : '') || street || a.district || a.city || 'Current position';
+  return (a.name && !/^\d+$/.test(a.name) ? a.name : '') || street || a.district || a.city || t.setLocation.currentPosition;
 }
 
 export function hasCoordinates(p: Place): p is Place & { latitude: number; longitude: number } {
@@ -51,10 +52,10 @@ export function mapsUrl(p: Place, platform: 'android' | 'web' | string = 'androi
 }
 
 export function parseCoordinate(text: string, max: number): number | null | 'invalid' {
-  const t = text.trim().replace(',', '.');
-  if (!t) return null;
-  if (!/^-?\d{1,3}(\.\d+)?$/.test(t)) return 'invalid';
-  const n = Number(t);
+  const typed = text.trim().replace(',', '.');
+  if (!typed) return null;
+  if (!/^-?\d{1,3}(\.\d+)?$/.test(typed)) return 'invalid';
+  const n = Number(typed);
   return Math.abs(n) <= max ? n : 'invalid';
 }
 

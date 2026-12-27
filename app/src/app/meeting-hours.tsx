@@ -8,11 +8,12 @@ import { getMeetingSettings, keys, memberClocks, saveMeetingSettings, type Membe
 import { sayError } from '@/lib/attempt';
 import { AppError } from '@/lib/errors';
 import { addMinutes, dayKey, fmtTime, startOfDay } from '@/lib/format';
-import { hoursElsewhere, isAllDay, MEETING_LENGTHS, NOTICES, noticeText, WEEKDAYS } from '@/lib/meetings';
+import { hoursElsewhere, isAllDay, MEETING_LENGTHS, NOTICES, noticeText } from '@/lib/meetings';
 import { phoneZone } from '@/lib/phone-zone';
 import { useScreenQuery } from '@/lib/query';
 import type { DaysOff, HoursBlock, MeetingSettings } from '@/lib/types';
 import { sameClock, zoneName, zoneTime } from '@/lib/zones';
+import { t } from '@/text';
 import {
   CheckRow,
   DateTimeRow,
@@ -37,7 +38,7 @@ export default function MeetingHoursScreen() {
   // Starts over if the server turns out to have other values.
   if (settings.data) return <HoursForm key={JSON.stringify(settings.data)} settings={settings.data} />;
   return (
-    <Screen title="Meeting Hours" modal scroll={false}>
+    <Screen title={t.meetingHours.title} modal scroll={false}>
       <QueryView query={settings}>{() => null}</QueryView>
     </Screen>
   );
@@ -60,7 +61,7 @@ function HoursForm({ settings }: { settings: MeetingSettings }) {
   const save = useMutation({
     mutationFn: () => {
       if (hours.some((block) => !block.weekdays.length)) {
-        throw new AppError('invalid_hours', 'Choose the days for each part of your hours, or remove it.');
+        throw new AppError('invalid_hours', t.meetingHours.daysRequired);
       }
       return saveMeetingSettings({
         hours,
@@ -72,7 +73,7 @@ function HoursForm({ settings }: { settings: MeetingSettings }) {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.meetingSettings });
-      toast('Meeting hours saved');
+      toast(t.meetingHours.saved);
     },
     onError: sayError,
   });
@@ -82,11 +83,11 @@ function HoursForm({ settings }: { settings: MeetingSettings }) {
 
   return (
     <Screen
-      title="Meeting Hours"
+      title={t.meetingHours.title}
       modal
       headerRight={
         <HeaderTextButton
-          title="Save"
+          title={t.rooms.save}
           prominent
           loading={save.isPending}
           onPress={() => save.mutate(undefined, { onSuccess: () => router.back() })} // unless closed meanwhile
@@ -96,58 +97,55 @@ function HoursForm({ settings }: { settings: MeetingSettings }) {
       {hours.map((block, i) => (
         <ListSection
           key={i}
-          header={i ? undefined : 'When Members Can Meet You'}
+          header={i ? undefined : t.meetingHours.canMeet}
           footer={blockNote(block, clocks.data ?? [])}
           style={i ? styles.next : undefined}
         >
           <Weekdays value={block.weekdays} onChange={(weekdays) => setHours(change(hours, i, { weekdays }))} />
           <DateTimeRow
-            label="From"
+            label={t.meetingHours.from}
             value={atTime(block.starts)}
             onChange={(d) => setHours(change(hours, i, { starts: fmtTime(d) }))}
             timeOnly
           />
           <DateTimeRow
-            label="Until"
+            label={t.meetingHours.until}
             value={atTime(block.ends)}
             onChange={(d) => setHours(change(hours, i, { ends: fmtTime(d) }))}
             timeOnly
           />
-          <RemoveRow title="Remove These Hours" onPress={() => setHours(hours.filter((_, n) => n !== i))} />
+          <RemoveRow title={t.meetingHours.removeHours} onPress={() => setHours(hours.filter((_, n) => n !== i))} />
         </ListSection>
       ))}
       <ListSection
         style={hours.length ? styles.next : undefined}
-        header={hours.length ? undefined : 'When Members Can Meet You'}
-        footer={hours.length ? undefined : 'Without hours, members cannot book a meeting.'}
+        header={hours.length ? undefined : t.meetingHours.canMeet}
+        footer={hours.length ? undefined : t.meetingHours.noHoursText}
       >
-        <AddRow title="Add Hours" onPress={() => setHours([...hours, OFFICE_HOURS])} />
+        <AddRow title={t.meetingHours.addHours} onPress={() => setHours([...hours, OFFICE_HOURS])} />
       </ListSection>
 
-      <ListSection
-        header="Time Zone"
-        footer="Your hours stay on this clock when you travel, and when daylight saving starts or ends."
-      >
+      <ListSection header={t.meetings.timeZone} footer={t.meetingHours.timeZoneText}>
         {settings.timezone && !sameClock(settings.timezone, here) ? (
           [settings.timezone, here].map((zone) => (
             <CheckRow
               key={zone}
               title={zoneName(zone)}
-              subtitle={zone === here ? 'Where this phone is now' : 'Your hours so far'}
+              subtitle={zone === here ? t.meetingHours.zoneHere : t.meetingHours.zoneSoFar}
               checked={zone === timezone}
               multiple={false}
               onPress={() => setTimezone(zone)}
             />
           ))
         ) : (
-          <ListRow title="Your hours are in" value={zoneTime(timezone)} />
+          <ListRow title={t.meetingHours.zoneIs} value={zoneTime(timezone)} />
         )}
       </ListSection>
 
-      <ListSection header="Rules" footer="Members must ask at least this long before, so that you have time to answer.">
-        <DurationPicker label="Longest meeting" value={longest} onChange={setLongest} options={MEETING_LENGTHS} />
+      <ListSection header={t.meetingHours.rules} footer={t.meetingHours.rulesText}>
+        <DurationPicker label={t.meetingHours.longest} value={longest} onChange={setLongest} options={MEETING_LENGTHS} />
         <PickerRow
-          label="Shortest notice"
+          label={t.meetingHours.notice}
           value={notice}
           onChange={setNotice}
           options={NOTICES.map((value) => ({ value, label: noticeText(value) }))}
@@ -155,31 +153,31 @@ function HoursForm({ settings }: { settings: MeetingSettings }) {
       </ListSection>
 
       {daysOff.map((off, i) => (
-        <ListSection key={i} header={i ? undefined : 'Days Off'} style={i ? styles.next : undefined}>
+        <ListSection key={i} header={i ? undefined : t.meetingHours.daysOff} style={i ? styles.next : undefined}>
           <DateTimeRow
-            label="First day"
+            label={t.meetingHours.firstDay}
             value={atDay(off.first)}
             onChange={(d) => setDaysOff(change(daysOff, i, spanFrom(dayKey(d), off)))}
             minimumDate={startOfDay(new Date())}
             dateOnly
           />
           <DateTimeRow
-            label="Last day"
+            label={t.meetingHours.lastDay}
             value={atDay(off.last)}
             onChange={(d) => setDaysOff(change(daysOff, i, { last: dayKey(d) }))}
             minimumDate={atDay(off.first)}
             dateOnly
           />
-          <RemoveRow title="Remove These Days" onPress={() => setDaysOff(daysOff.filter((_, n) => n !== i))} />
+          <RemoveRow title={t.meetingHours.removeDaysOff} onPress={() => setDaysOff(daysOff.filter((_, n) => n !== i))} />
         </ListSection>
       ))}
       <ListSection
-        header={daysOff.length ? undefined : 'Days Off'}
-        footer="No meetings can be booked on these days. Meetings that are approved already stay."
+        header={daysOff.length ? undefined : t.meetingHours.daysOff}
+        footer={t.meetingHours.daysOffText}
         style={daysOff.length ? styles.next : undefined}
       >
         <AddRow
-          title="Add Days Off"
+          title={t.meetingHours.addDaysOff}
           onPress={() => {
             const tomorrow = dayKey(addMinutes(atDay(dayKey(new Date())), 1440));
             setDaysOff([...daysOff, { first: tomorrow, last: tomorrow }]);
@@ -196,12 +194,13 @@ const spanFrom = (first: string, { last }: DaysOff): DaysOff => ({ first, last: 
 
 // What these hours are on the clocks of members who live elsewhere.
 function blockNote(block: HoursBlock, clocks: MemberClock[]): string | undefined {
-  if (isAllDay(block)) return 'All day.';
+  const texts = t.meetingHours;
+  if (isAllDay(block)) return texts.allDay;
   const lines = clocks.map(({ minutes, names, timezone }) => {
-    const people = names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(', ');
-    return `${hoursElsewhere(block, minutes)} for ${people} (${zoneName(timezone)})`;
+    const people = names.length > 3 ? texts.people(names.slice(0, 2), names.length - 2) : texts.people(names, 0);
+    return texts.hoursFor(hoursElsewhere(block, minutes), people, zoneName(timezone));
   });
-  if (block.ends <= block.starts && block.ends !== '00:00') lines.unshift('Ends on the next day.');
+  if (block.ends <= block.starts && block.ends !== '00:00') lines.unshift(texts.endsNextDay);
   return lines.join('\n') || undefined;
 }
 
@@ -211,7 +210,7 @@ function Weekdays({ value, onChange }: { value: number[]; onChange: (weekdays: n
   return (
     <View style={styles.days}>
       <RowSeparator />
-      {WEEKDAYS.map((name, i) => {
+      {t.dates.weekdays.map((name, i) => {
         const day = i + 1;
         const on = value.includes(day);
         return (
@@ -225,7 +224,7 @@ function Weekdays({ value, onChange }: { value: number[]; onChange: (weekdays: n
             style={[styles.day, { backgroundColor: on ? c.tintFill : c.tertiaryFill }]}
           >
             <Text variant="subheadline" weight="semibold" color={on ? c.onTint : c.label} maxFontSizeMultiplier={1.2}>
-              {name.charAt(0)}
+              {t.dates.weekdayLetters[i]}
             </Text>
           </Pressable>
         );

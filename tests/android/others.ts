@@ -3,6 +3,7 @@
 //   node --experimental-strip-types tests/android/others.ts <what> [details]
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
+import { setLanguage, t, type Language } from "../../app/src/text/index.ts";
 import { accountsFunction, admin, type Device, emailFor, inHours, rpc, signIn, waitForStack } from "../e2e/helpers.ts";
 
 const passwordOf = (username: string) => `${username}-password-1`;
@@ -51,6 +52,12 @@ const things: Record<string, (...details: string[]) => Promise<unknown>> = {
       user_metadata: { display_name: "Olivia" },
     });
     if (error) throw error;
+  },
+
+  // What the app says in one of its languages, as far as it does not depend on names, times and the like.
+  async texts(language) {
+    setLanguage(language as Language);
+    return t;
   },
 
   async member(username, name) {

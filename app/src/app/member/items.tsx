@@ -7,12 +7,13 @@ import { keys, listItems } from '@/lib/api';
 import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import type { Item } from '@/lib/types';
+import { t } from '@/text';
 import { Empty, font, Icon, ListRow, ListSection, MAX_GROWTH, QueryView, Screen, Text, useColors, WEB_INPUT } from '@/ui';
 
 function matchesSearch(item: Item, search: string): boolean {
   const q = search.trim().toLowerCase();
   if (!q) return true;
-  return [item.name, item.category, item.description].some((t) => t?.toLowerCase().includes(q));
+  return [item.name, item.category, item.description].some((text) => text?.toLowerCase().includes(q));
 }
 
 export default function MemberItems() {
@@ -20,15 +21,15 @@ export default function MemberItems() {
   const [search, setSearch] = useState('');
   const items = useScreenQuery({ queryKey: keys.items, queryFn: () => listItems(false) });
   return (
-    <Screen largeTitle="Rent" tabs headerRight={<HeaderActions />} shows={[items]}>
+    <Screen largeTitle={t.tabs.rent} tabs headerRight={<HeaderActions />} shows={[items]}>
       <View style={[styles.search, { backgroundColor: c.tertiaryFill }]}>
         <Icon name="search" size={19} color={c.secondaryLabel} />
         <TextInput
           value={search}
           onChangeText={setSearch}
-          placeholder="Search items"
+          placeholder={t.items.search}
           placeholderTextColor={c.secondaryLabel}
-          accessibilityLabel="Search items"
+          accessibilityLabel={t.items.search}
           autoCorrect={false}
           returnKeyType="search"
           selectionColor={c.tint}
@@ -37,7 +38,7 @@ export default function MemberItems() {
           style={[font('body'), styles.searchInput, { color: c.label }, WEB_INPUT]}
         />
         {search ? (
-          <Pressable onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10}>
+          <Pressable onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel={t.items.clearSearch} hitSlop={10}>
             <Icon name="close-circle" size={18} color={c.tertiaryLabel} />
           </Pressable>
         ) : null}
@@ -49,8 +50,8 @@ export default function MemberItems() {
             return (
               <Empty
                 icon={list.length ? 'search-outline' : 'cube-outline'}
-                title={list.length ? 'No Results' : 'Nothing to Rent Yet'}
-                message={list.length ? `Nothing matches “${search.trim()}”.` : 'The owner has not listed any items.'}
+                title={list.length ? t.items.noResults : t.items.nothingToRent}
+                message={list.length ? t.items.noResultsText(search.trim()) : t.items.nothingToRentText}
               />
             );
           }
@@ -71,7 +72,7 @@ export default function MemberItems() {
                     </Text>
                   ) : null}
                   <Text variant="subheadline" weight="medium" color={item.available_now > 0 ? 'greenText' : 'redText'}>
-                    {item.available_now > 0 ? `${item.available_now} of ${item.quantity} available now` : 'All lent out right now'}
+                    {item.available_now > 0 ? t.items.available(item.available_now, item.quantity) : t.items.allLent}
                   </Text>
                 </ListRow>
               ))}

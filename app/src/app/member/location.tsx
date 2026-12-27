@@ -12,6 +12,7 @@ import { useScreenQuery } from '@/lib/query';
 import { useProfile } from '@/lib/session';
 import { accessNow } from '@/lib/status';
 import { useNow } from '@/lib/use-now';
+import { t } from '@/text';
 import { Button, Empty, FieldRow, FormError, ListSection, Notice, QueryView, Screen, toast } from '@/ui';
 
 export default function MemberLocation() {
@@ -27,7 +28,7 @@ export default function MemberLocation() {
     mutationFn: () => submitLocationRequest(minutes, reason),
     onSuccess: () => {
       setReason('');
-      toast('Request sent. You will be notified when the owner answers.');
+      toast(t.request.sent);
       void queryClient.invalidateQueries({ queryKey: keys.location });
       void queryClient.invalidateQueries({ queryKey: keys.requests });
     },
@@ -36,33 +37,30 @@ export default function MemberLocation() {
   const history = (requests.data ?? []).filter((r) => r.kind === 'location').slice(0, 10);
 
   return (
-    <Screen largeTitle="Location" tabs headerRight={<HeaderActions />} shows={[location, requests]}>
+    <Screen largeTitle={t.tabs.location} tabs headerRight={<HeaderActions />} shows={[location, requests]}>
       <QueryView query={location}>
         {(answer) => {
           const result = accessNow(answer, now);
           if (result.status === 'not_allowed') {
-            return <Empty icon="location-outline" title="Location Is Off" message="Location is not turned on for your account." />;
+            return <Empty icon="location-outline" title={t.location.off} message={t.location.offText} />;
           }
           if (result.status === 'no_access') {
             if (result.pending) {
               return (
                 <Notice tone="warning" icon="hourglass-outline" style={styles.notice}>
-                  Your request is waiting for the owner. You will get a notification when it is answered.
+                  {t.location.waiting}
                 </Notice>
               );
             }
             return (
               <>
-                <ListSection
-                  header="Ask to See the Owner's Location"
-                  footer="The owner chooses which place to share. You can see it for the time they allow."
-                >
-                  <DurationPicker label="For how long" value={minutes} onChange={setMinutes} />
-                  <FieldRow placeholder="Reason (optional)" value={reason} onChangeText={setReason} multiline maxLength={2000} />
+                <ListSection header={t.location.ask} footer={t.location.askText}>
+                  <DurationPicker label={t.location.forHowLong} value={minutes} onChange={setMinutes} />
+                  <FieldRow placeholder={t.location.reason} value={reason} onChangeText={setReason} multiline maxLength={2000} />
                 </ListSection>
                 <FormError error={send.error} />
                 <Button
-                  title="Send Request"
+                  title={t.request.send}
                   icon="paper-plane-outline"
                   loading={send.isPending}
                   onPress={() => send.mutate()}
@@ -75,24 +73,20 @@ export default function MemberLocation() {
             <>
               {result.access_until ? (
                 <Notice tone="success" icon="eye" style={styles.notice}>
-                  {`You can see this until ${fmtDateTime(result.access_until)} (${fmtTimeLeft(result.access_until, now)}).`}
+                  {t.location.youCanSee(fmtDateTime(result.access_until), fmtTimeLeft(result.access_until, now))}
                 </Notice>
               ) : null}
               {result.location ? (
-                <LocationCard location={result.location} header="The Owner Is At" />
+                <LocationCard location={result.location} header={t.location.ownerIsAt} />
               ) : (
-                <Empty
-                  icon="help-circle-outline"
-                  title="No Location Shared"
-                  message="You have access, but the owner has not set a location. Pull down to check again."
-                />
+                <Empty icon="help-circle-outline" title={t.location.notShared} message={t.location.notSharedText} />
               )}
             </>
           );
         }}
       </QueryView>
       {history.length ? (
-        <ListSection header="Your Location Requests">
+        <ListSection header={t.location.yourRequests}>
           {history.map((r) => (
             <RequestRow key={r.id} request={r} />
           ))}

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppIconImage } from '@/components/AppIconImage';
 import { COLORS, DESIGNS } from '@/lib/app-icons';
 import { useAppIcon } from '@/lib/use-app-icon';
+import { t } from '@/text';
 import { Icon, ListSection, MARGIN, Screen, Segmented, Text, useColors } from '@/ui';
 
 const SIZE = 78;
@@ -13,31 +14,28 @@ export default function AppIconScreen() {
   const [icon, choose] = useAppIcon();
 
   return (
-    <Screen title="App Icon">
+    <Screen title={t.appIcon.title}>
       <Segmented
         value={icon.colors}
         onChange={(colors) => choose({ ...icon, colors })}
-        options={COLORS}
+        options={COLORS.map((value) => ({ value, label: t.appIcon.colors[value] }))}
         style={styles.colors}
       />
-      <ListSection
-        footer="The home screen shows the new icon a few seconds after you leave the app. On some phones the app then disappears from there. It is still in the list of all apps, and you can drag it back."
-        style={styles.section}
-      >
-        <View style={styles.grid} accessibilityRole="radiogroup" accessibilityLabel="Design">
-          {DESIGNS.map(({ value, label }) => {
-            const chosen = value === icon.design;
+      <ListSection footer={t.appIcon.text} style={styles.section}>
+        <View style={styles.grid} accessibilityRole="radiogroup" accessibilityLabel={t.appIcon.design}>
+          {DESIGNS.map((design) => {
+            const chosen = design === icon.design;
             return (
               <Pressable
-                key={value}
-                onPress={() => choose({ ...icon, design: value })}
+                key={design}
+                onPress={() => choose({ ...icon, design })}
                 accessibilityRole="radio"
-                accessibilityLabel={label}
+                accessibilityLabel={t.appIcon.designs[design]}
                 aria-checked={chosen}
                 style={({ pressed }) => [styles.option, { opacity: pressed ? 0.6 : 1 }]}
               >
                 <View style={[styles.ring, { borderColor: chosen ? c.tint : 'transparent' }]}>
-                  <AppIconImage icon={{ ...icon, design: value }} size={SIZE} />
+                  <AppIconImage icon={{ ...icon, design }} size={SIZE} />
                   {chosen ? (
                     <View style={[styles.check, { backgroundColor: c.cell }]}>
                       <Icon name="checkmark-circle" size={26} color={c.tint} />
@@ -45,7 +43,7 @@ export default function AppIconScreen() {
                   ) : null}
                 </View>
                 <Text variant="footnote" weight={chosen ? 'semibold' : undefined} color={chosen ? c.tint : c.label} numberOfLines={1}>
-                  {label}
+                  {t.appIcon.designs[design]}
                 </Text>
               </Pressable>
             );

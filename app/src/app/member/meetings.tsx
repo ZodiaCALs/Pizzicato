@@ -11,6 +11,7 @@ import { useProfile } from '@/lib/session';
 import { requestState } from '@/lib/status';
 import { useNow } from '@/lib/use-now';
 import { clockDifference, clockHere, otherTime, zoneName } from '@/lib/zones';
+import { t } from '@/text';
 import { Button, Empty, IconTile, ListSection, QueryView, Screen, Text, useColors } from '@/ui';
 
 export default function MemberMeetings() {
@@ -26,10 +27,10 @@ export default function MemberMeetings() {
     .sort((a, b) => a.at - b.at);
 
   return (
-    <Screen largeTitle="Meetings" tabs headerRight={<HeaderActions />} shows={[times, requests]}>
+    <Screen largeTitle={t.tabs.meetings} tabs headerRight={<HeaderActions />} shows={[times, requests]}>
       <QueryView query={times}>{(answer) => <Host answer={answer} />}</QueryView>
       {open.length ? (
-        <ListSection header="Your Meetings" prominent>
+        <ListSection header={t.meetings.yours} prominent>
           {open.map(({ r }) => (
             <RequestRow key={r.id} request={r} />
           ))}
@@ -42,42 +43,39 @@ export default function MemberMeetings() {
 // Whom to meet, how their clock differs, and when there is time.
 function Host({ answer }: { answer: MeetingTimes }) {
   const c = useColors();
-  const name = answer.owner_name ?? 'the owner';
+  const owner = answer.owner_name;
   const next = answer.times.at(0);
   if (!next || !answer.timezone) {
     return (
       <Empty
         icon="calendar-outline"
-        title="No Free Times"
-        message={
-          answer.has_hours
-            ? `${answer.owner_name ?? 'The owner'} has no time for meetings in the next 60 days.`
-            : `${answer.owner_name ?? 'The owner'} has not set any times for meetings yet.`
-        }
+        title={t.meetings.noFreeTimes}
+        message={answer.has_hours ? t.meetings.noTime(owner) : t.meetings.noTimesSet(owner)}
       />
     );
   }
   const here = clockHere(next.starts_at);
   const there = otherTime(here, next.there);
+  const difference = clockDifference(here, next.there);
   return (
     <ListSection style={styles.card}>
       <View style={styles.host}>
         <IconTile name="calendar" color={c.purple} size={44} />
         <View style={styles.text}>
-          <Text variant="title3">{`Meet with ${name}`}</Text>
+          <Text variant="title3">{t.meetings.meetWith(owner)}</Text>
           <Text variant="subheadline" color="secondaryLabel">
-            {`Next free time: ${fmtDateTime(next.starts_at)}`}
+            {t.meetings.nextFree(fmtDateTime(next.starts_at))}
           </Text>
-          {there ? (
+          {there && difference ? (
             <Text variant="subheadline" color="secondaryLabel">
-              {`${there} in ${zoneName(answer.timezone)}, ${clockDifference(here, next.there)}`}
+              {t.meetings.nextFreeThere(t.zones.timeIn(there, zoneName(answer.timezone)), difference)}
             </Text>
           ) : null}
         </View>
       </View>
       <View style={styles.action}>
         <Button
-          title="Book a Meeting"
+          title={t.meetings.book}
           icon="calendar-outline"
           size="medium"
           onPress={() => openScreen('/meeting-request')}

@@ -1,6 +1,7 @@
 import { keys, unreadCount } from '@/lib/api';
 import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
+import { t } from '@/text';
 import { HeaderButtonGroup } from '@/ui';
 
 // Notifications and settings, at the top of every tab.
@@ -13,10 +14,10 @@ export function HeaderActions() {
         {
           icon: count ? 'notifications' : 'notifications-outline',
           onPress: () => openScreen('/notifications'),
-          accessibilityLabel: count ? `Notifications, ${count} unread` : 'Notifications',
+          accessibilityLabel: count ? t.notifications.unread(count) : t.notifications.title,
           badge: count,
         },
-        { icon: 'settings-outline', onPress: () => openScreen('/settings'), accessibilityLabel: 'Settings' },
+        { icon: 'settings-outline', onPress: () => openScreen('/settings'), accessibilityLabel: t.settings.title },
       ]}
     />
   );

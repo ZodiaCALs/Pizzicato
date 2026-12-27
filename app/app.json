@@ -105,7 +105,8 @@
         }
       ],
       "./plugins/withReleaseSigning",
-      "./plugins/withAppIcons"
+      "./plugins/withAppIcons",
+      "./plugins/withLanguages"
     ],
     "experiments": {
       "reactCompiler": true

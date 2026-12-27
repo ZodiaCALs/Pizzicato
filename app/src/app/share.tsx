@@ -9,6 +9,7 @@ import { attempt } from '@/lib/attempt';
 import { addMinutes, fmtAgo, fmtDateTime, nextFullHour } from '@/lib/format';
 import { useScreenQuery } from '@/lib/query';
 import { useNow } from '@/lib/use-now';
+import { t } from '@/text';
 import {
   Button,
   confirm,
@@ -23,14 +24,9 @@ import {
   useColors,
 } from '@/ui';
 
-type Ends = 'never' | '1d' | '7d' | '30d' | 'date';
-const ENDS: { value: Ends; label: string; minutes?: number }[] = [
-  { value: 'never', label: 'No end' },
-  { value: '1d', label: '1 day', minutes: 1440 },
-  { value: '7d', label: '1 week', minutes: 10080 },
-  { value: '30d', label: '30 days', minutes: 43200 },
-  { value: 'date', label: 'On a date…' },
-];
+const LENGTHS = { oneDay: 1440, oneWeek: 10080, thirtyDays: 43200 };
+type Ends = 'never' | keyof typeof LENGTHS | 'onDate';
+const ENDS: Ends[] = ['never', 'oneDay', 'oneWeek', 'thirtyDays', 'onDate'];
 
 export default function ShareScreen() {
   const c = useColors();
@@ -53,53 +49,46 @@ export default function ShareScreen() {
 
   const share = useMutation({
     mutationFn: () => {
-      const option = ENDS.find((e) => e.value === ends);
-      const expiresAt = ends === 'never' ? null : ends === 'date' ? until : addMinutes(new Date(), option?.minutes ?? 0);
+      const expiresAt = ends === 'never' ? null : ends === 'onDate' ? until : addMinutes(new Date(), LENGTHS[ends]);
       return shareWith(selected, target, expiresAt);
     },
     onSuccess: (count) => {
-      toast(`Shared with ${count} ${count === 1 ? 'person' : 'people'}. They have been notified.`);
+      toast(t.share.shared(count));
       setSelected([]);
       refresh();
     },
   });
 
   const unshare = async (id: string, who: string) => {
-    if (!(await confirm('Stop Sharing?', `${who} will no longer see it.`, 'Stop'))) return;
-    await attempt(() => revokeGrant(id), 'Stopped sharing');
+    if (!(await confirm(t.share.stopQuestion, t.share.stopText(who), t.share.stop))) return;
+    await attempt(() => revokeGrant(id), t.share.stopped);
     refresh();
   };
 
   return (
-    <Screen title={`Share ${params.name ?? ''}`.trim()}>
+    <Screen title={t.share.title(params.name ?? '')}>
       <QueryView query={grants}>
         {(list) => (
-          <ListSection
-            header="Shared With"
-            footer={
-              params.folderId
-                ? 'Sharing a folder shares everything in it, including what you add later and its subfolders.'
-                : undefined
-            }
-          >
+          <ListSection header={t.share.sharedWith} footer={params.folderId ? t.share.folderText : undefined}>
             {list.length ? (
               list.map((g) => {
-                const who = g.user?.display_name ?? 'Member';
+                const who = g.user?.display_name ?? t.share.member;
                 const expired = g.expires_at !== null && Date.parse(g.expires_at) <= now;
+                const { ended, until: untilTime, noEndDate } = t.share;
                 return (
                   <ListRow
                     key={g.id}
                     title={who}
-                    subtitle={g.expires_at ? `${expired ? 'Ended' : 'Until'} ${fmtDateTime(g.expires_at)}` : 'No end date'}
+                    subtitle={g.expires_at ? (expired ? ended : untilTime)(fmtDateTime(g.expires_at)) : noEndDate}
                     icon="person"
                     iconColor={expired ? c.gray : c.teal}
                     trailing={
                       <Button
-                        title="Stop"
+                        title={t.share.stop}
                         variant="tinted"
                         size="small"
                         destructive
-                        accessibilityLabel={`Stop sharing with ${who}`}
+                        accessibilityLabel={t.share.stopWith(who)}
                         onPress={() => void unshare(g.id, who)}
                       />
                     }
@@ -107,7 +96,7 @@ export default function ShareScreen() {
                 );
               })
             ) : (
-              <ListRow title="Not shared with anyone." disabled />
+              <ListRow title={t.share.notShared} disabled />
             )}
           </ListSection>
         )}
@@ -121,24 +110,29 @@ export default function ShareScreen() {
           );
           const offered = list.filter((m) => m.role === 'member' && !current.has(m.id));
           return (
-            <ListSection header="Add People">
+            <ListSection header={t.share.addPeople}>
               {offered.length ? (
                 <MemberRows members={offered} selected={selected} onChange={setSelected} feature="files" />
               ) : (
-                <ListRow title={list.some((m) => m.role === 'member') ? 'Everyone already has it.' : 'No accounts yet.'} disabled />
+                <ListRow title={list.some((m) => m.role === 'member') ? t.share.everyoneHasIt : t.share.noAccounts} disabled />
               )}
             </ListSection>
           );
         }}
       </QueryView>
-      <ListSection header="Access Ends">
-        <PickerRow label="Ends" value={ends} onChange={setEnds} options={ENDS} />
-        {ends === 'date' ? <DateTimeRow label="On" value={until} onChange={setUntil} minimumDate={new Date()} /> : null}
+      <ListSection header={t.share.accessEnds}>
+        <PickerRow
+          label={t.share.ends}
+          value={ends}
+          onChange={setEnds}
+          options={ENDS.map((value) => ({ value, label: t.share[value] }))}
+        />
+        {ends === 'onDate' ? <DateTimeRow label={t.share.on} value={until} onChange={setUntil} minimumDate={new Date()} /> : null}
       </ListSection>
       <FormError error={share.error} />
       <Button
-        title={selected.length > 1 ? `Share with ${selected.length} People` : 'Share'}
-        accessibilityLabel="Share"
+        title={selected.length > 1 ? t.share.shareWith(selected.length) : t.share.share}
+        accessibilityLabel={t.share.share}
         icon="person-add-outline"
         disabled={!selected.length}
         loading={share.isPending}
@@ -149,11 +143,11 @@ export default function ShareScreen() {
       {params.fileId ? (
         <QueryView query={views}>
           {(list) => (
-            <ListSection header="Opened By">
+            <ListSection header={t.share.openedBy}>
               {list.length ? (
                 list.map((v, i) => <ListRow key={i} title={v.name} value={fmtAgo(v.viewed_at, now)} icon="eye" iconColor={c.indigo} />)
               ) : (
-                <ListRow title="Nobody has opened it yet." disabled />
+                <ListRow title={t.share.nobodyOpened} disabled />
               )}
             </ListSection>
           )}

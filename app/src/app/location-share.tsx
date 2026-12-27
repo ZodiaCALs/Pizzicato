@@ -6,6 +6,7 @@ import { DurationPicker, MemberRows } from '@/components/pickers';
 import { grantLocationAccess, keys, listAccounts } from '@/lib/api';
 import { sayError } from '@/lib/attempt';
 import { useScreenQuery } from '@/lib/query';
+import { t } from '@/text';
 import { FieldRow, FormError, HeaderTextButton, ListSection, QueryView, Screen, toast } from '@/ui';
 
 // Lets members see the owner's location without asking first.
@@ -23,18 +24,18 @@ export default function LocationShareScreen() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.requests });
       void queryClient.invalidateQueries({ queryKey: keys.location });
-      toast('Location shared');
+      toast(t.shareLocation.shared);
     },
     onError: sayError,
   });
 
   return (
     <Screen
-      title="Share Location"
+      title={t.shareLocation.title}
       modal
       headerRight={
         <HeaderTextButton
-          title="Share"
+          title={t.shareLocation.share}
           prominent
           disabled={!selected.length}
           loading={grant.isPending}
@@ -44,7 +45,7 @@ export default function LocationShareScreen() {
     >
       <QueryView query={members}>
         {(list) => (
-          <ListSection header="With" footer="They are notified and can see the place you share until the time is up.">
+          <ListSection header={t.shareLocation.with} footer={t.shareLocation.withText}>
             <MemberRows
               members={list.filter((m) => m.role === 'member')}
               selected={selected}
@@ -54,11 +55,11 @@ export default function LocationShareScreen() {
           </ListSection>
         )}
       </QueryView>
-      <ListSection header="For How Long">
-        <DurationPicker label="Duration" value={minutes} onChange={setMinutes} />
+      <ListSection header={t.shareLocation.howLong}>
+        <DurationPicker label={t.shareLocation.duration} value={minutes} onChange={setMinutes} />
       </ListSection>
-      <ListSection header="Message">
-        <FieldRow placeholder="Message (optional)" value={message} onChangeText={setMessage} multiline maxLength={2000} />
+      <ListSection header={t.shareLocation.message}>
+        <FieldRow placeholder={t.shareLocation.messageField} value={message} onChangeText={setMessage} multiline maxLength={2000} />
       </ListSection>
       <FormError error={grant.error} />
     </Screen>

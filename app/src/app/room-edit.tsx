@@ -7,6 +7,7 @@ import { sayError } from '@/lib/attempt';
 import { AppError } from '@/lib/errors';
 import { fromLists, useScreenQuery } from '@/lib/query';
 import type { Room } from '@/lib/types';
+import { t } from '@/text';
 import {
   confirm,
   Empty,
@@ -38,8 +39,8 @@ function EditRoom({ id }: { id: string }) {
     return <RoomForm key={JSON.stringify([room.name, room.description, room.capacity, room.is_active])} room={room} />;
   }
   return (
-    <Screen title="Edit Room" modal scroll={false}>
-      <QueryView query={query}>{() => <Empty icon="key-outline" title="Room Not Found" />}</QueryView>
+    <Screen title={t.rooms.edit} modal scroll={false}>
+      <QueryView query={query}>{() => <Empty icon="key-outline" title={t.rooms.notFound} />}</QueryView>
     </Screen>
   );
 }
@@ -59,53 +60,53 @@ function RoomForm({ room }: { room: Room | null }) {
 
   const save = useMutation({
     mutationFn: () => {
-      if (!name.trim()) throw new AppError('name_required', 'Give the room a name.');
+      if (!name.trim()) throw new AppError('name_required', t.rooms.nameRequired);
       const cap = capacity.trim() ? parseInt(capacity, 10) : null;
       if (cap !== null && (!Number.isFinite(cap) || cap < 1)) {
-        throw new AppError('invalid_capacity', 'Capacity is a number of people, or empty.');
+        throw new AppError('invalid_capacity', t.rooms.capacityInvalid);
       }
       return saveRoom(room?.id ?? null, { name, description, capacity: cap, is_active: active });
     },
-    onSuccess: () => done(room ? 'Room saved' : 'Room added'),
+    onSuccess: () => done(room ? t.rooms.saved : t.rooms.added),
     onError: sayError,
   });
   const remove = useMutation({
     mutationFn: () => deleteRoom(room?.id ?? ''),
-    onSuccess: () => done('Room deleted'),
+    onSuccess: () => done(t.rooms.deleted),
   });
 
   return (
     <Screen
-      title={room ? 'Edit Room' : 'New Room'}
+      title={room ? t.rooms.edit : t.rooms.new}
       modal
       headerRight={
-        <HeaderTextButton title="Save" prominent loading={save.isPending} onPress={() => save.mutate(undefined, leave)} />
+        <HeaderTextButton title={t.rooms.save} prominent loading={save.isPending} onPress={() => save.mutate(undefined, leave)} />
       }
     >
-      <ListSection header="Room">
-        <FieldRow placeholder="Name" value={name} onChangeText={setName} autoCorrect={false} maxLength={80} />
-        <FieldRow placeholder="Description (optional)" value={description} onChangeText={setDescription} multiline maxLength={2000} />
+      <ListSection header={t.rooms.room}>
+        <FieldRow placeholder={t.rooms.name} value={name} onChangeText={setName} autoCorrect={false} maxLength={80} />
+        <FieldRow placeholder={t.rooms.description} value={description} onChangeText={setDescription} multiline maxLength={2000} />
       </ListSection>
-      <ListSection footer="Leave the capacity empty if there is no limit.">
+      <ListSection footer={t.rooms.capacityText}>
         <FieldRow
-          label="Capacity"
-          placeholder="People"
-          accessibilityLabel="Capacity, people (optional)"
+          label={t.rooms.capacity}
+          placeholder={t.rooms.capacityUnit}
+          accessibilityLabel={t.rooms.capacityLabel}
           value={capacity}
-          onChangeText={(t) => setCapacity(t.replace(/\D/g, ''))}
+          onChangeText={(typed) => setCapacity(typed.replace(/\D/g, ''))}
           keyboardType="number-pad"
         />
-        <SwitchRow title="Members can request it" value={active} onValueChange={setActive} />
+        <SwitchRow title={t.rooms.canRequest} value={active} onValueChange={setActive} />
       </ListSection>
       <FormError error={save.error ?? remove.error} />
       {room ? (
-        <ListSection footer="Past requests keep the room name. To keep the room but stop new requests, turn it off instead.">
+        <ListSection footer={t.rooms.deleteText}>
           <ListRow
-            title="Delete Room"
+            title={t.rooms.delete}
             destructive
             centered
             onPress={async () => {
-              if (await confirm('Delete Room?', 'This cannot be undone.', 'Delete', true)) remove.mutate(undefined, leave);
+              if (await confirm(t.rooms.deleteQuestion, t.rooms.noUndo, t.rooms.deleteConfirm, true)) remove.mutate(undefined, leave);
             }}
           />
         </ListSection>

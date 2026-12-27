@@ -22,6 +22,8 @@ What you decided:
 - No separate file host.
 - The look follows iOS and iPhone apps.
 - Members can book a time to meet you, also from another time zone.
+- The phone's own fingerprint, face or screen lock check at every start of the app.
+- Six languages: English, Spanish, Japanese, Chinese, Korean and Russian.
 
 Not included: iOS, live tracking, a push notification service, or controlling a smart lock: an
 approval only sends a notification.
@@ -91,6 +93,9 @@ system keyboard.
 - **One phone per account:** the newest sign-in wins. The server ends every other session, so the
   old phone loses access at once. It shows "signed in on another phone" at its next check: every
   minute while open, or when reopened.
+- **Lock:** the app is locked at every start, and after more than a minute away. Android asks for a
+  fingerprint or face, or else the PIN, pattern or password of the phone. A phone without a screen lock
+  has to get one first. Signing in with the password opens the app too.
 
 ## 6. The five functions
 
@@ -181,10 +186,10 @@ system keyboard.
   checks can be half an hour apart, and further when the phone saves battery.
 - Tapping a notification opens the request. Newer versions of Android bundle several of them, and
   tapping the bundle opens the app.
-- Times in notifications are on the clock of the phone that shows them. If your meeting hours are on
-  another clock, the text says which one it is.
+- Notifications are in the language of the app that shows them, with the times on that phone's clock.
+  If your meeting hours are on another clock, the text says which one it is.
 
-## 8. Screens (30)
+## 8. Screens (31)
 
 | Who | Screens |
 |---|---|
@@ -193,7 +198,7 @@ system keyboard.
 | You, forms | Room, Meeting hours, Item, Share a file or folder, Your location, Share your location, New account, Account |
 | Members, tabs | Home (shortcuts and my requests), Rooms, Meetings, Rent, Files, Location. Tabs for functions they don't have are hidden. |
 | Members, forms | Request a room, Book a meeting. They apply for an item on the item's own screen. |
-| Everyone | Sign in, Request details, Item, Folder, Notifications, Settings, App icon |
+| Everyone | Sign in, Request details, Item, Folder, Notifications, Settings, App icon, Language |
 
 ## 9. Data
 
@@ -221,6 +226,8 @@ system keyboard.
 - Each phone keeps the sign-in, the main lists, item photos it has shown and files that were opened,
   in the app's private storage. Signing out deletes all of it, and Google's phone backup leaves it
   out. Your location and saved places are never kept there.
+- The lock keeps others out of the app on a phone that is not locked itself. Android checks the
+  fingerprint or face and only gives the app its answer.
 - Decisions and sensitive actions are recorded in an audit log.
 
 ## 11. Speed and lost connections
@@ -268,12 +275,14 @@ other numbers; that test is part of phase 4.
 
 - [x] Database, security rules, server functions and reminders
 - [x] Server function for managing accounts
-- [x] Android app: 30 screens, notifications, background checks
+- [x] Android app: 31 screens, notifications, background checks
 - [x] iOS-style design kit, every screen redesigned, light and dark
 - [x] Black and gold piggy icons: the Note as the app's icon, and 12 to choose from in Settings
 - [x] Tuned for Android phones, and made to cope with lost connections (section 11)
 - [x] Meetings, with both clocks for people in different time zones
-- [x] 52 server tests, 121 app tests, type and lint checks, all passing
+- [x] Fingerprint, face or screen lock at every start
+- [x] Six languages, for the app, its notifications and the server's answers
+- [x] 52 server tests, 147 app tests, type and lint checks, all passing
 - [x] Browser run-through of every flow with two "phones", including lost connections and a paused
   server, in light and dark mode, all passing
 - [x] Setup guide (`README.md`) and the GitHub workflow that builds the APK
@@ -307,10 +316,11 @@ The times are rough estimates.
 
 **Phase 4: test on your phone (1 to 2 hours)**
 
-- [ ] Use a second phone for a test member account.
+- [ ] Sign in to the test member account, which is there already, on a second phone.
 - [ ] Try each function from request to decision to notification.
 - [ ] Check what emulators can't show:
   - how quickly it opens, how smoothly it scrolls, and how the time wheels feel under a finger
+  - whether your phone asks for your finger or your face when the app starts
   - how late notifications come while the app is closed: some phone makers save battery strictly
   - what your phone's home screen does after you change the app icon
   - GPS, indoors and outdoors
@@ -360,6 +370,7 @@ The times are rough estimates.
 - Exporting history to a spreadsheet
 - Adding an approved meeting to the phone's calendar
 - Another function; the per-person switches make that straightforward
+- Another language: one more file in `app/src/text`
 
 ## 17. Decisions needed from you
 

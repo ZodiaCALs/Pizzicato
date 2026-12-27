@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { errorMessage } from '@/lib/errors';
+import { t } from '@/text';
 
 import { Button } from './button';
 import { Icon, type IconName } from './icon';
@@ -54,9 +55,9 @@ export function ErrorView({ error, onRetry }: { error: unknown; onRetry?: () => 
   return (
     <Empty
       icon="alert-circle-outline"
-      title="Could not load this"
+      title={t.kit.couldNotLoad}
       message={errorMessage(error)}
-      action={onRetry ? <Button title="Try Again" variant="tinted" size="medium" onPress={onRetry} /> : undefined}
+      action={onRetry ? <Button title={t.kit.tryAgain} variant="tinted" size="medium" onPress={onRetry} /> : undefined}
     />
   );
 }

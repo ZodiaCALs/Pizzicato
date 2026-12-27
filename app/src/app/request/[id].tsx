@@ -23,14 +23,15 @@ import {
   roomConflicts,
 } from '@/lib/api';
 import { attempt } from '@/lib/attempt';
-import { dayPerLine, fmtDateTime, fmtMinutes, fmtRange, fmtRangeAndLength, fmtTime, minutesBetween } from '@/lib/format';
-import { findLink, findPhone, MEET_BY } from '@/lib/meetings';
+import { dayPerLine, fmtDateTime, fmtMinutes, fmtRange, fmtRangeAndLength, minutesBetween } from '@/lib/format';
+import { findLink, findPhone } from '@/lib/meetings';
 import { fromLists, useScreenQuery } from '@/lib/query';
 import { useProfile } from '@/lib/session';
-import { cancelAction, KIND_LABEL, requestElsewhere, requestState, requestTitle } from '@/lib/status';
-import type { RequestKind, RequestRow } from '@/lib/types';
+import { cancelAction, requestElsewhere, requestState, requestTitle } from '@/lib/status';
+import type { RequestRow } from '@/lib/types';
 import { useNow } from '@/lib/use-now';
 import { fmtClockRange, zoneName } from '@/lib/zones';
+import { t } from '@/text';
 import {
   Button,
   confirm,
@@ -61,9 +62,9 @@ export default function RequestScreen() {
     ...fromLists<RequestRow>(keys.requests, id),
   });
   return (
-    <Screen title={request.data ? `${KIND_LABEL[request.data.kind]} Request` : 'Request'} shows={[request]}>
+    <Screen title={request.data ? t.request.titles[request.data.kind] : t.request.title} shows={[request]}>
       <QueryView query={request}>
-        {(r) => (r ? <RequestDetails r={r} /> : <Empty icon="help-circle-outline" title="Request Not Found" />)}
+        {(r) => (r ? <RequestDetails r={r} /> : <Empty icon="help-circle-outline" title={t.request.notFound} />)}
       </QueryView>
     </Screen>
   );
@@ -99,13 +100,6 @@ function Detail({ label, value }: { label: string; value: string }) {
   );
 }
 
-const PURPOSE: Record<RequestKind, string> = {
-  room: 'Purpose',
-  meeting: 'Topic',
-  rental: 'What it is for',
-  location: 'Reason',
-};
-
 function RequestDetails({ r }: { r: RequestRow }) {
   const c = useColors();
   const profile = useProfile();
@@ -121,31 +115,31 @@ function RequestDetails({ r }: { r: RequestRow }) {
         </Text>
         {isOwner && r.requester ? (
           <Text variant="subheadline" color="secondaryLabel" align="center">
-            {`From ${r.requester.display_name} (@${r.requester.username})`}
+            {t.request.from(r.requester.display_name, r.requester.username)}
           </Text>
         ) : !isOwner && r.meeting?.there?.name ? (
           <Text variant="subheadline" color="secondaryLabel" align="center">
-            {`With ${r.meeting.there.name}`}
+            {t.request.with(r.meeting.there.name)}
           </Text>
         ) : null}
         <StatusPill label={state.label} tone={state.tone} style={styles.centered} />
       </View>
       {r.response ? (
         <Notice tone={r.status === 'rejected' ? 'danger' : 'info'} icon="chatbubble-ellipses" style={styles.notice}>
-          {`${r.status === 'rejected' ? 'Reason' : 'Message'}: ${r.response}`}
+          {r.status === 'rejected' ? t.request.reasonIs(r.response) : t.request.messageIs(r.response)}
         </Notice>
       ) : null}
-      <ListSection header="Details">
+      <ListSection header={t.request.details}>
         <KindDetails r={r} />
-        {r.purpose ? <Detail label={PURPOSE[r.kind]} value={r.purpose} /> : null}
+        {r.purpose ? <Detail label={t.request.purposes[r.kind]} value={r.purpose} /> : null}
       </ListSection>
       {r.meeting && state.active ? <MeetingLinks r={r} isOwner={isOwner} /> : null}
-      <ListSection header="History">
-        <ListRow title="Sent" value={fmtDateTime(r.created_at)} />
+      <ListSection header={t.request.history}>
+        <ListRow title={t.request.sentAt} value={fmtDateTime(r.created_at)} />
         {r.decided_at ? (
-          <ListRow title={r.status === 'rejected' ? 'Declined' : 'Approved'} value={fmtDateTime(r.decided_at)} />
+          <ListRow title={r.status === 'rejected' ? t.request.declinedAt : t.request.approvedAt} value={fmtDateTime(r.decided_at)} />
         ) : null}
-        {r.cancelled_at ? <ListRow title="Cancelled" value={fmtDateTime(r.cancelled_at)} /> : null}
+        {r.cancelled_at ? <ListRow title={t.request.cancelledAt} value={fmtDateTime(r.cancelled_at)} /> : null}
       </ListSection>
       {isOwner ? <OwnerActions r={r} /> : <MemberActions r={r} />}
     </>
@@ -153,25 +147,26 @@ function RequestDetails({ r }: { r: RequestRow }) {
 }
 
 function KindDetails({ r }: { r: RequestRow }) {
+  const texts = t.request;
   if (r.kind === 'room' && r.room) {
     const room = r.room;
     return (
       <RowGroup>
-        <ListRow title="Room" value={room.room_name} />
-        <Detail label="Asked for" value={fmtRangeAndLength(room.starts_at, room.ends_at)} />
+        <ListRow title={texts.kinds.room} value={room.room_name} />
+        <Detail label={texts.askedFor} value={fmtRangeAndLength(room.starts_at, room.ends_at)} />
         {room.unlock_from && room.unlock_until ? (
-          <Detail label="Unlocked" value={fmtRangeAndLength(room.unlock_from, room.unlock_until)} />
+          <Detail label={texts.unlockedFor} value={fmtRangeAndLength(room.unlock_from, room.unlock_until)} />
         ) : null}
         {room.visitor_names ? (
-          <Detail label="Visitors" value={`${room.visitor_count}: ${room.visitor_names}`} />
+          <Detail label={texts.visitors} value={texts.visitorNames(room.visitor_count, room.visitor_names)} />
         ) : (
-          <ListRow title="Visitors" value={String(room.visitor_count)} />
+          <ListRow title={texts.visitors} value={texts.visitorNames(room.visitor_count, null)} />
         )}
         {room.items_moved.length ? (
           <Detail
-            label="Items moved"
+            label={texts.itemsMoved}
             value={room.items_moved
-              .map((i) => `${i.quantity} × ${i.name} (${i.direction === 'in' ? 'bringing in' : 'taking out'})`)
+              .map((i) => (i.direction === 'in' ? texts.movedIn : texts.movedOut)(texts.quantity(i.quantity, i.name)))
               .join('\n')}
           />
         ) : null}
@@ -183,17 +178,17 @@ function KindDetails({ r }: { r: RequestRow }) {
     const there = requestElsewhere(r) ? meeting.there : null;
     return (
       <RowGroup>
-        <Detail label={there ? 'Your time' : 'When'} value={fmtRangeAndLength(meeting.starts_at, meeting.ends_at)} />
+        <Detail label={there ? texts.yourTime : texts.when} value={fmtRangeAndLength(meeting.starts_at, meeting.ends_at)} />
         {there ? (
           <Detail
-            label={`${there.name ? `${there.name}'s` : 'Their'} time (${zoneName(there.timezone)})`}
+            label={texts.timeOf(there.name, zoneName(there.timezone))}
             value={dayPerLine(fmtClockRange(there.starts_at, there.ends_at))}
           />
         ) : null}
         {meeting.asked_for ? (
-          <Detail label={there ? 'Asked for (your time)' : 'Asked for'} value={fmtDateTime(meeting.asked_for)} />
+          <Detail label={there ? texts.askedForYourTime : texts.askedFor} value={fmtDateTime(meeting.asked_for)} />
         ) : null}
-        {meeting.details ? <Detail label={MEET_BY[meeting.meet_by].details} value={meeting.details} /> : null}
+        {meeting.details ? <Detail label={t.meetBy[meeting.meet_by].details} value={meeting.details} /> : null}
       </RowGroup>
     );
   }
@@ -201,10 +196,10 @@ function KindDetails({ r }: { r: RequestRow }) {
     const loc = r.location;
     return (
       <RowGroup>
-        <ListRow title="Asked for" value={fmtMinutes(loc.requested_minutes)} />
+        <ListRow title={texts.askedFor} value={fmtMinutes(loc.requested_minutes)} />
         {loc.access_from && loc.access_until ? (
           <Detail
-            label={loc.revoked_at ? 'Could see the location (stopped early)' : 'Can see the location'}
+            label={loc.revoked_at ? texts.couldSee : texts.canSee}
             value={dayPerLine(fmtRange(loc.access_from, loc.access_until))}
           />
         ) : null}
@@ -215,16 +210,16 @@ function KindDetails({ r }: { r: RequestRow }) {
     const rental = r.rental;
     return (
       <RowGroup>
-        <ListRow title="Item" value={`${rental.quantity} × ${rental.item_name}`} />
-        <ListRow title="Pick up" value={fmtDateTime(rental.pickup_at)} />
-        <ListRow title="Return by" value={fmtDateTime(rental.return_at)} />
-        <ListRow title="Rental rules" value={rental.agreed_to_rules ? 'Agreed' : 'None'} />
-        {rental.picked_up_at ? <ListRow title="Picked up" value={fmtDateTime(rental.picked_up_at)} /> : null}
+        <ListRow title={texts.item} value={texts.quantity(rental.quantity, rental.item_name)} />
+        <ListRow title={texts.pickUp} value={fmtDateTime(rental.pickup_at)} />
+        <ListRow title={texts.returnBy} value={fmtDateTime(rental.return_at)} />
+        <ListRow title={texts.rules} value={rental.agreed_to_rules ? texts.rulesAgreed : texts.rulesNone} />
+        {rental.picked_up_at ? <ListRow title={texts.pickedUp} value={fmtDateTime(rental.picked_up_at)} /> : null}
         {rental.returned_at ? (
           rental.return_note ? (
-            <Detail label="Returned" value={`${fmtDateTime(rental.returned_at)}\n${rental.return_note}`} />
+            <Detail label={texts.returned} value={`${fmtDateTime(rental.returned_at)}\n${rental.return_note}`} />
           ) : (
-            <ListRow title="Returned" value={fmtDateTime(rental.returned_at)} />
+            <ListRow title={texts.returned} value={fmtDateTime(rental.returned_at)} />
           )
         ) : null}
       </RowGroup>
@@ -238,12 +233,12 @@ function MeetingLinks({ r, isOwner }: { r: RequestRow; isOwner: boolean }) {
   const { meet_by, details } = r.meeting!;
   const link = findLink(r.response) ?? findLink(details);
   const phone = isOwner && meet_by === 'phone' ? findPhone(details) : null;
-  const open = (url: string) => void Linking.openURL(url).catch(() => toast('No app on this phone can open this.'));
+  const open = (url: string) => void Linking.openURL(url).catch(() => toast(t.request.cannotOpen));
   if (!link && !phone) return null;
   return (
     <ListSection>
-      {link ? <ListRow title="Open Link" icon="videocam-outline" tint onPress={() => open(link)} /> : null}
-      {phone ? <ListRow title={`Call ${details}`} icon="call-outline" tint onPress={() => open(phone)} /> : null}
+      {link ? <ListRow title={t.request.openLink} icon="videocam-outline" tint onPress={() => open(link)} /> : null}
+      {phone && details ? <ListRow title={t.request.call(details)} icon="call-outline" tint onPress={() => open(phone)} /> : null}
     </ListSection>
   );
 }
@@ -251,11 +246,11 @@ function MeetingLinks({ r, isOwner }: { r: RequestRow; isOwner: boolean }) {
 function MemberActions({ r }: { r: RequestRow }) {
   const refresh = useRefreshAfterChange();
   const now = useNow();
-  const label = cancelAction(r, now);
+  const action = cancelAction(r, now);
   const cancel = useMutation({
     mutationFn: () => cancelRequest(r.id),
     onSuccess: () => {
-      toast('Cancelled');
+      toast(t.request.cancelledDone);
       return refresh();
     },
   });
@@ -265,19 +260,22 @@ function MemberActions({ r }: { r: RequestRow }) {
     <>
       {unlocked ? (
         <Notice tone="success" icon="lock-open" style={styles.notice}>
-          {`${unlocked.room_name} is unlocked ${fmtRange(unlocked.unlock_from ?? unlocked.starts_at, unlocked.unlock_until ?? unlocked.ends_at)}.`}
+          {t.request.isUnlocked(
+            unlocked.room_name,
+            fmtRange(unlocked.unlock_from ?? unlocked.starts_at, unlocked.unlock_until ?? unlocked.ends_at),
+          )}
         </Notice>
       ) : null}
-      {label ? (
+      {action ? (
         <>
           <ListSection>
             <ListRow
-              title={label}
+              title={action.label}
               destructive
               centered
               disabled={cancel.isPending}
               onPress={async () => {
-                if (await confirm(`${label}?`, 'The owner will see that you cancelled.', label, true, 'Go Back')) cancel.mutate();
+                if (await confirm(action.question, t.cancel.text, action.label, true, t.cancel.goBack)) cancel.mutate();
               }}
             />
           </ListSection>
@@ -302,28 +300,28 @@ function OwnerActions({ r }: { r: RequestRow }) {
   if (r.status === 'approved' && r.kind === 'rental' && r.rental && !r.rental.returned_at) {
     const pickedUp = Boolean(r.rental.picked_up_at);
     return (
-      <ListSection header="Rental">
+      <ListSection header={t.decision.rental}>
         {!pickedUp ? (
           <ListRow
-            title="Mark as Picked Up"
+            title={t.decision.markPickedUp}
             icon="hand-left-outline"
             tint
-            onPress={() => void act(() => markPickedUp(r.id), 'Marked as picked up')}
+            onPress={() => void act(() => markPickedUp(r.id), t.decision.markedPickedUp)}
           />
         ) : null}
         <ListRow
-          title="Mark as Returned"
+          title={t.decision.markReturned}
           icon="return-down-back-outline"
           tint
           onPress={async () => {
             const note = await prompt({
-              title: 'Mark as Returned',
-              message: 'You can add a note, e.g. its condition.',
-              placeholder: 'Note (optional)',
-              confirmLabel: 'Returned',
+              title: t.decision.markReturned,
+              message: t.decision.markReturnedText,
+              placeholder: t.decision.note,
+              confirmLabel: t.decision.returned,
               allowEmpty: true,
             });
-            if (note !== null) await act(() => markReturned(r.id, note), 'Marked as returned');
+            if (note !== null) await act(() => markReturned(r.id, note), t.decision.markedReturned);
           }}
         />
       </ListSection>
@@ -336,12 +334,12 @@ function OwnerActions({ r }: { r: RequestRow }) {
     return (
       <ListSection>
         <ListRow
-          title="Stop Sharing Now"
+          title={t.decision.stopSharing}
           destructive
           centered
           onPress={async () => {
-            if (await confirm('Stop Sharing Now?', 'This member will no longer see your location.', 'Stop')) {
-              await act(() => revokeLocationAccess(r.id), 'Stopped sharing');
+            if (await confirm(t.decision.stopSharingQuestion, t.decision.stopSharingText, t.decision.stop)) {
+              await act(() => revokeLocationAccess(r.id), t.decision.stoppedSharing);
             }
           }}
         />
@@ -357,21 +355,21 @@ function MeetingActions({ r }: { r: RequestRow }) {
   if (moving) return <MoveMeeting r={r} onDone={() => setMoving(false)} />;
   return (
     <ListSection>
-      <ListRow title="Change Time" icon="calendar-outline" tint onPress={() => setMoving(true)} />
+      <ListRow title={t.decision.changeTime} icon="calendar-outline" tint onPress={() => setMoving(true)} />
       <ListRow
-        title="Cancel Meeting"
+        title={t.decision.cancelMeeting}
         icon="close-circle-outline"
         destructive
         onPress={async () => {
           const reason = await prompt({
-            title: 'Cancel This Meeting?',
-            message: 'The member gets your reason as a notification.',
-            placeholder: 'Reason',
-            confirmLabel: 'Cancel It',
-            cancelLabel: 'Go Back',
+            title: t.decision.cancelMeetingQuestion,
+            message: t.decision.cancelMeetingText,
+            placeholder: t.decision.reason,
+            confirmLabel: t.decision.cancelMeetingConfirm,
+            cancelLabel: t.cancel.goBack,
           });
           if (reason === null) return;
-          await attempt(() => cancelMeeting(r.id, reason), 'Cancelled. The member has been notified.');
+          await attempt(() => cancelMeeting(r.id, reason), t.decision.cancelled);
           void refresh();
         }}
       />
@@ -393,7 +391,7 @@ function MoveMeeting({ r, onDone }: { r: RequestRow; onDone: () => void }) {
   const move = useMutation({
     mutationFn: () => approveMeetingRequest(r.id, from, minutes, message, overlaps),
     onSuccess: async () => {
-      toast('Moved. The member has been notified.');
+      toast(t.decision.moved);
       await refresh();
       onDone();
     },
@@ -403,9 +401,9 @@ function MoveMeeting({ r, onDone }: { r: RequestRow; onDone: () => void }) {
   return (
     <>
       <MeetingTime r={r} from={from} minutes={minutes} onFrom={setFrom} onMinutes={setMinutes} check={check} now={now} />
-      <ListSection header="Message">
+      <ListSection header={t.decision.message}>
         <FieldRow
-          placeholder="Message to the member (optional)"
+          placeholder={t.decision.messageToMember}
           value={message}
           onChangeText={setMessage}
           multiline
@@ -414,14 +412,14 @@ function MoveMeeting({ r, onDone }: { r: RequestRow; onDone: () => void }) {
       </ListSection>
       <FormError error={move.error} />
       <Button
-        title={overlaps ? 'Move Anyway' : 'Move Meeting'}
+        title={overlaps ? t.decision.moveAnyway : t.decision.moveMeeting}
         icon="checkmark"
         onPress={() => move.mutate()}
         loading={move.isPending}
         disabled={!moved || from.getTime() <= now}
         style={styles.button}
       />
-      <Button title="Keep the Time" variant="plain" onPress={onDone} disabled={move.isPending} />
+      <Button title={t.decision.keepTime} variant="plain" onPress={onDone} disabled={move.isPending} />
     </>
   );
 }
@@ -465,7 +463,7 @@ function DecisionPanel({ r }: { r: RequestRow }) {
       return approveRentalRequest(r.id, message, Boolean(shortage));
     },
     onSuccess: () => {
-      toast('Approved. The member has been notified.');
+      toast(t.decision.approved);
       return refresh();
     },
     onError: () => void refresh(), // shows what is in the way
@@ -473,7 +471,7 @@ function DecisionPanel({ r }: { r: RequestRow }) {
   const reject = useMutation({
     mutationFn: () => rejectRequest(r.id, reason),
     onSuccess: () => {
-      toast('Declined. The member has been notified.');
+      toast(t.decision.declined);
       return refresh();
     },
     onError: () => void refresh(),
@@ -482,13 +480,9 @@ function DecisionPanel({ r }: { r: RequestRow }) {
   const onApprove = async () => {
     if (needsForce) {
       const ok = await confirm(
-        'Approve Anyway?',
-        doubleBooked
-          ? 'This meeting overlaps other approved meetings.'
-          : overlapping.length
-            ? 'This visit overlaps other approved visits.'
-            : 'Not enough of this item is free for those dates.',
-        'Approve',
+        t.decision.approveAnywayQuestion,
+        doubleBooked ? t.decision.meetingOverlaps : overlapping.length ? t.decision.visitOverlaps : t.decision.notEnough,
+        t.decision.approve,
       );
       if (!ok) return;
     }
@@ -497,13 +491,13 @@ function DecisionPanel({ r }: { r: RequestRow }) {
 
   return (
     <>
-      <ListSection header="Your Decision" prominent />
+      <ListSection header={t.decision.title} prominent />
       <Segmented
         value={decision}
         onChange={setDecision}
         options={[
-          { value: 'approve', label: 'Approve' },
-          { value: 'reject', label: 'Decline' },
+          { value: 'approve', label: t.decision.approve },
+          { value: 'reject', label: t.decision.decline },
         ]}
         style={styles.segments}
       />
@@ -511,20 +505,20 @@ function DecisionPanel({ r }: { r: RequestRow }) {
         <>
           {r.kind === 'room' ? (
             <>
-              <ListSection header="Unlock the Room" footer="The room is unlocked for this time. You can change it.">
-                <DateTimeRow label="From" value={from} onChange={setFrom} />
-                <DateTimeRow label="Until" value={until} onChange={setUntil} minimumDate={from} />
+              <ListSection header={t.decision.unlockRoom} footer={t.decision.unlockRoomText}>
+                <DateTimeRow label={t.decision.from} value={from} onChange={setFrom} />
+                <DateTimeRow label={t.decision.until} value={until} onChange={setUntil} minimumDate={from} />
               </ListSection>
               {until <= from ? (
                 <Notice tone="danger" style={styles.notice}>
-                  The end must be after the start.
+                  {t.decision.endAfterStart}
                 </Notice>
               ) : null}
               {overlapping.length ? (
                 <Notice tone="warning" style={styles.notice}>
-                  {`Overlaps: ${overlapping
-                    .map((o) => `${o.requester_name} ${fmtRange(o.unlock_from, o.unlock_until)}`)
-                    .join('; ')}`}
+                  {t.decision.overlaps(
+                    t.dates.list(overlapping.map((o) => t.decision.booking(o.requester_name, fmtRange(o.unlock_from, o.unlock_until)))),
+                  )}
                 </Notice>
               ) : null}
             </>
@@ -542,27 +536,27 @@ function DecisionPanel({ r }: { r: RequestRow }) {
           ) : null}
           {r.kind === 'location' ? (
             <ListSection
-              header="They Can See Your Location"
-              footer={`Starting now, until about ${fmtTime(new Date(now + minutes * 60000))}.`}
+              header={t.decision.seeLocation}
+              footer={t.decision.seeLocationText(fmtDateTime(now + minutes * 60000))}
             >
-              <DurationPicker value={minutes} onChange={setMinutes} />
+              <DurationPicker label={t.decision.seeFor} value={minutes} onChange={setMinutes} />
             </ListSection>
           ) : null}
           {rental ? (
             !rental.item_id ? (
               <Notice tone="warning" style={styles.notice}>
-                This item was removed from the catalog.
+                {t.decision.itemRemoved}
               </Notice>
             ) : availability.data !== undefined ? (
               <Notice tone={shortage ? 'warning' : 'success'} style={styles.notice}>
-                {`${availability.data} free for those dates (${rental.quantity} asked).`}
+                {t.decision.itemsFree(availability.data, rental.quantity)}
               </Notice>
             ) : null
           ) : null}
-          <ListSection header="Message">
+          <ListSection header={t.decision.message}>
             <FieldRow
-              placeholder={r.kind === 'room' ? 'e.g. The key is in the box by the door.' : 'Message to the member (optional)'}
-              accessibilityLabel="Message to the member (optional)"
+              placeholder={r.kind === 'room' ? t.decision.roomMessageExample : t.decision.messageToMember}
+              accessibilityLabel={t.decision.messageToMember}
               value={message}
               onChangeText={setMessage}
               multiline
@@ -571,7 +565,7 @@ function DecisionPanel({ r }: { r: RequestRow }) {
           </ListSection>
           <FormError error={approve.error} />
           <Button
-            title={needsForce ? 'Approve Anyway' : 'Approve'}
+            title={needsForce ? t.decision.approveAnyway : t.decision.approve}
             icon="checkmark"
             onPress={() => void onApprove()}
             loading={approve.isPending}
@@ -581,10 +575,10 @@ function DecisionPanel({ r }: { r: RequestRow }) {
         </>
       ) : (
         <>
-          <ListSection header="Reason" footer="The member sees this.">
+          <ListSection header={t.decision.reason} footer={t.decision.reasonText}>
             <FieldRow
-              placeholder="Why is it declined?"
-              accessibilityLabel="Reason (the member sees this)"
+              placeholder={t.decision.reasonQuestion}
+              accessibilityLabel={t.decision.reasonLabel}
               value={reason}
               onChangeText={setReason}
               multiline
@@ -593,7 +587,7 @@ function DecisionPanel({ r }: { r: RequestRow }) {
           </ListSection>
           <FormError error={reject.error} />
           <Button
-            title="Decline"
+            title={t.decision.decline}
             icon="close"
             destructive
             onPress={() => reject.mutate()}

@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 
 import { COLORS, DEFAULT_ICON, DESIGNS, iconOf, nameOf, type AppIcon } from '../src/lib/app-icons.ts';
+import { t } from '../src/text/index.ts';
 
 const require = createRequire(import.meta.url);
 const { addAppIcons } = require('../plugins/withAppIcons.js');
@@ -11,7 +12,7 @@ const config = require('../app.json').expo;
 
 const app = new URL('../', import.meta.url);
 const res = new URL('modules/app-icon/android/src/main/res/', app);
-const all: AppIcon[] = DESIGNS.flatMap(({ value: design }) => COLORS.map(({ value: colors }) => ({ design, colors })));
+const all: AppIcon[] = DESIGNS.flatMap((design) => COLORS.map((colors) => ({ design, colors })));
 
 const LAUNCHER = 'android.intent.category.LAUNCHER';
 const filter = (action: string, category: string) => ({
@@ -41,6 +42,11 @@ describe('the list of app icons', () => {
   it('has six designs in two color versions, and the note as the default', () => {
     assert.equal(all.length, 12);
     assert.deepEqual(DEFAULT_ICON, { design: 'note', colors: 'gold_on_black' });
+  });
+
+  it('has a name for people for every design and color version', () => {
+    assert.deepEqual(DESIGNS, Object.keys(t.appIcon.designs));
+    assert.deepEqual(COLORS, Object.keys(t.appIcon.colors));
   });
 
   it('gives every icon a name of its own and finds it again by that name', () => {

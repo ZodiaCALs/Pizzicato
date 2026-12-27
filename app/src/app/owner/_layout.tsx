@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Tabs } from 'expo-router/js-tabs';
 
 import { keys, listInbox } from '@/lib/api';
+import { t } from '@/text';
 import { TabBar, tabIcon } from '@/ui';
 
 export default function OwnerTabs() {
@@ -16,13 +17,13 @@ export default function OwnerTabs() {
     <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
       <Tabs.Screen
         name="index"
-        options={{ title: 'Requests', tabBarIcon: tabIcon('file-tray-full'), tabBarBadge: count ? count : undefined }}
+        options={{ title: t.tabs.requests, tabBarIcon: tabIcon('file-tray-full'), tabBarBadge: count ? count : undefined }}
       />
-      <Tabs.Screen name="rooms" options={{ title: 'Rooms', tabBarIcon: tabIcon('key') }} />
-      <Tabs.Screen name="items" options={{ title: 'Items', tabBarIcon: tabIcon('cube') }} />
-      <Tabs.Screen name="files" options={{ title: 'Files', tabBarIcon: tabIcon('folder') }} />
-      <Tabs.Screen name="location" options={{ title: 'Location', tabBarIcon: tabIcon('location') }} />
-      <Tabs.Screen name="accounts" options={{ title: 'People', tabBarIcon: tabIcon('people') }} />
+      <Tabs.Screen name="rooms" options={{ title: t.tabs.rooms, tabBarIcon: tabIcon('key') }} />
+      <Tabs.Screen name="items" options={{ title: t.tabs.items, tabBarIcon: tabIcon('cube') }} />
+      <Tabs.Screen name="files" options={{ title: t.tabs.files, tabBarIcon: tabIcon('folder') }} />
+      <Tabs.Screen name="location" options={{ title: t.tabs.location, tabBarIcon: tabIcon('location') }} />
+      <Tabs.Screen name="accounts" options={{ title: t.tabs.people, tabBarIcon: tabIcon('people') }} />
     </Tabs>
   );
 }

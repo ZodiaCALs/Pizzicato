@@ -9,6 +9,7 @@ import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import { requestState, requestWhen } from '@/lib/status';
 import { useNow } from '@/lib/use-now';
+import { t } from '@/text';
 import { Empty, ListRow, ListSection, QueryView, Screen, Segmented, useColors } from '@/ui';
 
 export default function OwnerInbox() {
@@ -20,18 +21,18 @@ export default function OwnerInbox() {
   const now = useNow();
   const next = meetings.data?.find((r) => requestState(r, now).active);
   return (
-    <Screen largeTitle="Requests" tabs headerRight={<HeaderActions />} shows={[inbox, meetings, hours]}>
+    <Screen largeTitle={t.tabs.requests} tabs headerRight={<HeaderActions />} shows={[inbox, meetings, hours]}>
       {/* The tab bar is full, so meetings have their place here. */}
       <ListSection style={styles.meetings}>
         <ListRow
-          title="Meetings"
+          title={t.meetings.title}
           subtitle={
             next
-              ? `${requestWhen(next)} with ${next.requester?.display_name ?? 'a member'}`
+              ? t.inbox.nextMeeting(requestWhen(next) ?? '', next.requester?.display_name ?? null)
               : hours.data?.hours.length === 0
-                ? 'Set your hours, and members can book a time'
+                ? t.inbox.noHours
                 : meetings.data
-                  ? 'No upcoming meetings'
+                  ? t.inbox.noMeetings
                   : ' ' // keeps its place
           }
           icon={KIND_SYMBOL.meeting}
@@ -44,9 +45,9 @@ export default function OwnerInbox() {
         value={filter}
         onChange={setFilter}
         options={[
-          { value: 'pending', label: 'To decide' },
-          { value: 'approved', label: 'Approved' },
-          { value: 'all', label: 'All' },
+          { value: 'pending', label: t.inbox.toDecide },
+          { value: 'approved', label: t.inbox.approved },
+          { value: 'all', label: t.inbox.all },
         ]}
         style={styles.segments}
       />
@@ -61,8 +62,8 @@ export default function OwnerInbox() {
           ) : (
             <Empty
               icon="file-tray-outline"
-              title={filter === 'pending' ? 'Nothing to Decide' : 'No Requests'}
-              message={filter === 'pending' ? 'New requests from your members appear here.' : undefined}
+              title={filter === 'pending' ? t.inbox.nothingToDecide : t.inbox.noRequests}
+              message={filter === 'pending' ? t.inbox.nothingToDecideText : undefined}
             />
           )
         }
