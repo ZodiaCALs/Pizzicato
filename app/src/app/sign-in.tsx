@@ -61,6 +61,7 @@ export default function SignIn() {
               autoCorrect={false}
               autoComplete="username"
               textContentType="username"
+              keyboardType="visible-password" // the keyboard with a to z, also in Japanese, Korean and Chinese
               returnKeyType="next"
             />
             <FieldRow
@@ -69,8 +70,10 @@ export default function SignIn() {
               onChangeText={setPassword}
               secureTextEntry={!showPassword}
               autoCapitalize="none"
+              autoCorrect={false}
               autoComplete="current-password"
               textContentType="password"
+              keyboardType={showPassword ? 'visible-password' : 'default'}
               returnKeyType="go"
               onSubmitEditing={() => void submit()}
               trailing={

@@ -103,7 +103,7 @@ def lock(p):
         p.shot('after-the-settings')
 
     with step(p, 'she comes back with a PIN, and Android asks for it without a tap'):
-        if not p.in_front(timeout=3):
+        if not p.until(lambda: p.asks() or p.in_front(timeout=0), 3):
             p.launch(unlock=False)
         check(p.until(p.asks, 20), 'Android asks')
         p.shot('question')
@@ -172,13 +172,13 @@ def lock(p):
         p.sh('settings put system font_scale 1.15')
         time.sleep(3)
         p.confirm()
-        if p.api < 30:  # it does that only now, after its page for the question, and the app may ask once more
-            p.unlock()
         check(p.until(p.at_home, 20), 'the PIN opens the app')
+        time.sleep(4)
+        check(p.at_home() and not p.asks(), 'nobody asks twice')
         p.sh('settings put system font_scale 1.0')
-        time.sleep(2)
-        p.unlock()
-        check(p.until(p.at_home, 20), 'it asks again for a new window, and opens')
+        check(p.until(p.asks, 20), 'a new window later on is a new start, and Android asks')
+        p.confirm()
+        check(p.until(p.at_home, 20), 'the PIN opens it, too')
 
     with step(p, 'a fingerprint opens the app'):
         try:

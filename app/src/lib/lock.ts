@@ -37,8 +37,14 @@ function set(next: boolean): void {
   for (const listener of listeners) listener();
 }
 
-export function lock(): void {
+function lock(): void {
   set(CAN_CHECK);
+}
+
+// Android can close the app without ending it. Opening it is a new start all the same. But right after an answer,
+// only an old window closes: Android has built a new one while it asked.
+export function windowClosed(): void {
+  if (!isRecent(answeredAt, 3000)) lock();
 }
 
 export function unlock(): void {
