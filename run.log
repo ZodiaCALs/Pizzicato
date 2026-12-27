@@ -1,0 +1,53 @@
+   Android 14 (API 34), 720 x 1560 pixels
+
+######## lock
+
+== a password opens the app, also on a phone without a screen lock
+   ok: the app is open
+
+== at the next start, the app wants a screen lock, and leads to where one is set up
+   ok: it leads to the settings: com.android.settings/.password.ChooseLockGeneric
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 40, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 102, in lock
+    p.choose_pin()
+    ~~~~~~~~~~~~^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 139, in choose_pin
+    self.press(r'(.* [+•] )?PIN( [+•] .*)?|No|No thanks|Not now|Do it later|Skip|Skip anyway|Next|Continue|Confirm|OK|Done')
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 173, in press
+    raise Missing(f'no way on from this page of Android: {self.words()[:900]}')
+phone.Missing: no way on from this page of Android: Set up Face Unlock | Use your face to unlock your phone or for authentication in apps, like when you sign in to apps or approve a purchase. | Keep in mind | Glasses or lightly tinted sunglasses are OK. | Looking at the phone can unlock it even when you don’t intend to. Your phone can also be unlocked by someone who looks a lot like you, like an identical sibling, or if someone holds it up to your face. | MORE
+   On the screen: Set up Face Unlock | Use your face to unlock your phone or for authentication in apps, like when you sign in to apps or approve a purchase. | Keep in mind | Glasses or lightly tinted sunglasses are OK. | Looking at the phone can unlock it even when you don’t intend to. Your phone can also be unlocked by someone who looks a lot like you, like an identical sibling, or if someone holds it up to your face. | MORE
+
+######## languages
+
+== Kim chooses Japanese; the app starts again in it, and does not ask who it is
+   ok: nobody asks
+
+== times, places and the rest are Japanese too, in Android's own words
+
+== the app is closed, and the answer to her request comes in Japanese
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the notification has a Japanese title
+   Notification: "入室申請が承認されました" / "Studio Kが解錠される時間：12月28日(月) 18:09～20:09。Come in by the side door."
+   ok: and a Japanese date, with the words of the owner as they are
+
+== the next start is Japanese, and so is the question
+   ok: Android asks in Japanese
+
+== Android's settings know the language, and can change it
+   ok: Android knows: Locales for com.pizzicato.app for user 0 are [ja]
+
+== she goes through the other languages, and back to the one of the phone
+   ok: the app is in English again, as the phone
+
+- Android 14 (API 34), 720 x 1560 pixels
+- **FAILED: at the next start, the app wants a screen lock, and leads to where one is set up** (picture 06-FAILED): Missing: no way on from this page of Android: Set up Face Unlock | Use your face to unlock your phone or for authentication in apps, like when you sign in to apps or approve a purchase. | Keep in mind | Glasses or lightly tinted sunglasses are OK. | Looking at the phone can unlock it even when you don’t intend to. Your phone can also be unlocked by someone who looks a lot like you, like an identical sibling, or if someone holds it up to your face. | MORE
+- On the screen: Set up Face Unlock | Use your face to unlock your phone or for authentication in apps, like when you sign in to apps or approve a purchase. | Keep in mind | Glasses or lightly tinted sunglasses are OK. | Looking at the phone can unlock it even when you don’t intend to. Your phone can also be unlocked by someone who looks a lot like you, like an identical sibling, or if someone holds it up to your face. | MORE
+- The rest of lock was not tried, because it needs "at the next start, the app wants a screen lock, and leads to where one is set up"
+- **lock: 1 failed** after 158 s
+- Notification: "入室申請が承認されました" / "Studio Kが解錠される時間：12月28日(月) 18:09～20:09。Come in by the side door."
+- **languages: passed** after 62 s
