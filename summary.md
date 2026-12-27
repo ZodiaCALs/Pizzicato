@@ -1,0 +1,4 @@
+- Android 14 (API 34), 720 x 1560 pixels
+- **FAILED: Android builds the window of the app anew while it asks** (picture 12-FAILED): AssertionError: it asks again for a new window, and opens
+- On the screen: Pizzicato Is Locked | Confirm that it is you with your fingerprint, your face or this phone's screen lock. | Unlock | Sign Out
+- **lock: 1 failed** after 339 s
