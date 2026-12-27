@@ -1,0 +1,4 @@
+- Android 10 (API 29), 720 x 1560 pixels
+- Checks on the list of Android after the update: 1
+- Notification: "Room request approved" / "Studio V is unlocked Mon 28 Dec, 09:07–11:07. Come in by the side door."
+- **update: passed** after 60 s
