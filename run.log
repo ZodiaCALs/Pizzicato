@@ -1,0 +1,60 @@
+   Android 15 (API 35), 720 x 1560 pixels
+
+######## lock
+
+== a password opens the app, also on a phone without a screen lock
+   ok: the app is open
+
+== at the next start, the app wants a screen lock, and leads to where one is set up
+   ok: it leads to the settings: com.android.settings/.password.ChooseLockGeneric
+
+== she comes back with a PIN, and Android asks for it without a tap
+   ok: Android asks
+   ok: the PIN opens the app
+
+== she does not answer: the app stays locked, and does not ask again by itself
+   ok: Android asks at the start
+   ok: there is no other question
+   ok: nothing else can be reached
+   ok: the button asks again
+   ok: a wrong PIN opens nothing
+   ok: the right one does
+
+== away for a moment, the app stays open; for more than a minute, it is locked again
+   ok: nobody asks after 15 seconds
+   ok: Android asks after 65 seconds
+   ok: Back leaves the app
+   ok: and Android asks when she comes back
+   ok: the app is where she left it
+
+== she leaves while Android asks, and comes back
+   ok: Android asks
+   ok: it asks again
+   ok: the PIN opens the app
+
+== Android builds the window of the app anew while it asks
+   ok: Android asks
+   ok: the PIN opens the app
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 40, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 181, in lock
+    check(p.until(p.at_home, 20), 'it asks again for a new window, and opens')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 61, in check
+    raise AssertionError(what)
+AssertionError: it asks again for a new window, and opens
+   On the screen: Pizzicato Is Locked | Confirm that it is you with your fingerprint, your face or this phone's screen lock. | Unlock | Sign Out
+
+== a fingerprint opens the app
+   ok: Android asks
+   ok: the finger of somebody else does nothing
+   ok: her finger opens the app
+
+== she signs out while the app is locked
+   ok: Android asks
+
+- Android 15 (API 35), 720 x 1560 pixels
+- **FAILED: Android builds the window of the app anew while it asks** (picture 12-FAILED): AssertionError: it asks again for a new window, and opens
+- On the screen: Pizzicato Is Locked | Confirm that it is you with your fingerprint, your face or this phone's screen lock. | Unlock | Sign Out
+- **lock: 1 failed** after 366 s
