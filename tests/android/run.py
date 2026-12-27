@@ -222,8 +222,26 @@ def languages(p):
     others('member', 'kim', 'Kim')
     others('room', 'Studio K')
     others('asks', 'kim', 'Studio K', 'Recording')
-    with step(p, 'Kim chooses Japanese; the app starts again in it, and does not ask who it is', needed=True):
+    with step(p, 'Kim tries Spanish before she signs in; the app starts again, and Android clears away what it had before'):
         p.time_zone('Asia/Tokyo')
+        p.launch()
+        p.see('Sign in with the account you were given.', 60)
+        p.tap('Language')
+        p.tap('Español')
+        es = speaks(p, 'es')
+        p.see(es['signIn']['intro'], 45)
+        p.fill(es['signIn']['username'], 'kim')
+        p.fill(es['signIn']['password'], 'kim-password-1')
+        p.clean_up()
+        p.tap(es['signIn']['showPassword'], scroll=False)
+        p.see('kim-password-1')
+        p.shot('spanish')
+        p.tap(es['language']['title'])
+        p.tap(es['language']['likePhone'])
+        speaks(p, 'en')
+        p.see('Sign in with the account you were given.', 45)
+
+    with step(p, 'Kim chooses Japanese; the app starts again in it, and does not ask who it is', needed=True):
         p.launch()
         p.sign_in('kim')
         p.answer('Allow')

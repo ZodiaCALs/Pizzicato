@@ -563,6 +563,12 @@ class Phone:
         if not self.until(ended, 20):
             raise Missing('the app keeps running in the background')
 
+    def clean_up(self):
+        """Has Android clear away everything that the app no longer uses, as it does now and then."""
+        for _ in range(2):  # some of it only goes the second time
+            self.sh(f'su 0 kill -10 {self.running()}')
+            time.sleep(1.5)
+
     def cards(self):
         """How often the app is among the recent apps."""
         return int(self.sh(f"dumpsys activity recents | grep -c 'Recent #.*{APP}'") or 0)

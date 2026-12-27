@@ -100,7 +100,8 @@
             "enableShrinkResourcesInReleaseBuilds": true,
             "useLegacyPackaging": true,
             "gifEnabled": false,
-            "webpEnabled": false
+            "webpEnabled": false,
+            "extraProguardRules": "# When the app starts again by itself, its text fields have the same numbers as before. React Native drops the text of a\n# number once Android clears away the old field, and crashes when it measures the new one. This keeps the text.\n-assumenosideeffects class com.facebook.react.views.text.TextLayoutManager { void deleteCachedSpannableForTag(int); }"
           }
         }
       ],
