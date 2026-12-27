@@ -1,0 +1,87 @@
+   Android 12 (API 31), 720 x 1560 pixels
+
+######## lock
+
+== a password opens the app, also on a phone without a screen lock
+   ok: the app is open
+
+== at the next start, the app wants a screen lock, and leads to where one is set up
+   ok: it leads to the settings: com.android.settings/.password.ChooseLockGeneric
+screencap error: cannot identify image file <_io.BytesIO object at 0x7f67cbc83920>
+
+== she comes back with a PIN, and Android asks for it without a tap
+   ok: Android asks
+screencap error: cannot identify image file <_io.BytesIO object at 0x7f67cc0ef790>
+   ok: the PIN opens the app
+
+== she does not answer: the app stays locked, and does not ask again by itself
+   ok: Android asks at the start
+   ok: there is no other question
+   ok: nothing else can be reached
+   ok: the button asks again
+screencap error: cannot identify image file <_io.BytesIO object at 0x7f67cbfadf30>
+   ok: a wrong PIN opens nothing
+   ok: the right one does
+
+== away for a moment, the app stays open; for more than a minute, it is locked again
+   ok: nobody asks after 15 seconds
+   ok: Android asks after 65 seconds
+   ok: Back leaves the app
+   ok: and Android asks when she comes back
+   ok: the app is where she left it
+
+== she leaves while Android asks, and comes back
+   ok: Android asks
+   ok: it asks again
+   ok: the PIN opens the app
+
+== Android builds the window of the app anew while it asks
+   ok: Android asks
+   ok: the PIN opens the app
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 40, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 181, in lock
+    check(p.until(p.at_home, 20), 'it asks again for a new window, and opens')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 61, in check
+    raise AssertionError(what)
+AssertionError: it asks again for a new window, and opens
+   On the screen: Pizzicato Is Locked | Confirm that it is you with your fingerprint, your face or this phone's screen lock. | Unlock | Sign Out
+
+== a fingerprint opens the app
+   ok: Android asks
+screencap error: cannot identify image file <_io.BytesIO object at 0x7f67caaa7a10>
+   ok: the finger of somebody else does nothing
+   ok: her finger opens the app
+
+== she signs out while the app is locked
+   ok: Android asks
+
+######## languages
+
+== Kim chooses Japanese; the app starts again in it, and does not ask who it is
+   ok: nobody asks
+
+== times, places and the rest are Japanese too, in Android's own words
+
+== the app is closed, and the answer to her request comes in Japanese
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the notification has a Japanese title
+   Notification: "入室申請が承認されました" / "Studio Kが解錠される時間：12月28日(月) 18:12～20:12。Come in by the side door."
+   ok: and a Japanese date, with the words of the owner as they are
+
+== the next start is Japanese, and so is the question
+   ok: Android asks in Japanese
+screencap error: cannot identify image file <_io.BytesIO object at 0x7f67cae67830>
+
+== she goes through the other languages, and back to the one of the phone
+   ok: the app is in English again, as the phone
+
+- Android 12 (API 31), 720 x 1560 pixels
+- **FAILED: Android builds the window of the app anew while it asks** (picture 09-FAILED): AssertionError: it asks again for a new window, and opens
+- On the screen: Pizzicato Is Locked | Confirm that it is you with your fingerprint, your face or this phone's screen lock. | Unlock | Sign Out
+- **lock: 1 failed** after 330 s
+- Notification: "入室申請が承認されました" / "Studio Kが解錠される時間：12月28日(月) 18:12～20:12。Come in by the side door."
+- **languages: passed** after 57 s
