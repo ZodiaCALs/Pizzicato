@@ -2,12 +2,14 @@
 //
 // Only the owner, on the owner's registered device, may call this function.
 // Actions (POST JSON):
-//   { "action": "create", "username", "password", "display_name", "features": [...] }
+//   { "action": "create", "username", "password", "display_name", "features": [...], "needs_lock" }
+//   { "action": "change_username", "user_id", "username" }   also for the owner's own account
 //   { "action": "reset_password", "user_id", "password" }
 //   { "action": "delete", "user_id" }
 //
-// Everything else (rename, features, enable/disable, sign out) is done with the
-// database functions owner_update_account, owner_set_active, owner_sign_out_user.
+// Everything else (name, features, lock, enable/disable, sign out) is done with the database functions
+// owner_update_account, owner_set_lock, owner_set_active and owner_sign_out_user. The owner's own
+// password is changed by the app, with the current one.
 //
 // Uses plain fetch, no npm packages, so it deploys as a single file.
 
@@ -96,12 +98,34 @@ function requireString(value: unknown, code: string, message: string): string {
   return value;
 }
 
+function checkUsername(value: unknown): string {
+  const username = requireString(value, "invalid_username", "Enter a username.").trim().toLowerCase();
+  if (!USERNAME_PATTERN.test(username)) {
+    throw new HttpError(
+      400,
+      "invalid_username",
+      "Usernames are 3-32 characters: a-z, 0-9, dot, dash or underscore, starting with a letter or digit.",
+    );
+  }
+  return username;
+}
+
 function checkPassword(value: unknown): string {
   const password = requireString(value, "invalid_password", "Enter a password.");
   if (password.length < 8 || password.length > 72) {
     throw new HttpError(400, "invalid_password", "Passwords are 8-72 characters.");
   }
   return password;
+}
+
+// Why the sign-in service did not take a username.
+function usernameError(answer: { status: number; data: any }, message: string): HttpError {
+  const reason = String(answer.data?.msg ?? answer.data?.message ?? "");
+  // For a new account it says that the address is there already. For a change it passes on the database's error.
+  if ((answer.status === 422 && /already|exists|registered/i.test(reason)) || answer.data?.code === "23505") {
+    return new HttpError(409, "username_taken", "This username is already used.");
+  }
+  return new HttpError(400, "not_accepted", reason || message);
 }
 
 async function getMember(userId: string) {
@@ -155,16 +179,7 @@ async function handle(request: Request): Promise<Response> {
 
   switch (body?.action) {
     case "create": {
-      const username = requireString(body.username, "invalid_username", "Enter a username.")
-        .trim()
-        .toLowerCase();
-      if (!USERNAME_PATTERN.test(username)) {
-        throw new HttpError(
-          400,
-          "invalid_username",
-          "Usernames are 3-32 characters: a-z, 0-9, dot, dash or underscore, starting with a letter or digit.",
-        );
-      }
+      const username = checkUsername(body.username);
       const password = checkPassword(body.password);
       const displayName = (typeof body.display_name === "string" && body.display_name.trim()) || username;
       if (displayName.length > 80) throw new HttpError(400, "invalid_name", "Names are 1-80 characters.");
@@ -178,21 +193,32 @@ async function handle(request: Request): Promise<Response> {
         email_confirm: true,
         user_metadata: { display_name: displayName },
       });
-      if (created.status >= 300) {
-        const message = String(created.data?.msg ?? created.data?.message ?? "");
-        if (created.status === 422 && /already|exists|registered/i.test(message)) {
-          throw new HttpError(409, "username_taken", "This username is already used.");
-        }
-        throw new HttpError(400, "create_failed", message || "The account could not be created.");
-      }
+      if (created.status >= 300) throw usernameError(created, "The account could not be created.");
       const userId: string = created.data.id;
       await ownerRpc(token, "owner_update_account", {
         p_user_id: userId,
         p_display_name: displayName,
         p_features: features,
       });
+      if (body.needs_lock === false) {
+        await ownerRpc(token, "owner_set_lock", { p_user_id: userId, p_needs_lock: false });
+      }
       await audit(ownerId, "account.create", userId, { username, features });
       return reply(200, { user_id: userId, username });
+    }
+
+    case "change_username": {
+      const userId = requireString(body.user_id, "invalid_user", "Choose an account.");
+      const username = checkUsername(body.username);
+      if (userId !== ownerId) await getMember(userId);
+      // The profile follows (see handle_changed_auth_email in the database). Nobody is signed out.
+      const updated = await authAdmin(`/users/${encodeURIComponent(userId)}`, "PUT", {
+        email: `${username}@${LOGIN_DOMAIN}`,
+        email_confirm: true,
+      });
+      if (updated.status >= 300) throw usernameError(updated, "The username could not be changed.");
+      await audit(ownerId, "account.change_username", userId, { username });
+      return reply(200, { username });
     }
 
     case "reset_password": {

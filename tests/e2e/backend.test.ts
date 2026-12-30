@@ -190,6 +190,62 @@ describe("accounts and devices", () => {
     assert.deepEqual(data, { display_name: "Bob B.", features: ["rooms"] });
   });
 
+  it("changes usernames, also the owner's own, without signing anybody out", async () => {
+    const change = (device: Device, user_id: string, username: string) =>
+      accountsFunction(device, { action: "change_username", user_id, username });
+
+    const renamed = await change(owner, bobId, " Robert ");
+    assert.deepEqual([renamed.status, renamed.body], [200, { username: "robert" }]);
+    assert.equal((await rpc(bob, "whoami")).profile.username, "robert");
+    await assert.rejects(signIn(BOB.username, BOB.password, false));
+    await signIn("robert", BOB.password, false);
+
+    assert.equal((await change(owner, bobId, ALICE.username)).body.error, "username_taken");
+    assert.equal((await change(owner, bobId, "no spaces")).body.error, "invalid_username");
+    assert.equal((await change(alice, aliceId, "queen")).status, 403);
+
+    assert.equal((await change(owner, owner.userId, "boss")).status, 200);
+    assert.equal((await rpc(owner, "whoami")).profile.username, "boss");
+    await signIn("boss", OWNER.password, false);
+
+    assert.equal((await change(owner, owner.userId, OWNER.username)).status, 200);
+    assert.equal((await change(owner, bobId, BOB.username)).status, 200);
+  });
+
+  it("changes the owner's own password with the current one", async () => {
+    // As the app does it: the current password makes a new sign-in for this phone, and that one changes it.
+    await new Promise((r) => setTimeout(r, 1100));
+    const phone = await signIn(OWNER.username, OWNER.password);
+    const { error } = await phone.client.auth.updateUser({ password: "owner-password-2" });
+    assert.equal(error, null);
+    assert.equal((await rpc(phone, "whoami")).status, "ok");
+    await assert.rejects(signIn(OWNER.username, OWNER.password, false));
+    OWNER.password = "owner-password-2";
+    owner = phone;
+  });
+
+  it("locks the app for every account, unless the owner turns that off", async () => {
+    const isLocked = async (device: Device) => (await rpc(device, "whoami")).profile.needs_lock;
+    const setLock = (user: string, on: boolean) => rpc(owner, "owner_set_lock", { p_user_id: user, p_needs_lock: on });
+    assert.deepEqual([await isLocked(owner), await isLocked(alice)], [true, true]);
+    await setLock(aliceId, false);
+    await setLock(owner.userId, false);
+    assert.deepEqual([await isLocked(owner), await isLocked(alice)], [false, false]);
+    assert.equal(await rpcError(alice, "owner_set_lock", { p_user_id: aliceId, p_needs_lock: true }), "not_allowed");
+    await setLock(aliceId, true);
+    await setLock(owner.userId, true);
+
+    const carl = { username: "carl", password: "carl-password-1", needs_lock: false };
+    const created = await accountsFunction(owner, { action: "create", ...carl });
+    const { data } = await admin.from("profiles").select("needs_lock").eq("id", created.body.user_id).single();
+    assert.deepEqual(data, { needs_lock: false });
+    assert.equal((await accountsFunction(owner, { action: "delete", user_id: created.body.user_id })).status, 200);
+  });
+
+  it("tells members the owner's name", async () => {
+    assert.equal((await rpc(alice, "whoami")).profile.owner_name, "Olivia Owner");
+  });
+
   it("shows anonymous visitors nothing", async () => {
     const anon = anonClient();
     const { data } = await anon.from("rooms").select("*");
@@ -415,6 +471,139 @@ describe("location", () => {
       await rpcError(owner, "grant_location_access", { p_user_id: bobId, p_minutes: 15 }),
       "member_lacks_feature",
     );
+  });
+});
+
+describe("location in the other direction", () => {
+  const PLACE = { p_label: "Curry Center", p_address: "346 Huntington Ave", p_latitude: 42.3391, p_longitude: -71.0875 };
+  const share = (more: Record<string, unknown> = {}) => ({ ...PLACE, p_minutes: 60, ...more });
+  const newest = async (device: Device) => {
+    const { data } = await device.client
+      .from("notifications")
+      .select("title, body, request_id, page")
+      .order("created_at", { ascending: false })
+      .limit(1);
+    return data![0];
+  };
+  const seenByOwner = async () => (await owner.client.from("member_locations").select("user_id, label, note")).data;
+
+  it("is only for members with the Location function", async () => {
+    assert.equal(await rpcError(bob, "share_my_location", share()), "not_allowed");
+    assert.equal(await rpcError(owner, "share_my_location", share()), "not_allowed");
+    assert.equal(await rpcError(bob, "save_place", { p_label: "Home" }), "not_allowed");
+    assert.equal(await rpcError(owner, "ask_for_location", { p_user_ids: [bobId] }), "member_lacks_feature");
+  });
+
+  it("checks the place and the time", async () => {
+    assert.equal(await rpcError(alice, "share_my_location", share({ p_label: " " })), "label_required");
+    assert.equal(await rpcError(alice, "share_my_location", share({ p_longitude: null })), "invalid_coordinates");
+    assert.equal(await rpcError(alice, "share_my_location", share({ p_minutes: 1 })), "invalid_duration");
+    assert.equal(await rpcError(alice, "share_my_location", share({ p_note: "n".repeat(501) })), "text_too_long");
+    assert.deepEqual(await seenByOwner(), []);
+  });
+
+  it("shows the owner the place that a member shares, until the time is up", async () => {
+    await rpc(alice, "share_my_location", share({ p_note: "Second floor" }));
+    assert.deepEqual(await seenByOwner(), [{ user_id: aliceId, label: "Curry Center", note: "Second floor" }]);
+    // The news stays longer than the place, so it does not name the place.
+    const news = await newest(owner);
+    assert.deepEqual([news.title, news.request_id, news.page], ["Location shared with you", null, "location"]);
+    assert.match(news.body!, /^Alice shares a location with you\. You can see it until \{time \d+\}\.$/);
+    const { data: others } = await bob.client.from("member_locations").select("user_id");
+    assert.deepEqual(others, []);
+
+    // A new place takes the place of the one before.
+    await rpc(alice, "share_my_location", share({ p_label: "Snell Library" }));
+    assert.deepEqual(await seenByOwner(), [{ user_id: aliceId, label: "Snell Library", note: null }]);
+
+    await admin.from("member_locations").update({ access_until: inHours(-0.1) }).eq("user_id", aliceId);
+    assert.deepEqual(await seenByOwner(), []);
+    await rpc(alice, "share_my_location", share());
+    await rpc(alice, "stop_my_location");
+    const { data: left } = await admin.from("member_locations").select("user_id");
+    assert.deepEqual(left, []);
+  });
+
+  it("lets the owner ask, and the member share or decline", async () => {
+    const waiting = async (device: Device) => (await device.client.from("location_asks").select("user_id, message")).data;
+    const ask = () => rpc(owner, "ask_for_location", { p_user_ids: [aliceId], p_message: "I can pick you up." });
+
+    await ask();
+    assert.deepEqual(await waiting(alice), [{ user_id: aliceId, message: "I can pick you up." }]);
+    assert.deepEqual(await waiting(bob), []);
+    const question = await newest(alice);
+    assert.deepEqual([question.title, question.page], ["Where are you?", "location"]);
+    assert.equal(question.body, "Olivia Owner asks for your location. I can pick you up.");
+    await rpc(alice, "share_my_location", share());
+    assert.deepEqual(await waiting(owner), []);
+    await rpc(alice, "stop_my_location");
+
+    // Saying no also ends a place that she shared before.
+    await rpc(alice, "share_my_location", share());
+    await ask();
+    assert.equal((await seenByOwner())!.length, 1);
+    await rpc(alice, "decline_location_ask", { p_reason: "I am in a meeting." });
+    assert.deepEqual(await seenByOwner(), []);
+    assert.deepEqual(await waiting(owner), []);
+    const answer = await newest(owner);
+    assert.equal(answer.title, "Location not shared");
+    assert.equal(answer.body, "Alice does not share a location with you now. I am in a meeting.");
+    assert.equal(await rpcError(alice, "decline_location_ask"), "not_pending");
+
+    await ask();
+    await rpc(owner, "cancel_location_ask", { p_user_id: aliceId });
+    assert.deepEqual(await waiting(alice), []);
+    assert.equal(await rpcError(alice, "ask_for_location", { p_user_ids: [aliceId] }), "not_allowed");
+  });
+
+  it("forgets the place and the question when the owner turns the function or the account off", async () => {
+    const left = async () => {
+      const { data: places } = await admin.from("member_locations").select("user_id");
+      const { data: asks } = await admin.from("location_asks").select("user_id");
+      return [places!.length, asks!.length];
+    };
+    const shareAndAsk = async () => {
+      await rpc(alice, "share_my_location", share());
+      await rpc(owner, "ask_for_location", { p_user_ids: [aliceId] });
+      assert.deepEqual(await left(), [1, 1]);
+    };
+    const { data: profile } = await admin.from("profiles").select("features").eq("id", aliceId).single();
+    const features = profile!.features as string[];
+    const setFeatures = (list: string[]) => rpc(owner, "owner_update_account", { p_user_id: aliceId, p_features: list });
+
+    await shareAndAsk();
+    await setFeatures(features.filter((f) => f !== "location"));
+    assert.deepEqual(await left(), [0, 0]);
+    await setFeatures(features);
+
+    await shareAndAsk();
+    await admin.from("profiles").update({ is_active: false }).eq("id", aliceId);
+    assert.deepEqual(await left(), [0, 0]);
+    await admin.from("profiles").update({ is_active: true }).eq("id", aliceId);
+
+    // Another change of the account does not touch them.
+    await shareAndAsk();
+    await rpc(owner, "owner_update_account", { p_user_id: aliceId, p_display_name: "Alice" });
+    assert.deepEqual(await left(), [1, 1]);
+    await rpc(alice, "stop_my_location");
+    await rpc(owner, "cancel_location_ask", { p_user_id: aliceId });
+    assert.deepEqual(await left(), [0, 0]);
+  });
+
+  it("keeps the saved places of everybody apart", async () => {
+    const labels = async (device: Device) => (await device.client.from("saved_places").select("label")).data!.map((p) => p.label);
+    const id = await rpc(alice, "save_place", { p_label: "Dorm", p_latitude: 42.34, p_longitude: -71.09 });
+    // Version 1.0.0 of the app writes the owner's places without the function.
+    const { error } = await owner.client.from("saved_places").insert({ label: "Studio", address: null });
+    assert.equal(error, null);
+    assert.deepEqual([await labels(alice), await labels(owner), await labels(bob)], [["Dorm"], ["Studio"], []]);
+
+    const { error: refused } = await alice.client.from("saved_places").insert({ label: "Directly" });
+    assert.equal(refused?.code, "42501");
+    await rpc(owner, "delete_place", { p_id: id }); // not the owner's
+    assert.deepEqual(await labels(alice), ["Dorm"]);
+    await rpc(alice, "delete_place", { p_id: id });
+    assert.deepEqual(await labels(alice), []);
   });
 });
 
@@ -1035,6 +1224,63 @@ describe("meetings", () => {
     assert.equal((data as any).there.timezone, NEW_YORK);
     assert.deepEqual((await alice.client.from("profiles").select("timezone").eq("role", "owner")).data, []);
     await rpc(owner, "register_device", { p_device_id: owner.deviceId, p_timezone: NEW_YORK });
+  });
+});
+
+describe("messages", () => {
+  const TEXT = "The studio stays closed on Friday.\n\nPlease take your things home.";
+  let messageId: string;
+  const received = async (device: Device) =>
+    (await device.client.from("message_recipients").select("message_id, confirmed_at, message:messages(body)")).data!;
+
+  it("sends a text to the chosen members, and only to them", async () => {
+    assert.equal(await rpcError(alice, "send_message", { p_user_ids: [bobId], p_body: "Hi" }), "not_allowed");
+    assert.equal(await rpcError(owner, "send_message", { p_user_ids: [], p_body: "Hi" }), "no_members");
+    assert.equal(await rpcError(owner, "send_message", { p_user_ids: [aliceId], p_body: " \n " }), "message_required");
+    assert.equal(await rpcError(owner, "send_message", { p_user_ids: [aliceId], p_body: "x".repeat(4001) }), "text_too_long");
+    assert.equal(await rpcError(owner, "send_message", { p_user_ids: [owner.userId], p_body: "Hi" }), "account_not_found");
+
+    messageId = await rpc(owner, "send_message", { p_user_ids: [aliceId, aliceId], p_body: `  ${TEXT}\n` });
+    assert.deepEqual(await received(alice), [{ message_id: messageId, confirmed_at: null, message: { body: TEXT } }]);
+    assert.deepEqual(await received(bob), []);
+    const { data: hidden } = await bob.client.from("messages").select("id");
+    assert.deepEqual(hidden, []);
+    const { data: news } = await alice.client.from("notifications").select("title, body, read_at").eq("message_id", messageId);
+    assert.deepEqual(news, [{ title: "New message", body: TEXT, read_at: null }]);
+  });
+
+  it("knows who has confirmed", async () => {
+    await rpc(bob, "confirm_message", { p_message_id: messageId }); // not sent to Bob
+    assert.equal((await received(owner))[0].confirmed_at, null);
+
+    await rpc(alice, "confirm_message", { p_message_id: messageId });
+    const [{ confirmed_at }] = await received(owner);
+    assert.ok(Math.abs(Date.now() - Date.parse(confirmed_at)) < 60_000);
+    const { data: unread } = await alice.client.from("notifications").select("id").eq("message_id", messageId).is("read_at", null);
+    assert.deepEqual(unread, []);
+
+    await rpc(alice, "confirm_message", { p_message_id: messageId }); // again, for example after a lost connection
+    assert.equal((await received(owner))[0].confirmed_at, confirmed_at);
+  });
+
+  it("goes away everywhere when the owner deletes it", async () => {
+    const id = await rpc(owner, "send_message", { p_user_ids: [aliceId, bobId], p_body: "A mistake" });
+    assert.equal(await rpcError(alice, "delete_message", { p_message_id: id }), "not_allowed");
+    await rpc(owner, "delete_message", { p_message_id: id });
+    assert.deepEqual(await received(bob), []);
+    const { data: news } = await admin.from("notifications").select("id").eq("message_id", id);
+    assert.deepEqual(news, []);
+    await rpc(alice, "confirm_message", { p_message_id: id }); // still on the screen when it was deleted
+    assert.equal(await rpcError(owner, "delete_message", { p_message_id: id }), "not_found");
+  });
+
+  it("is not for accounts that are disabled", async () => {
+    await rpc(owner, "owner_set_active", { p_user_id: bobId, p_active: false });
+    assert.equal(await rpcError(owner, "send_message", { p_user_ids: [aliceId, bobId], p_body: "Hi" }), "account_not_found");
+    assert.deepEqual(await received(bob), []);
+    await rpc(owner, "owner_set_active", { p_user_id: bobId, p_active: true });
+    await new Promise((r) => setTimeout(r, 1100));
+    bob = await signIn(BOB.username, BOB.password);
   });
 });
 
