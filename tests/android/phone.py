@@ -335,7 +335,7 @@ class Phone:
 
     def find(self, match, what, timeout=15, last=False, package=APP, scroll=True):
         """The first (or last) match that a person could tap, scrolling to it if needed."""
-        end, looks, down, before, banner_since = time.time() + timeout, 0, True, None, None
+        end, looks, scrolls, down, before, banner_since = time.time() + timeout, 0, 0, True, None, None
         while True:
             nodes = self.nodes(package)
             hits = [n for n in nodes if match(n)]
@@ -360,6 +360,9 @@ class Phone:
                     down = not down
                 before = now
                 self.scroll(down, nodes=nodes)
+                scrolls += 1
+                if scrolls <= 8:  # a slow computer needs longer for a long page
+                    end = max(end, time.time() + 5)
             looks += 1
             if time.time() > end:
                 seen = ' | '.join(dict.fromkeys(n.text or n.desc for n in nodes if n.text or n.desc))

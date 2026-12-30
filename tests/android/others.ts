@@ -261,7 +261,8 @@ const things: Record<string, (...details: string[]) => Promise<unknown>> = {
   async ownerAsBefore() {
     const { data } = await admin.from("profiles").select("id").eq("role", "owner").single();
     const { error } = await admin.auth.admin.updateUserById(data!.id, { email: emailFor("owner"), password: passwordOf("owner"), email_confirm: true });
-    if (error) throw error;
+    const { error: named } = await admin.from("profiles").update({ nickname: null }).eq("id", data!.id);
+    if (error || named) throw error ?? named;
   },
 
   // Compares a file in the database with the one that went into the phone.
