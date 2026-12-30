@@ -1,0 +1,3 @@
+- Android 16 (API 36), 720 x 1560 pixels
+- The released APK opens, 5297 ms until the first picture
+- **as_released: passed** after 19 s
