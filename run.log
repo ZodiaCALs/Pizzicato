@@ -1,0 +1,32 @@
+   Android 7.0 (API 24), 720 x 1560 pixels
+
+######## on_its_own
+
+== Fay signs in
+   ok: Android has the check on its list
+
+== Android closes the app after she left it, and the answer arrives all the same
+    0.0 min | running: no | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 09:48; Ready: false (job=false pending=false active=false user=true)
+    2.0 min | running: no | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 07:47; Ready: false (job=false pending=false active=false user=true)
+    4.0 min | running: no | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 05:47; Ready: false (job=false pending=false active=false user=true)
+    6.0 min | running: no | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 03:47; Ready: false (job=false pending=false active=false user=true)
+    8.0 min | running: no | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 01:47; Ready: false (job=false pending=false active=false user=true)
+   ok: "Room request approved" arrives within 40 minutes.  0.0 min | running: no | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 09:48; Ready: false (job=false pending=false active=false user=true) / 10.2 min | running: 5386 | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 14:35; Ready: false (job=false pending=false active=false user=true)
+   "Room request approved" arrived 10 minutes later
+
+== she swipes the app away, and the next answer arrives all the same
+    0.0 min | running: no | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 14:16; Ready: false (job=false pending=false active=false user=true)
+    2.0 min | running: no | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 12:16; Ready: false (job=false pending=false active=false user=true)
+    4.0 min | running: no | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 10:15; Ready: false (job=false pending=false active=false user=true)
+    6.0 min | running: no | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 08:15; Ready: false (job=false pending=false active=false user=true)
+    8.0 min | running: no | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 06:15; Ready: false (job=false pending=false active=false user=true)
+   10.0 min | running: no | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 04:15; Ready: false (job=false pending=false active=false user=true)
+   12.0 min | running: no | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 02:14; Ready: false (job=false pending=false active=false user=true)
+   14.0 min | running: no | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 00:14; Ready: false (job=false pending=false active=false user=true)
+   ok: "Room request declined" arrives within 40 minutes.  0.0 min | running: no | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 14:16; Ready: false (job=false pending=false active=false user=true) / 14.0 min | running: no | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 00:14; Ready: false (job=false pending=false active=false user=true) / 14.6 min | running: 6143 | Satisfied constraints: CONNECTIVITY NOT_ROAMING APP_NOT_IDLE DEVICE_NOT_DOZING; Unsatisfied constraints: TIMING_DELAY DEADLINE; Earliest run time: 14:43; Ready: false (job=false pending=false active=false user=true)
+   "Room request declined" arrived 14 minutes later
+
+- Android 7.0 (API 24), 720 x 1560 pixels
+- "Room request approved" arrived 10 minutes later
+- "Room request declined" arrived 14 minutes later
+- **on_its_own: passed** after 1551 s

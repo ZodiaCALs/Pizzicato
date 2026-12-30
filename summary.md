@@ -1,0 +1,4 @@
+- Android 7.0 (API 24), 720 x 1560 pixels
+- "Room request approved" arrived 10 minutes later
+- "Room request declined" arrived 14 minutes later
+- **on_its_own: passed** after 1551 s
