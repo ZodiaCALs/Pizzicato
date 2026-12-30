@@ -1,0 +1,7 @@
+- Android 13 (API 33), 720 x 1560 pixels
+- The app is now on the home screen
+- After the change: the app is still running, cards among the recent apps: 0
+- The icon that was on the home screen is still there
+- **icons: passed** after 166 s
+- This emulator cannot run an APK made for phones
+- **as_released: passed** after 7 s

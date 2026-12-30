@@ -1,0 +1,39 @@
+   Android 13 (API 33), 720 x 1560 pixels
+
+######## icons
+
+== Dan chooses another icon
+   ok: the app starts with one entry, its own icon
+   The app is now on the home screen
+   ok: nothing happens while he is in the app
+
+== the app is not closed behind a screen of its own, or in the dark
+   ok: the phone went dark and back: still in the app, same icon
+
+== he leaves the app
+   ok: the home screen has one entry, the Face: ['com.pizzicato.app/.icon.face_gold_on_black']
+   After the change: the app is still running, cards among the recent apps: 0
+   The icon that was on the home screen is still there
+
+== he opens the app from the list of all apps
+   ok: it opens
+
+== every other icon works too, and the first one again
+   ok: the home screen has .icon.pattern_black_on_gold
+   ok: the home screen has .icon.snout_gold_on_black
+   ok: the home screen has .icon.snout_black_on_gold
+   ok: the home screen has .icon.main
+   ok: one entry at the end
+
+######## as_released
+
+== the released APK installs and opens
+   This emulator cannot run an APK made for phones
+
+- Android 13 (API 33), 720 x 1560 pixels
+- The app is now on the home screen
+- After the change: the app is still running, cards among the recent apps: 0
+- The icon that was on the home screen is still there
+- **icons: passed** after 166 s
+- This emulator cannot run an APK made for phones
+- **as_released: passed** after 7 s
