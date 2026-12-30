@@ -1,0 +1,104 @@
+   Android 10 (API 29), 720 x 1560 pixels
+
+######## reminders
+
+== Ned has a meeting in ten minutes, and chooses when his phone reminds him
+   ok: Android wakes the app at both times: [1798624980, 1798625280], not [1798624980, 1798625280]
+
+== he adds it to his calendar
+   The calendar: com.google.android.calendar/.launch.oobe.WhatsNewFullScreen, which says: Google Calendar | Make the most of every day. | next page
+
+== Android closes the app and the phone sleeps; the reminder comes on the minute
+   ok: "Meeting in 5 min" comes. The phone still has planned [1798625280], and it is 1798624980
+   Reminder: "Meeting in 5 min" / "With Olivia: Wed 30 Dec, 19:08–19:38.", 0 s after its minute began
+   ok: it comes on time
+   ok: it says with whom and when
+
+== the meeting is moved while the app is closed, and so are its reminders
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the app looks for news
+   ok: the phone has planned them anew: [1798626180, 1798626780, 1798627080], not [1798626180, 1798626780, 1798627080]
+
+== he taps the reminder, and the meeting opens
+
+== he stops the app in the settings of Android, which forgets its alarms; they are back once he has opened it
+   ok: Android has forgotten them: []
+   ok: the phone has planned them again: [1798626180, 1798626780, 1798627080], not [1798626180, 1798626780, 1798627080]
+
+== he takes one of them back, and then signs out
+   ok: the others are left
+   ok: none is left
+
+######## ends_early
+
+== Uma is in the room and asks for more time
+
+== the owner gives it while the app is closed
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the answer arrives: [{'title': 'More time approved', 'text': 'Studio U: until Wed 30 Dec, 22:03, Tokyo time. Then the choir comes.', 'color': '0xff8a6a1f'}]
+
+== she is done early
+   ok: the server knows: {'completed_by': 'member', 'booked_until': '2026-12-30T13:03:50.271+00:00', 'unlock_until': '2026-12-30T10:04:44.742852+00:00'}
+
+######## update
+
+== Pat signs in; nobody answers the question for a new version
+
+== a new version is published, but its APK is still being built
+   ok: there is nothing to load yet
+
+== the app looks for it again when Pat comes back an hour later, finds it, and says so
+   ok: the app does not ask all the time (1)
+   ok: a notification comes
+   ok: the app has asked once more (2)
+
+== the download is damaged on its way, which the app notices
+   ok: nothing is installed
+
+== a version with another key, and one that is not what it says, are not even handed to Android
+   ok: nothing is installed
+   ok: nothing is installed
+
+== Pat stops the next one and goes on; the connection breaks off, and nothing is loaded twice
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 50916)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 498, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 464, in handle_one_request
+    self.raw_requestline = self.rfile.readline(65537)
+                           ~~~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/usr/lib/python3.14/socket.py", line 725, in readinto
+    return self._sock.recv_into(b)
+           ~~~~~~~~~~~~~~~~~~~~^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+----------------------------------------
+   ok: 3670016 of 20864414 bytes are here
+   ok: Android takes over
+   ok: 22961566 bytes were sent for 20864414: at most the part that was stopped is lost
+
+== Android wants to know whether Pizzicato may install apps, and installs it
+   Installed: 1.0.2 -> 9.9.9
+
+== the new version opens, with Pat still signed in
+   ok: the APK does not stay on the phone ()
+
+- Android 10 (API 29), 720 x 1560 pixels
+- The calendar: com.google.android.calendar/.launch.oobe.WhatsNewFullScreen, which says: Google Calendar | Make the most of every day. | next page
+- Reminder: "Meeting in 5 min" / "With Olivia: Wed 30 Dec, 19:08–19:38.", 0 s after its minute began
+- **reminders: passed** after 394 s
+- **ends_early: passed** after 63 s
+- Installed: 1.0.2 -> 9.9.9
+- **update: passed** after 130 s
