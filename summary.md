@@ -1,0 +1,9 @@
+- Android 16 (API 36), 720 x 1560 pixels
+- turn 1: a swipe of 200 ms leaves 0 card(s)
+- turn 2: a swipe of 200 ms leaves 1 card(s)
+- turn 2: a swipe of 100 ms leaves 0 card(s)
+- turn 3: a swipe of 200 ms leaves 1 card(s)
+- turn 3: a swipe of 100 ms leaves 0 card(s)
+- turn 4: a swipe of 200 ms leaves 1 card(s)
+- turn 4: a swipe of 100 ms leaves 0 card(s)
+- **films: passed** after 106 s
