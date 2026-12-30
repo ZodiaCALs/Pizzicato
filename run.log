@@ -1,0 +1,55 @@
+   Android 10 (API 29), 720 x 1560 pixels
+
+######## meetings
+
+== the owner sets the meeting hours in New York
+
+== the phone is in Tokyo now, and Mei books a time that suits both clocks
+   ok: the server has the time she tapped: 23:30, 09:30 in New York
+
+== she lands in New York with the app still in memory, and finds the meeting on the new clock before there is a connection
+   ok: the app says that the time zone has changed
+   ok: she has the same clock as the owner now, so there is only one time
+   ok: the app was in memory all the time
+   ok: the server knows where she is
+
+== she flies back with the app closed, which reports it when it looks for news
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the meeting is not moved before both agree
+   ok: the server knows that the phone is in Tokyo
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 1181, in meetings
+    check('Tokyo time' in text and 'I teach until then.' in text, f'the suggestion is written on her clock: "{text or news}"')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 63, in check
+    raise AssertionError(what)
+AssertionError: the suggestion is written on her clock: "[{'title': 'Another meeting time', 'text': 'Olivia suggests Thu 31 Dec, 00:30–01:00, Tokyo time instead of Wed 30 Dec, 23:30. I teach until then.', 'color': '0xff8a6a1f'}]"
+   On the screen: Apps list | Wednesday, Dec 30 | Messages | Chrome | Search | Voice search
+
+== she opens the suggestion and confirms it, and only now the meeting is booked
+   ok: the server has the new time
+
+== she suggests another time herself
+   ok: the meeting stays where it is
+
+== she opens the link to the call
+   ok: another app opens the link: com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity
+
+== the phone moves on while the app only runs in the background, and then she taps the notification
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: Android has started the app, without showing it
+   ok: the app says that the time zone has changed
+   ok: the meeting she tapped is open, on the new clock
+   ok: it is the same process, which began on the old clock
+   ok: the texts from before are on the new clock as well
+
+- Android 10 (API 29), 720 x 1560 pixels
+- **FAILED: she flies back with the app closed, which reports it when it looks for news** (picture 07-FAILED): AssertionError: the suggestion is written on her clock: "[{'title': 'Another meeting time', 'text': 'Olivia suggests Thu 31 Dec, 00:30–01:00, Tokyo time instead of Wed 30 Dec, 23:30. I teach until then.', 'color': '0xff8a6a1f'}]"
+- On the screen: Apps list | Wednesday, Dec 30 | Messages | Chrome | Search | Voice search
+- **meetings: 1 failed** after 227 s

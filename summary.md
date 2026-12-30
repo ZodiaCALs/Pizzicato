@@ -1,0 +1,4 @@
+- Android 10 (API 29), 720 x 1560 pixels
+- **FAILED: she flies back with the app closed, which reports it when it looks for news** (picture 07-FAILED): AssertionError: the suggestion is written on her clock: "[{'title': 'Another meeting time', 'text': 'Olivia suggests Thu 31 Dec, 00:30–01:00, Tokyo time instead of Wed 30 Dec, 23:30. I teach until then.', 'color': '0xff8a6a1f'}]"
+- On the screen: Apps list | Wednesday, Dec 30 | Messages | Chrome | Search | Voice search
+- **meetings: 1 failed** after 227 s
