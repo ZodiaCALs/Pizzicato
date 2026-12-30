@@ -1,0 +1,3 @@
+- Android 10 (API 29), 720 x 1560 pixels
+- **accounts: passed** after 106 s
+- **messages: passed** after 132 s
