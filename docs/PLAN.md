@@ -1,11 +1,11 @@
 # Pizzicato project plan
 
-**Where things stand:** version 1.0.0 is built and connected to its server, a free Supabase project.
-Every function has been tested on that server, and on every Android version from 7 to 16, in
-emulators. GitHub builds the APK (**Actions > Android APK**). What remains (section 13):
+**Where things stand:** version 1.0.0 is released and in use. Version 1.0.1 adds messages from you that
+have to be confirmed, locations in both directions with a map, everything about accounts in the app, a
+lock that you can turn off for each account, and smoother movements. GitHub builds the APK (**Actions >
+Android APK**). What remains (section 13):
 
-- publishing the release (phase 3)
-- testing on real phones (phase 4)
+- more testing on real phones (phase 4)
 
 ## 1. Goal and scope
 
@@ -18,11 +18,15 @@ What you decided:
 - Android only. The APK is installed directly, with no Play Store.
 - Free to run.
 - Sign-in with username and password, and one phone per account.
-- Location is a place you choose, never live tracking.
+- Location is a place that somebody chooses, on a map or by searching, never live tracking. It goes both
+  ways: you share yours with members, and they share theirs with you.
 - No separate file host.
 - The look follows iOS and iPhone apps.
 - Members can book a time to meet you, also from another time zone.
-- The phone's own fingerprint, face or screen lock check at every start of the app.
+- The phone's own fingerprint, face or screen lock check at every start of the app. You decide for which
+  accounts.
+- Messages from you, which members have to confirm before they can go on.
+- Everything about accounts is done in the app.
 - Six languages: English, Spanish, Japanese, Chinese, Korean and Russian.
 
 Not included: iOS, live tracking, a push notification service, or controlling a smart lock: an
@@ -36,6 +40,7 @@ approval only sends a notification.
 | App | React Native 0.88, Expo SDK 58, Expo Router | A real Android app, built for free |
 | Look | Pizzicato's own components in the iOS style (`app/src/ui`), light and dark | The iPhone look, on Android |
 | Server | Supabase Free plan: Postgres database, sign-in, live updates, scheduled jobs, one server function | Everything the app needs for $0 |
+| Map | MapLibre with tiles from OpenFreeMap; Photon and the phone itself for the search | Free, without an account or a key, and it also works on phones without Google |
 | Builds | GitHub Actions, or your own computer | No paid build service |
 
 ## 3. How the parts fit together
@@ -47,10 +52,13 @@ Android phones (you and members)
         ▼
 Supabase Free plan
   ├─ Sign-in ......... usernames, passwords, sessions
-  ├─ Database ........ 20 tables, a security rule on each, 71 server functions
-  ├─ Live updates .... sends new notifications and request changes to open apps
-  ├─ Scheduled job ... reminders every 15 minutes
-  └─ admin-accounts .. server function: create and delete accounts, reset passwords
+  ├─ Database ........ 24 tables, a security rule on each, 85 server functions
+  ├─ Live updates .... sends new notifications, request changes and confirmations to open apps
+  ├─ Scheduled jobs .. reminders, and deleting shared places whose time is over, every 15 minutes
+  └─ admin-accounts .. server function: create and delete accounts, usernames, passwords
+
+OpenFreeMap and Photon (public, free)
+  the map and its search; they never learn who asks
 ```
 
 ## 4. Design
@@ -67,6 +75,7 @@ The app follows Apple's Human Interface Guidelines rather than Android's Materia
 | Controls | iOS switches, segmented controls, steppers, an inline calendar and time wheels |
 | Alerts and menus | iOS-style alerts with capsule buttons, and action sheets with a separate Cancel |
 | Colors | iOS system colors; indigo as the accent; red, orange and green for status |
+| Movements | Pages slide in from the right while the page below moves a little to the left, forms slide up, tabs change with a short shift, buttons give way under a finger: with the curve and the times of an iPhone. People who have turned animations off on their phone get none |
 | Dark mode | Follows the phone, using the iOS dark palette (black background, dark gray cards) |
 | App icon | A piggy that is also a musical note, in thin gold brushstrokes on black. Settings offers 11 more: six designs in all, each in gold on black or black on gold. The splash shows the Note on a plain screen |
 
@@ -83,21 +92,24 @@ system keyboard.
 ## 5. Accounts and the one-phone rule
 
 - **You:** the first account, created once in the Supabase dashboard. You get every function.
-- **Members:** you create them in the app under People. For each person you set:
+- **Members:** you create them in the app under Accounts. For each person you set:
   - a username and password (suggested, or your own)
   - a name
   - which functions they can use
 
-  Later you can rename them, change their functions, reset the password, sign them out of their
-  phone, disable the account, or delete it.
+  Later you can change all of that, sign them out of their phone, turn the lock off, disable the
+  account, or delete it.
+- **Your own name, username and password** are changed in the app too. A new password needs the current
+  one.
 - **One phone per account:** the newest sign-in wins. The server ends every other session, so the
   old phone loses access at once. It shows "signed in on another phone" at its next check: every
   minute while open, or when reopened.
 - **Lock:** the app is locked at every start, and after more than a minute away. Android asks for a
   fingerprint or face, or else the PIN, pattern or password of the phone. A phone without a screen lock
-  has to get one first. Signing in with the password opens the app too.
+  has to get one first. Signing in with the password opens the app too. You can turn the lock off for
+  each account, also for your own.
 
-## 6. The five functions
+## 6. The functions
 
 **Room requests**
 
@@ -154,15 +166,29 @@ system keyboard.
 - **Storage:** files are kept in the database in 512 KB parts. A file counts as uploaded only once
   every part has arrived.
 
-**Your location**
+**Locations**
 
-- **You set the place:** type a name, address and coordinates, use your phone's position once, or
-  pick a saved place. You can add a note and clear the place at any time.
-- **Members ask:** for anything from 15 minutes to 7 days, with an optional reason.
-- **You decide:** approve (you can change the duration), decline, or share with someone who hasn't
-  asked. "Stop sharing" ends access early.
-- **What members see:** the place, address, note, "Open in Maps", and how long they can see it.
+- **A place is chosen** on the map, by searching for a name or an address, from the saved places, or by
+  using the phone's position once. It has a name, an address if there is one, and a note.
+- **Yours:** you set the place and can clear it at any time. Members ask to see it, for anything from 15
+  minutes to 7 days, with an optional reason. You approve (you can change the duration), decline, or
+  share with someone who hasn't asked. "Stop" ends access early.
+- **What members see:** the place on a map, address, note, "Open in Maps", and how long they can see it.
   They see nothing before approval or after access ends. Each view is logged.
+- **Theirs:** a member shares a place with you for up to 7 days and can stop earlier. You see all of them
+  in a list or on one map. The server deletes a place when its time is over, or when you turn off
+  Location for this member or disable the account.
+- **You can ask** members where they are, with a message. They choose a place, or say no with an optional
+  reason. Saying no also ends a place that they shared before.
+- "Open in Maps" offers Amap and Baidu Maps on phones in China, with the position as those apps expect
+  it.
+
+**Messages**
+
+- **You write** to one member, to some, or to all, up to 4,000 characters. Links can be opened.
+- **The member** gets a notification. The message then fills the screen, and nothing else can be used
+  until it is confirmed. The oldest comes first. Confirming works without a connection, too.
+- **You see** who has confirmed, and when. A message that you delete goes away everywhere.
 
 **Rentals**
 
@@ -184,21 +210,23 @@ system keyboard.
 - While the app is open, updates arrive instantly and also show as phone notifications.
 - While it's closed, the app checks about every 15 minutes. Android decides the exact timing: two
   checks can be half an hour apart, and further when the phone saves battery.
-- Tapping a notification opens the request. Newer versions of Android bundle several of them, and
+- Tapping a notification opens what it is about. Newer versions of Android bundle several of them, and
   tapping the bundle opens the app.
 - Notifications are in the language of the app that shows them, with the times on that phone's clock.
   If your meeting hours are on another clock, the text says which one it is.
 
-## 8. Screens (31)
+## 8. Screens (39)
 
 | Who | Screens |
 |---|---|
-| You, tabs | Requests (To decide / Approved / All), Rooms, Items, Files, Location, People |
-| You, more | Meetings, opened from Requests because the tab bar is full |
-| You, forms | Room, Meeting hours, Item, Share a file or folder, Your location, Share your location, New account, Account |
+| You, tabs | Requests (To decide / Approved / All), Rooms, Items, Files, Location (My Location / Members), Accounts |
+| You, more | Meetings and Messages, opened from Requests because the tab bar is full |
+| You, forms | Room, Meeting hours, Item, Share a file or folder, Your location, Share your location, Ask for a location, New message, New account, Account, New password |
 | Members, tabs | Home (shortcuts and my requests), Rooms, Meetings, Rent, Files, Location. Tabs for functions they don't have are hidden. |
-| Members, forms | Request a room, Book a meeting. They apply for an item on the item's own screen. |
-| Everyone | Sign in, Request details, Item, Folder, Notifications, Settings, App icon, Language |
+| Members, forms | Request a room, Book a meeting, Share my location. They apply for an item on the item's own screen. |
+| Everyone | Sign in, Request details, Item, Folder, Choose a place on the map, Places on the map, Messages, Message, Notifications, Settings, App icon, Language |
+
+On top of them come the lock and, for members, a message that has to be confirmed.
 
 ## 9. Data
 
@@ -208,7 +236,8 @@ system keyboard.
 | Requests | requests (shared fields), plus room_requests, meeting_requests, location_requests, rental_requests |
 | Rooms | rooms |
 | Meetings | meeting_settings (your hours, days off and rules) |
-| Location | owner_location, saved_places |
+| Locations | owner_location, member_locations, location_asks, saved_places |
+| Messages | messages, message_recipients |
 | Rentals | items, item_photos |
 | Files | folders, files, file_chunks, file_grants, file_views |
 | System | notifications, audit_log |
@@ -216,7 +245,8 @@ system keyboard.
 ## 10. Security
 
 - A rule on every table decides who sees what, and the app can't get around it. Members see only
-  their own requests, files shared with them, and your location while they're allowed to.
+  their own requests, files shared with them, messages to them, and your location while they're allowed
+  to. Only you see the place that a member shares, until its time is over.
 - Members change data only through server functions that check every input.
 - Every rule also checks that the phone is the account's current one. A replaced or signed-out
   phone sees nothing, even if its old sign-in token hasn't expired yet.
@@ -225,7 +255,9 @@ system keyboard.
   GitHub stops if it finds a secret key in the app's settings.
 - Each phone keeps the sign-in, the main lists, item photos it has shown and files that were opened,
   in the app's private storage. Signing out deletes all of it, and Google's phone backup leaves it
-  out. Your location and saved places are never kept there.
+  out. Shared locations and saved places are never kept there.
+- The map and the search are public servers. They learn which part of the world a phone looks at and what
+  is typed into the search, but not who asks.
 - The lock keeps others out of the app on a phone that is not locked itself. Android checks the
   fingerprint or face and only gives the app its answer.
 - Decisions and sensitive actions are recorded in an audit log.
@@ -275,14 +307,18 @@ other numbers; that test is part of phase 4.
 
 - [x] Database, security rules, server functions and reminders
 - [x] Server function for managing accounts
-- [x] Android app: 31 screens, notifications, background checks
+- [x] Android app: 39 screens, notifications, background checks
 - [x] iOS-style design kit, every screen redesigned, light and dark
 - [x] Black and gold piggy icons: the Note as the app's icon, and 12 to choose from in Settings
 - [x] Tuned for Android phones, and made to cope with lost connections (section 11)
 - [x] Meetings, with both clocks for people in different time zones
-- [x] Fingerprint, face or screen lock at every start
+- [x] Fingerprint, face or screen lock at every start, which you can turn off for each account
+- [x] Messages from you that have to be confirmed
+- [x] Locations in both directions, with a map and a search
+- [x] Everything about accounts in the app, also your own name, username and password
+- [x] The movements of an iPhone, for pages, forms, tabs, buttons and lists
 - [x] Six languages, for the app, its notifications and the server's answers
-- [x] 52 server tests, 147 app tests, type and lint checks, all passing
+- [x] 66 server tests, 182 app tests, type and lint checks, all passing
 - [x] Browser run-through of every flow with two "phones", including lost connections and a paused
   server, in light and dark mode, all passing
 - [x] Setup guide (`README.md`) and the GitHub workflow that builds the APK
@@ -291,6 +327,7 @@ other numbers; that test is part of phase 4.
 - [x] Run-through on every Android version from 7 to 16, in emulators on GitHub (`tests/android`)
 - [x] Supabase project set up, and the app connected to it: all server tests and the browser
   run-through also pass there
+- [x] Version 1.0.0 released on GitHub
 - [ ] Tested on real phones
 
 ## 13. Steps to launch
@@ -311,12 +348,13 @@ The times are rough estimates.
 
 - [x] First APK, without a server, to see that it builds, installs and opens.
 - [x] Put the server's address and its publishable key into `app/server.json`, and build it again.
-- [ ] Publish version 1.0.0 on the Releases page. GitHub builds the APK and adds it there. It needs no
+- [x] Publish version 1.0.0 on the Releases page. GitHub builds the APK and adds it there. It needs no
   signing key yet. If the build fails, the run's page says why.
+- [ ] Publish version 1.0.1 in the same way. The server has to be updated before (section 14).
 
 **Phase 4: test on your phone (1 to 2 hours)**
 
-- [ ] Sign in to the test member account, which is there already, on a second phone.
+- [ ] Sign in to a member account on a second phone.
 - [ ] Try each function from request to decision to notification.
 - [ ] Check what emulators can't show:
   - how quickly it opens, how smoothly it scrolls, and how the time wheels feel under a finger
@@ -324,6 +362,7 @@ The times are rough estimates.
   - how late notifications come while the app is closed: some phone makers save battery strictly
   - what your phone's home screen does after you change the app icon
   - GPS, indoors and outdoors
+  - how quickly the map loads where you are, and whether the search knows your places
 
 **Phase 5: pilot (about a week)**
 
@@ -346,7 +385,7 @@ The times are rough estimates.
 - If nobody uses the app for about a week, Supabase pauses the project. Restore it from the
   dashboard; phones stay signed in.
 - **Forgotten passwords:** you reset members' passwords in the app; the README has the SQL to
-  reset yours.
+  reset yours if you no longer know it.
 
 ## 15. Risks
 
@@ -357,13 +396,16 @@ The times are rough estimates.
 | You lose the signing key | Updates can't install over the old app, so keep two copies |
 | The database fills up (500 MB) | Storage meter, 25 MB per-file limit, delete old files |
 | The project pauses after a week unused | Restore it in the dashboard |
-| Background notifications arrive late | They're instant while the app is open; free Firebase push could be added later |
+| Notifications and messages arrive late while the app is closed | They're instant while it is open; a connection that stays open could be added later |
+| The map or the search is slow, or stops being free | Both are used through one small file each (`app/src/map/style.ts`, `app/src/lib/place-search.ts`), so another service can take their place. A place can always be typed by hand |
 | The iOS look feels unfamiliar to Android users | The Android back gesture still works everywhere; adjust after the pilot |
 
 ## 16. Possible later additions (not built)
 
-- Instant notifications while the app is closed, using Firebase Cloud Messaging (free, needs a
-  Firebase project)
+- Instant notifications while the app is closed: with a connection that stays open in the background
+  (needs a permanent notification and some battery), or with Firebase Cloud Messaging (free, but it only
+  reaches phones with Google's services)
+- A map service from China, such as Amap or Tianditu, which knows more places there (needs a free key)
 - A "new version available" notice in the app
 - A calendar view of room bookings
 - Opening a smart lock automatically during the approved time

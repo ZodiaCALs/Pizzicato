@@ -12,17 +12,23 @@ The owner gives out accounts. People with an account (members) can:
    and when the room is unlocked.
 2. **See files the owner shares with them.** The owner chooses who sees each file or folder, and
    for how long.
-3. **Ask to see where the owner is.** The owner picks a place by hand (it is never tracked) and
-   decides who sees it and for how long.
+3. **Share where they are, both ways.** The owner chooses a place on a map or by searching, and
+   decides who sees it and for how long. Members ask to see it, and share places of their own with
+   the owner in the same way. Nobody is ever tracked.
 4. **Borrow items.** Members browse a list of items, apply for one with dates and a purpose, and
    agree to its rules. The owner approves or declines, then marks it picked up and returned.
 5. **Book a meeting with the owner.** Members see when the owner has time, pick a free time and say
    whether to meet in person, by phone or by video. The owner approves it, chooses another time, or
    declines it with a reason. People in different time zones each see their own time, with the other
    person's next to it.
+6. **Get messages from the owner.** A message comes as a notification, and then covers the whole app
+   until the member has confirmed it. The owner sees who has.
+
+The owner manages all accounts in the app: names, usernames, passwords and what each person can use.
 
 Each account can be signed in on **one phone at a time**. Signing in on a new phone signs the old
-one out. At every start, the app asks for the phone's **fingerprint, face or screen lock**.
+one out. At every start, the app asks for the phone's **fingerprint, face or screen lock**, unless the
+owner has turned that off for the account.
 
 It speaks **English, Spanish, Japanese, Chinese, Korean and Russian**, and follows the phone's language.
 
@@ -42,6 +48,7 @@ gesture, notifications and permission prompts.
 | --- | --- | --- |
 | App | Android, written in TypeScript with React Native and Expo (`app/`) | free |
 | Server | [Supabase](https://supabase.com) Free plan: a Postgres database with security rules, sign-in, live updates and one small server function (`supabase/`) | free |
+| Maps | [OpenFreeMap](https://openfreemap.org), and [Photon](https://photon.komoot.io) for the search. Both use OpenStreetMap and need no account or key | free |
 | APK builds | GitHub Actions free minutes (`.github/workflows/android-apk.yml`), or your own computer | free |
 | Installing | The APK file is installed directly; no Play Store account is needed | free |
 
@@ -103,11 +110,12 @@ extension (Database > Extensions), then run this in the SQL Editor:
 
 ```sql
 select cron.schedule('pizzicato-reminders', '*/15 * * * *', 'select public.run_reminders()');
+select cron.schedule('pizzicato-old-places', '*/15 * * * *', 'delete from public.member_locations where access_until <= now()');
 ```
 
 The reminders tell members in the hour before an approved visit starts and when a borrowed item
 is due back soon. In the hour before a meeting, and when an item is overdue, they tell both the
-member and you.
+member and you. The second line deletes the places that members have shared, once their time is over.
 
 ### 4. Create your owner account
 
@@ -122,10 +130,8 @@ If Supabase answers `Database error creating new user`, the email does not have 
 end in `@pizzicato.invalid`; your real email address does not work here.
 
 The first account becomes the owner, with every function. Your name in the app starts as your
-username. To change it, run this in the SQL Editor:
-`update public.profiles set display_name = 'Your name' where role = 'owner';`
-
-You create every other account from inside the app.
+username. You can change it in the app, under **Settings > Your Account**, and create every other
+account there as well.
 
 ### 5. Give the app its server
 
@@ -261,18 +267,19 @@ others. The app keeps its data and stays signed in.
 ### First steps as the owner
 
 1. Sign in with your owner username and password.
-2. **People**, then the person button at the top: choose a username, keep or change the suggested
+2. **Accounts**, then the person button at the top: choose a username, keep or change the suggested
    password, and switch on what the person may use (Rooms, Meetings, Rentals, Files, Location). The
    app shows the username and password once, ready to copy and send.
 3. **Rooms** and **Items**: the **+** button at the top adds a room, or an item with an optional
    photo, quantity and rules. In **Files**, **+** adds folders and uploads files, and the **•••**
    button next to a file or folder shares it.
-4. **Location > Set Location**: type a place or use where you are at that moment. Members only see
-   it after you approve their request, or after you share it with them yourself (**Share**), and
-   only for the time you choose. **Stop**, next to each person under **Who Can See It**, ends it
-   early.
+4. **Location > Set Location**: choose a place on the map, search for it, or use where you are at
+   that moment. Members only see it after you approve their request, or after you share it with them
+   yourself (**Share**), and only for the time you choose. **Stop**, next to each person under **Who
+   Can See It**, ends it early.
 5. **Requests > Meetings > Set Meeting Hours**: the days and times at which members can meet you, the
    longest meeting, how long before they must ask, and days off.
+6. **Requests > Messages**: the **+** button writes to one member, to some, or to all of them.
 
 New requests appear under **Requests > To decide**. Open one to approve it, with a message, or to
 decline it, with a reason. Pizzicato warns you if a room is already booked for that time, if you
@@ -297,13 +304,48 @@ Nobody has to work out the time difference:
 - When a phone changes its time zone while the app is open, the app starts again by itself, so that no
   time on the screen is out of date.
 
+### Places
+
+A place is chosen in one of four ways: on the map, by moving it under the pin; by searching for a name
+or an address; from the saved places; or with **Use Where I Am Now**, which reads the phone's position
+once. The name and the address can be changed before it is shared.
+
+The **Location** page has two halves:
+
+- For the owner, **My Location** is the place to share, and **Members** shows what members share now,
+  one by one or all on one map. **Ask for a Location** asks some of them for a place. They can also say
+  no.
+- For members, the first half is the owner's place, and **My Location** is their own. They choose how
+  long the owner sees it, and can stop earlier.
+
+A tap on the small map opens a large one, and **Open in Maps** goes on to a map app of the phone. On a
+phone in China, you can choose between Amap, Baidu Maps and others there.
+
+The map and the search come from free public servers (see [Security notes](#security-notes) for what
+they learn). They may be slow in some countries, and small shops can be missing. A place that the search
+does not find can still be chosen on the map.
+
+### Messages
+
+A message from the owner arrives as a notification. When the member opens the app, the message fills the
+screen, and nothing else can be used until they tap **I Have Read This**. That also works without a
+connection. If the app is open already, the message appears at once.
+
+**Requests > Messages** shows how many have confirmed each message. Open one to see who has, and when.
+**Delete Message** takes it back from everybody, also from phones where it still waits. Members find
+their old messages on their **Home** page.
+
 ### Accounts
 
-On a person's page you can change their name and functions, set a new password, sign them out of
-their phone, disable the account, or delete it. Members cannot change their own password, so if
-they forget it, set a new one for them.
+Everything about accounts is under **Accounts**. Tap a person to change their name, their username or
+what they may use, to send them a message, to set a new password, to sign them out of their phone, to
+turn the lock off (see [below](#fingerprint-face-or-pin)), to disable the account, or to delete it.
 
-If you forget the owner password, set a new one in the Supabase SQL Editor (put in your own
+Your own account is at the top of that page, and under **Settings > Your Account**. You can change your
+name, your username and your password there. Members cannot change theirs, so if they forget a password,
+set a new one for them.
+
+If you forget the owner password yourself, set a new one in the Supabase SQL Editor (put in your own
 username and password):
 
 ```sql
@@ -326,6 +368,10 @@ phone's settings for that.
 
 After you have signed in with your password, the app is open. If the phone cannot tell that it is you,
 sign out on the locked page and sign in again with the password.
+
+The owner can turn this off for each account, also for the own one: **Accounts**, then the person, then
+**Ask for Fingerprint, Face or PIN**. It is on for every new account. Their phone follows within a minute,
+or at its next start.
 
 ### Languages
 
@@ -362,7 +408,10 @@ the phone saves battery, for example while it lies unused for hours. Some phone 
 the background altogether. If news never comes on such a phone while the app is closed, open
 Pizzicato's page in the phone's app settings and set its battery use to **Unrestricted**.
 
-A tap on a notification opens the request it is about. Newer versions of Android put several of them
+So a message or a question from the owner can take a quarter of an hour, and sometimes longer, to reach a
+phone on which the app is closed.
+
+A tap on a notification opens what it is about. Newer versions of Android put several of them
 into one bundle, and a tap on the bundle only opens the app. Open the bundle with its arrow first to
 tap one of them.
 
@@ -388,9 +437,11 @@ Check [supabase.com/pricing](https://supabase.com/pricing) for the current Free 
 | `app/src/app` | The screens (Expo Router: every file is a screen; `_layout.tsx` files hold the navigation) |
 | `app/src/lib` | Sign-in and the one-phone rule (`session.tsx`), server calls (`api.ts`), what is kept on the phone (`last-visit.ts`, `photo-cache.ts`), the lock (`lock.ts`, `phone-check.ts`), time zones and languages (`zones.ts`, `language.ts`, `phone-watch.ts`), files, notifications |
 | `app/src/text` | Every text of the app, one file for each language |
-| `app/src/ui` | The iOS-style design kit: colors and type, lists, buttons, switches, date and time pickers, alerts, sheets, the tab bar |
+| `app/src/ui` | The iOS-style design kit: colors and type, lists, buttons, switches, date and time pickers, alerts, sheets, the tab bar, and how things move (`motion.tsx`) |
+| `app/src/map` | The map: its look (`style.ts`), and views for the phone and for a browser |
 | `app/src/components` | Shared pieces of the screens |
-| `app/modules` | The app's own Android code: `app-icon` changes the icon on the home screen (the images are there too), `background-check` has Android start the app every 15 minutes or so to look for news while it is closed, `dark-mode` keeps the colors right after a change of Android's text size, `language` keeps the language chosen for the app, `open-file` opens a shared file in another app even when Android has lost track of which apps there are, `phone-check` has Android ask for the fingerprint, the face or the screen lock, `splash-end` keeps the app in its place after a slow start, `time-zone` says where the phone is without slowing the start down |
+| `app/modules` | The app's own Android code: `app-icon` changes the icon on the home screen (the images are there too), `background-check` has Android start the app every 15 minutes or so to look for news while it is closed, `dark-mode` keeps the colors right after a change of Android's text size, `language` keeps the language chosen for the app, `map-picture` draws the small maps, `open-file` opens a shared file in another app even when Android has lost track of which apps there are, `phone-check` has Android ask for the fingerprint, the face or the screen lock, `place-lookup` asks the phone for places and addresses, `splash-end` keeps the app in its place after a slow start, `time-zone` says where the phone is without slowing the start down |
+| `app/plugins` | Changes to the Android project that Expo makes, such as how pages slide in (`withTransitions.js`) |
 | `design/icons` | The paintings of the icons, as Python scripts. `python3 design/icons/make.py` makes every image again; it needs numpy and Pillow |
 | `supabase/migrations` | The whole database: tables, security rules and functions |
 | `supabase/functions/admin-accounts` | The server function for creating and removing accounts |
@@ -428,7 +479,7 @@ repository folder runs the browser test. It needs [Playwright](https://playwrigh
 Chromium installed.
 
 What a browser cannot show is tested on Android 7, 8, 10, 13 and 16: the phone's own question for a
-fingerprint or PIN, its file and photo pickers, GPS, notifications while the app is closed, a phone
+fingerprint or PIN, its file and photo pickers, GPS, the map, notifications while the app is closed, a phone
 that moves to another time zone or gets another language, the icon on the home screen, and more. On
 GitHub, open **Actions > Android test > Run workflow**. Most of it takes about half an hour, and its
 pictures are under the run's **Artifacts**. Two of the phones only wait for the background check that
@@ -437,22 +488,26 @@ Android starts by itself, which can take an hour.
 ### Security notes
 
 - The database's security rules decide who can see and do what. The app only shows it. Members see
-  only their own requests, the files shared with them, the owner's free times for meetings, and the
-  owner's location while they are allowed to.
+  only their own requests, the files shared with them, the messages to them, the owner's name and free
+  times for meetings, and the owner's location while they are allowed to. Nobody but the owner sees the
+  place that a member shares, and it is deleted when its time is over.
 - Each phone tells the server its time zone. The owner sees it on the person's page. Members see only
   the time zone of the owner's meeting hours, so they cannot tell from it that the owner travels.
 - Members change data only through server-side functions that check every input. The owner edits
   rooms, items and folders directly, under the same security rules.
+- The map and the search are public servers. They learn which part of the world a phone looks at and what
+  is typed into the search, but not who asks. Nothing about accounts goes there. The phone's own address
+  lookup is asked too; it belongs to the maker of the phone's system.
 - Decisions and sensitive actions are written to an audit log (the `audit_log` table): approvals,
-  moved and cancelled meetings, sharing, each time someone views your location, sign-ins and account
-  changes.
+  moved and cancelled meetings, sharing, messages, each time someone views your location, sign-ins and
+  account changes.
 - A signed-out or replaced phone keeps no access, even while its old sign-in token has not
   expired.
 - The lock at every start is for a phone that lies around unlocked or is lent to someone. It comes on top
   of the sign-in, which is what protects the data on the server. Android checks the fingerprint or face
   and only tells the app whether it was right, so neither the app nor the server ever has them.
 - Each phone keeps the sign-in, the main lists, item photos it has shown and files that were opened,
-  in the app's private storage, so that it opens quickly. Signing out deletes all of it. The owner's
-  location is never kept there.
+  in the app's private storage, so that it opens quickly. Signing out deletes all of it. Shared
+  locations are never kept there.
 - The secret key is only used inside Supabase (by the `admin-accounts` function). The app carries
   only the publishable key.
