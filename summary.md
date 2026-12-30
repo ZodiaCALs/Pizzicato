@@ -1,0 +1,3 @@
+- Android 16 (API 36), 720 x 1560 pixels
+- **accounts: passed** after 109 s
+- **messages: passed** after 128 s
