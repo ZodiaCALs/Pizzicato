@@ -1,0 +1,36 @@
+   Android 13 (API 33), 720 x 1560 pixels
+
+######## films
+
+== Gus signs in
+
+== he swipes the app away (1)
+   turn 1: a swipe of 200 ms leaves 1 card(s)
+   turn 1: a swipe of 100 ms leaves 0 card(s)
+   ok: the app has ended after 12 s
+
+== he swipes the app away (2)
+   turn 2: a swipe of 200 ms leaves 1 card(s)
+   turn 2: a swipe of 100 ms leaves 0 card(s)
+   ok: the app has ended after 11 s
+
+== he swipes the app away (3)
+   turn 3: a swipe of 200 ms leaves 1 card(s)
+   turn 3: a swipe of 100 ms leaves 0 card(s)
+   ok: the app has ended after 11 s
+
+== he swipes the app away (4)
+   turn 4: a swipe of 200 ms leaves 1 card(s)
+   turn 4: a swipe of 100 ms leaves 0 card(s)
+   ok: the app has ended after 11 s
+
+- Android 13 (API 33), 720 x 1560 pixels
+- turn 1: a swipe of 200 ms leaves 1 card(s)
+- turn 1: a swipe of 100 ms leaves 0 card(s)
+- turn 2: a swipe of 200 ms leaves 1 card(s)
+- turn 2: a swipe of 100 ms leaves 0 card(s)
+- turn 3: a swipe of 200 ms leaves 1 card(s)
+- turn 3: a swipe of 100 ms leaves 0 card(s)
+- turn 4: a swipe of 200 ms leaves 1 card(s)
+- turn 4: a swipe of 100 ms leaves 0 card(s)
+- **films: passed** after 132 s
