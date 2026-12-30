@@ -1,0 +1,9 @@
+- Android 10 (API 29), 720 x 1560 pixels
+- The calendar: com.google.android.calendar/.launch.oobe.WhatsNewFullScreen, which says: Google Calendar | Make the most of every day. | next page
+- Reminder: "Meeting in 5 min" / "With Olivia: Wed 30 Dec, 18:27–18:57.", 1 s after its minute began
+- **reminders: passed** after 406 s
+- **ends_early: passed** after 72 s
+- Installed: 1.0.2 -> 9.9.9
+- **FAILED: the new version opens, with Pat still signed in** (picture 19-FAILED): Missing: the app shows none of its pages
+- On the screen: Apps list | Wednesday, Dec 30 | Messages | Chrome | Search | Voice search
+- **update: 1 failed** after 264 s
