@@ -1,0 +1,265 @@
+   Android 10 (API 29), 720 x 1560 pixels
+
+######## lock
+
+== a password opens the app, also on a phone without a screen lock
+   ok: the app is open
+
+== at the next start, the app wants a screen lock, and leads to where one is set up
+   ok: it leads to the settings: com.android.settings/.password.SetNewPasswordActivity
+screencap error: cannot identify image file <_io.BytesIO object at 0x7fd45aeaaf70>
+
+== she comes back with a PIN, and Android asks for it without a tap
+   ok: Android asks
+screencap error: cannot identify image file <_io.BytesIO object at 0x7fd45b18f060>
+   ok: the PIN opens the app
+
+== she does not answer: the app stays locked, and does not ask again by itself
+   ok: Android asks at the start
+   ok: there is no other question
+   ok: nothing else can be reached
+   ok: the button asks again
+screencap error: cannot identify image file <_io.BytesIO object at 0x7fd45b17d580>
+   ok: a wrong PIN opens nothing
+   ok: the right one does
+
+== away for a moment, the app stays open; for more than a minute, it is locked again
+   ok: nobody asks after 15 seconds
+   ok: Android asks after 65 seconds
+   ok: Back leaves the app
+   ok: and Android asks when she comes back
+   ok: the app is where she left it
+
+== she leaves while Android asks, and comes back
+   ok: Android asks
+   ok: it asks again
+   ok: the PIN opens the app
+
+== Android builds the window of the app anew while it asks
+   ok: Android asks
+   ok: the PIN opens the app
+   ok: nobody asks twice
+   ok: a new window later on is a new start, and Android asks
+   ok: the PIN opens it, too
+
+== a fingerprint opens the app
+   ok: Android asks
+   ok: the finger of somebody else does nothing
+   ok: her finger opens the app
+
+== the owner turns the lock off for her account, and on again
+   ok: nobody asks at the next start
+   ok: it is on again: Android asks at once
+   ok: the PIN opens the app
+
+== she signs out while the app is locked
+   ok: Android asks
+
+######## languages
+
+== Kim tries languages before she signs in; the app starts again, and Android clears away its old fields while she types
+
+== Kim chooses Japanese; the app starts again in it, and does not ask who it is
+   ok: nobody asks
+
+== times, places and the rest are Japanese too, in Android's own words
+
+== the app is closed, and the answer to her request comes in Japanese
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the notification has a Japanese title
+   Notification: "入室申請が承認されました" / "Studio Kが解錠される時間：12月31日(木) 21:24～23:24。Come in by the side door."
+   ok: and a Japanese date, with the words of the owner as they are
+
+== the next start is Japanese, and so is the question
+   ok: Android asks in Japanese
+
+== she goes through the other languages, and back to the one of the phone
+   ok: the app is in English again, as the phone
+
+######## first_day
+
+== the app opens from the home screen
+   First start: 1298 ms until Android showed the first picture
+
+== the owner signs in, and Android asks about notifications
+   ok: Android asks from version 13 on
+   ok: it has understood the answer
+   ok: Android's own buttons can be seen (169)
+
+== the owner creates an account
+
+== the owner adds a room
+
+== a fast double tap opens Settings once
+   ok: one Back leads home again
+
+== the owner signs out, Alice signs in
+
+== Alice asks to enter the room
+   ok: the wheel shows its numbers
+   ok: a tap on 02 sets the minute
+   ok: turning the wheel changes it further (20:04)
+   ok: the wheel and the time agree (Starts minute, 04)
+
+== she leaves the app, Android ends it, and the owner approves
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: a notification arrives while the app is closed
+   Notification: "Room request approved" / "Studio A is unlocked Wed 30 Dec, 20:04–22:04. The key is in the box by the door.", color 0xff8a6a1f
+   ok: the notification is dark gold
+   ok: there is one notification, not several
+
+== she taps the notification, and the closed app opens with the answer
+   ok: Back leads to her home screen, not out of the app
+
+== she asks for the other room and leaves the app on that page, where the answer is to be
+   ok: a notification arrives
+   ok: the page is there once: Back leads to her home screen
+
+######## accounts
+
+== the owner takes another username and another password
+
+== they open the account
+   ok: the old ones do not
+
+== the owner chooses a nickname
+
+== the owner chooses a new password for Joy
+   ok: it opens her account
+   ok: the old one does not
+
+######## messages
+
+== a message arrives while the app is closed
+   ok: Android has the check on its list
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the notification says what it is about: [{'title': 'New message', 'text': 'The studio is closed on Friday.', 'color': '0xff8a6a1f', 'at': 1798626697}]
+
+== she opens the app without a connection: the message covers all of it
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 868, in messages
+    p.see('Message from Olivia', 45)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 393, in see
+    return self.find(lambda n: containing(words)(n), f'"{words}"', timeout, package=package, scroll=scroll)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 368, in find
+    raise Missing(f'{what} is not there{f" (only under {over[0]})" if hits else ""}{where}. On the screen: {seen[:900]}')
+phone.Missing: "Message from Olivia" is not there. On the screen:  | Message from The Boss | Wed 30 Dec, 19:31 | The studio is closed on Friday. | Confirm this message to go on. | I Have Read This | 
+
+== she confirms it: the app is free, now and at the next start
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 880, in messages
+    p.tap('I Have Read This')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 376, in tap
+    node = self.find(test, f'"{name}"', timeout, last, package, scroll)
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 368, in find
+    raise Missing(f'{what} is not there{f" (only under {over[0]})" if hits else ""}{where}. On the screen: {seen[:900]}')
+phone.Missing: "I Have Read This" is not there (com.google.android.apps.nexuslauncher/.NexusLauncherActivity is in front). On the screen: 
+
+== the connection is back, and the server hears of it
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 890, in messages
+    check(p.until(lambda: others('confirmed', 'noa') == 1, 90, every=3), 'the server knows')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 63, in check
+    raise AssertionError(what)
+AssertionError: the server knows
+   On the screen: Apps list | Wednesday, Dec 30 | Messages | Chrome | Search | Voice search
+
+== two more come while she is using the app
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 893, in messages
+    p.tab('Rooms')
+    ~~~~~^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 403, in tab
+    node = self.find(lambda n: re.fullmatch(rf'{re.escape(name)}(, \d+ new)?', n.desc) and n.middle[1] > self.height * 0.85,
+                     f'the tab {name}', scroll=False)
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 368, in find
+    raise Missing(f'{what} is not there{f" (only under {over[0]})" if hits else ""}{where}. On the screen: {seen[:900]}')
+phone.Missing: the tab Rooms is not there (com.google.android.apps.nexuslauncher/.NexusLauncherActivity is in front). On the screen: 
+
+== she taps the notification of the next one, which goes away with it
+   ok: the notification arrives
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 912, in messages
+    p.see('Come at three.', 30)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 393, in see
+    return self.find(lambda n: containing(words)(n), f'"{words}"', timeout, package=package, scroll=scroll)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 368, in find
+    raise Missing(f'{what} is not there{f" (only under {over[0]})" if hits else ""}{where}. On the screen: {seen[:900]}')
+phone.Missing: "Come at three." is not there. On the screen:  | Message from The Boss | Wed 30 Dec, 19:31 | The studio is closed on Friday. | 1 more message after this one | I Have Read This | 
+
+== the owner takes one back before she has confirmed it
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 919, in messages
+    p.see('This was meant for somebody else.', 90)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 393, in see
+    return self.find(lambda n: containing(words)(n), f'"{words}"', timeout, package=package, scroll=scroll)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 368, in find
+    raise Missing(f'{what} is not there{f" (only under {over[0]})" if hits else ""}{where}. On the screen: {seen[:900]}')
+phone.Missing: "This was meant for somebody else." is not there (com.google.android.apps.nexuslauncher/.NexusLauncherActivity is in front). On the screen: 
+
+######## icons
+
+== Dan chooses another icon
+   ok: the app starts with one entry, its own icon
+   The app is not on the home screen
+   ok: nothing happens while he is in the app
+
+== the app is not closed behind a screen of its own, or in the dark
+   ok: the phone went dark and back: still in the app, same icon
+
+== he leaves the app
+   ok: the home screen has one entry, the Face: ['com.pizzicato.app/.icon.face_gold_on_black']
+   After the change: the app is still running, cards among the recent apps: 0
+
+== he opens the app from the list of all apps
+   ok: it opens
+
+== every other icon works too, and the first one again
+   ok: the home screen has .icon.pattern_gold_on_black
+   ok: the home screen has .icon.line_black_on_gold
+   ok: the home screen has .icon.note_black_on_gold
+   ok: the home screen has .icon.main
+   ok: one entry at the end
+
+- Android 10 (API 29), 720 x 1560 pixels
+- **lock: passed** after 336 s
+- Notification: "入室申請が承認されました" / "Studio Kが解錠される時間：12月31日(木) 21:24～23:24。Come in by the side door."
+- **languages: passed** after 144 s
+- First start: 1298 ms until Android showed the first picture
+- Notification: "Room request approved" / "Studio A is unlocked Wed 30 Dec, 20:04–22:04. The key is in the box by the door.", color 0xff8a6a1f
+- **first_day: passed** after 173 s
+- **accounts: passed** after 102 s
+- **FAILED: she opens the app without a connection: the message covers all of it** (picture 45-FAILED): Missing: "Message from Olivia" is not there. On the screen:  | Message from The Boss | Wed 30 Dec, 19:31 | The studio is closed on Friday. | Confirm this message to go on. | I Have Read This | 
+- **FAILED: she confirms it: the app is free, now and at the next start** (picture 46-FAILED): Missing: "I Have Read This" is not there (com.google.android.apps.nexuslauncher/.NexusLauncherActivity is in front). On the screen: 
+- **FAILED: the connection is back, and the server hears of it** (picture 47-FAILED): AssertionError: the server knows
+- On the screen: Apps list | Wednesday, Dec 30 | Messages | Chrome | Search | Voice search
+- **FAILED: two more come while she is using the app** (picture 48-FAILED): Missing: the tab Rooms is not there (com.google.android.apps.nexuslauncher/.NexusLauncherActivity is in front). On the screen: 
+- **FAILED: she taps the notification of the next one, which goes away with it** (picture 49-FAILED): Missing: "Come at three." is not there. On the screen:  | Message from The Boss | Wed 30 Dec, 19:31 | The studio is closed on Friday. | 1 more message after this one | I Have Read This | 
+- **FAILED: the owner takes one back before she has confirmed it** (picture 50-FAILED): Missing: "This was meant for somebody else." is not there (com.google.android.apps.nexuslauncher/.NexusLauncherActivity is in front). On the screen: 
+- **messages: 6 failed** after 507 s
+- The app is not on the home screen
+- After the change: the app is still running, cards among the recent apps: 0
+- **icons: passed** after 135 s
