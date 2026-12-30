@@ -1,0 +1,10 @@
+- Android 14 (API 34), 720 x 1560 pixels
+- The released APK opens, 6213 ms until the first picture
+- The real server answers: "Wrong username or password."
+- es: username, password, shown password, hidden password have the kinds ['0x0', '0x0', '0x0', '0x0']
+- ja: username, password, shown password, hidden password have the kinds ['0x0', '0x0', '0x0', '0x0']
+- zh-Hans: username, password, shown password, hidden password have the kinds ['0x0', '0x0', '0x0', '0x0']
+- ko: username, password, shown password, hidden password have the kinds ['0x0', '0x0', '0x80090', '0x80090']
+- ru: username, password, shown password, hidden password have the kinds ['0x80081', '0x80001', '0x80081', '0x80090']
+- Typing while Android clears away the old fields: 0 of 14 rounds crashed 
+- **live: passed** after 211 s
