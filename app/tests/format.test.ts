@@ -7,6 +7,7 @@ import {
   fmtBytes,
   fmtDateTime,
   fmtDay,
+  fmtDistance,
   fmtMinutes,
   fmtRange,
   fmtRangeAndLength,
@@ -99,5 +100,12 @@ describe('durations and sizes', () => {
     assert.equal(fmtBytes(1536), '1.5 KB');
     assert.equal(fmtBytes(1363149), '1.3 MB');
     assert.equal(fmtBytes(26214400), '25 MB');
+  });
+});
+
+describe('distances', () => {
+  it('are as exact as people say them', () => {
+    const written = [0, 4, 348, 994, 995, 1049, 2400, 9940, 9960, 120_300].map(fmtDistance);
+    assert.deepEqual(written, ['10 m', '10 m', '350 m', '990 m', '1.0 km', '1.0 km', '2.4 km', '9.9 km', '10 km', '120 km']);
   });
 });

@@ -9,15 +9,18 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { Lock } from '@/components/Lock';
+import { MessageGate } from '@/components/MessageGate';
 import { startBackgroundChecks } from '@/lib/background';
 import { IS_CONFIGURED } from '@/lib/config';
 import { useFontsReady } from '@/lib/fonts';
 import { useLiveUpdates } from '@/lib/live';
 import { useLocked, windowClosed } from '@/lib/lock';
+import { useMessagesToConfirm } from '@/lib/messages';
 import { setupNotifications, useNotificationTaps } from '@/lib/notify';
 import { usePhoneWatch } from '@/lib/phone-watch';
 import { queryClient } from '@/lib/query';
 import { SessionProvider, useSession } from '@/lib/session';
+import type { Role } from '@/lib/types';
 import { t } from '@/text';
 import { Button, Empty, Loading, navigationTheme, OverlayHost, ThemeProvider, toast, ToastHost, useColors } from '@/ui';
 
@@ -58,24 +61,41 @@ function Themed({ children }: { children: ReactNode }) {
   );
 }
 
-// Only a sign-in is locked. Without one, there is nothing to protect.
+// Only a sign-in is locked: without one, there is nothing to protect. The owner decides for which accounts.
 function useIsLocked(): boolean {
   const { state } = useSession();
-  return useLocked() && state.status === 'signed_in';
+  return useLocked() && state.status === 'signed_in' && state.profile.needs_lock !== false;
 }
 
-// Under the lock, everything goes on, but nobody can see it, touch it or have it read to them.
+// Under the lock and under a message that has to be confirmed, everything goes on, but nobody can see it, touch it or
+// have it read to them.
 function App() {
   const fontsReady = useFontsReady();
+  const { state } = useSession();
+  const profile = state.status === 'signed_in' ? state.profile : null;
+  const messages = useMessagesToConfirm(profile);
   const locked = useIsLocked();
+  const covered = locked || messages.length > 0;
+
   return (
     <>
-      <View style={styles.flex} collapsable={false} importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}>
+      <View style={styles.flex} collapsable={false} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}>
         {fontsReady ? <AppNavigator /> : null}
         <OverlayHost />
-        {locked ? null : <ToastHost />}
+        {covered ? null : <ToastHost />}
       </View>
-      {fontsReady && locked ? <Lock /> : null}
+      {fontsReady ? (
+        <>
+          <View
+            pointerEvents="box-none"
+            style={StyleSheet.absoluteFill}
+            importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
+          >
+            <MessageGate messages={messages} owner={profile?.owner_name ?? null} />
+          </View>
+          <Lock locked={locked} />
+        </>
+      ) : null}
     </>
   );
 }
@@ -137,25 +157,33 @@ function AppNavigator() {
           <Stack.Screen name="share" options={{ title: t.share.share }} />
           <Stack.Screen name="set-location" options={{ title: t.setLocation.title, ...FORM }} />
           <Stack.Screen name="location-share" options={{ title: t.shareLocation.title, ...FORM }} />
+          <Stack.Screen name="location-ask" options={{ title: t.askLocation.title, ...FORM }} />
           <Stack.Screen name="account/new" options={{ title: t.accounts.newTitle, ...FORM }} />
+          <Stack.Screen name="account/password" options={{ title: t.password.title, ...FORM }} />
           <Stack.Screen name="account/[id]" options={{ title: t.accounts.account }} />
+          <Stack.Screen name="message/new" options={{ title: t.messages.newTitle, ...FORM }} />
         </Stack.Protected>
         <Stack.Protected guard={signedIn && !isOwner} redirectTo={home}>
           <Stack.Screen name="member" options={{ title: t.tabs.home, animation: 'fade' }} />
           <Stack.Screen name="room-request" options={{ title: t.visit.title, ...FORM }} />
           <Stack.Screen name="meeting-request" options={{ title: t.meetings.book, ...FORM }} />
+          <Stack.Screen name="send-location" options={{ title: t.sendLocation.title, ...FORM }} />
         </Stack.Protected>
         <Stack.Protected guard={signedIn} redirectTo={home}>
           <Stack.Screen name="request/[id]" options={{ title: t.request.title }} />
           <Stack.Screen name="item/[id]" options={{ title: t.items.item }} />
           <Stack.Screen name="folder/[id]" options={{ title: t.files.folder }} />
+          <Stack.Screen name="place" options={{ title: t.location.place }} />
+          <Stack.Screen name="pick-place" options={{ title: t.pickPlace.title, ...FORM }} />
+          <Stack.Screen name="messages" options={{ title: t.messages.title }} />
+          <Stack.Screen name="message/[id]" options={{ title: t.messages.message }} />
           <Stack.Screen name="notifications" options={{ title: t.notifications.title }} />
           <Stack.Screen name="settings" options={{ title: t.settings.title }} />
           <Stack.Screen name="app-icon" options={{ title: t.appIcon.title }} />
           <Stack.Screen name="language" options={{ title: t.language.title }} />
         </Stack.Protected>
       </Stack>
-      {signedIn ? <NotificationTaps /> : null}
+      {signedIn ? <NotificationTaps who={state.profile.role} /> : null}
     </>
   );
 }
@@ -205,8 +233,8 @@ function SplashEnd() {
 }
 
 // Opens what was tapped on top of the first screen, once that is there, so that Back leads to it.
-function NotificationTaps() {
-  useNotificationTaps(useHasStarted());
+function NotificationTaps({ who }: { who: Role }) {
+  useNotificationTaps(useHasStarted(), who);
   return null;
 }
 

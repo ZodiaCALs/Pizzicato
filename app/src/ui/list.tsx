@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  Animated,
   Pressable,
   StyleSheet,
   View,
@@ -21,6 +22,7 @@ import {
 } from 'react-native';
 
 import { Icon, IconTile, type IconName } from './icon';
+import { useFadeIn } from './motion';
 import { useRowsToDraw } from './pieces';
 import { Text } from './text';
 import { useColors } from './theme';
@@ -62,8 +64,9 @@ export function ListSection({
   const c = useColors();
   const all = flatten(children);
   const rows = all.slice(0, useRowsToDraw(all.length));
+  const fade = useFadeIn();
   return (
-    <View style={[styles.section, style]}>
+    <Animated.View style={[styles.section, style, fade]}>
       {header || headerRight ? (
         <View style={[styles.header, prominent ? styles.headerProminent : null]}>
           {header ? (
@@ -104,7 +107,7 @@ export function ListSection({
           <View style={styles.footer}>{footer}</View>
         )
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 

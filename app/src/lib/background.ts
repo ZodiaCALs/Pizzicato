@@ -6,6 +6,7 @@ import * as TaskManager from 'expo-task-manager';
 import backgroundCheck from '../../modules/background-check';
 
 import { followLanguage } from './language';
+import { tellServer } from './messages';
 import { showNewNotifications } from './notify';
 import { reportMove } from './register-device';
 
@@ -17,6 +18,7 @@ TaskManager.defineTask(CHECK_TASK, async () => {
   for (const pause of [5_000, 20_000, 0]) {
     try {
       await showNewNotifications();
+      await tellServer();
       await reportMove();
       return;
     } catch {

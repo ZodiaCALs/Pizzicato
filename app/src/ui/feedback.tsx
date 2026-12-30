@@ -1,8 +1,8 @@
 // Empty, loading and error states, status pills, notices and progress, in the
 // iOS manner (ContentUnavailableView, tinted badges, thin progress bars).
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Animated, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { errorMessage } from '@/lib/errors';
 import { t } from '@/text';
@@ -10,6 +10,7 @@ import { t } from '@/text';
 import { Button } from './button';
 import { Icon, type IconName } from './icon';
 import { MARGIN } from './list';
+import { CameLate, useFadeIn } from './motion';
 import { Spinner } from './spinner';
 import { Text } from './text';
 import { toneColors, useColors, type Tone } from './theme';
@@ -27,8 +28,9 @@ export function Empty({
   action?: ReactNode;
   compact?: boolean;
 }) {
+  const fade = useFadeIn();
   return (
-    <View style={[styles.empty, compact ? styles.emptyCompact : null]}>
+    <Animated.View style={[styles.empty, compact ? styles.emptyCompact : null, fade]}>
       <Icon name={icon} size={compact ? 40 : 52} color="secondaryLabel" />
       <Text variant={compact ? 'title3' : 'title2'} weight="bold" align="center">
         {title}
@@ -39,7 +41,7 @@ export function Empty({
         </Text>
       ) : null}
       {action ? <View style={styles.emptyAction}>{action}</View> : null}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -71,7 +73,8 @@ export function QueryView<T>({
   query: Pick<UseQueryResult<T>, 'data' | 'error' | 'isPending' | 'refetch'>;
   children: (data: T) => ReactNode;
 }) {
-  if (query.data !== undefined) return <>{children(query.data)}</>;
+  const [isLate] = useState(query.data === undefined);
+  if (query.data !== undefined) return <CameLate value={isLate}>{children(query.data)}</CameLate>;
   if (query.isPending) return <Loading />;
   return <ErrorView error={query.error} onRetry={() => void query.refetch()} />;
 }

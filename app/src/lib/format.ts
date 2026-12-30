@@ -69,9 +69,11 @@ export function dayPerLine(range: string): string {
 }
 
 export function fmtRangeAndLength(from: DateInput, until: DateInput): string {
-  const length = fmtDuration(from, until).replace(/ /g, '\u00a0');
-  return t.dates.withLength(dayPerLine(fmtRange(from, until)), length);
+  return t.dates.withLength(dayPerLine(fmtRange(from, until)), unbroken(fmtDuration(from, until)));
 }
+
+// Keeps a few words on one line, so that no "h" stands alone on the next one.
+export const unbroken = (words: string) => words.replace(/ /g, '\u00a0');
 
 // What is said here changes all the time, so screens pass the time of useNow().
 export function fmtAgo(value: DateInput, now: DateInput): string {
@@ -101,6 +103,15 @@ export function fmtBytes(bytes: number): string {
     unit += 1;
   }
   return `${value < 10 ? value.toFixed(1).replace('.', decimalPoint) : Math.round(value)} ${sizes[unit]}`;
+}
+
+// "350 m", "2.4 km", "120 km".
+export function fmtDistance(meters: number): string {
+  const { meters: inMeters, kilometers, decimalPoint } = t.dates;
+  const tens = Math.max(1, Math.round(meters / 10));
+  if (tens < 100) return inMeters(tens * 10);
+  const km = meters / 1000;
+  return kilometers(km < 9.95 ? km.toFixed(1).replace('.', decimalPoint) : String(Math.round(km)));
 }
 
 export function addMinutes(value: DateInput, minutes: number): Date {

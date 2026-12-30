@@ -52,6 +52,7 @@ export const en = {
     nextMonth: 'Next month',
     newOnTab: (tab: string, n: number) => `${tab}, ${n} new`,
     list: (names: string[]) => names.join(', '),
+    clearSearch: 'Clear search',
   },
 
   dates: {
@@ -86,6 +87,9 @@ export const en = {
     yesterday: 'yesterday',
     ended: 'ended',
     left: (duration: string, _minutes: number) => `${duration} left`,
+
+    meters: (n: number) => `${n} m`,
+    kilometers: (n: string) => `${n} km`,
 
     decimalPoint: '.',
     sizes: ['B', 'KB', 'MB', 'GB', 'TB'],
@@ -124,7 +128,7 @@ export const en = {
     meetings: { label: 'Meetings', description: 'Book a time to meet you' },
     rentals: { label: 'Rentals', description: 'Borrow items from the catalog' },
     files: { label: 'Files', description: 'See files shared with them' },
-    location: { label: 'Location', description: 'Ask to see your location' },
+    location: { label: 'Location', description: 'See your location, and share theirs with you' },
   },
 
   // Under the symbols at the bottom of the screen, so they have to be short.
@@ -138,7 +142,7 @@ export const en = {
     location: 'Location',
     requests: 'Requests',
     items: 'Items',
-    people: 'People',
+    accounts: 'Accounts',
   },
 
   // --- Opening the app and signing in ------------------------------------------------------------
@@ -193,12 +197,16 @@ export const en = {
     owner: 'Owner',
     member: 'Member',
     ownerCan: 'You manage everything',
-    ownerCanText: 'Accounts, rooms, meetings, items, files and your location.',
+    ownerCanText: 'Accounts, messages, rooms, meetings, items, files and locations.',
+    yourAccount: 'Your Account',
     memberCan: 'You can use',
     noFunctions: 'No functions',
     thisPhone: 'This Phone',
     thisPhoneText: 'Your account is signed in on this phone only. Signing in on another phone signs you out here.',
     device: 'Device',
+    lock: 'Fingerprint, Face or PIN',
+    lockOn: 'At every start',
+    lockOff: 'Off', // the lock
     checkNotifications: 'Check Notifications',
     notificationsOn: 'Notifications are on.',
     notificationsOff: 'Notifications are off. Turn them on in the phone settings for Pizzicato.',
@@ -402,7 +410,7 @@ export const en = {
       meetings: { label: 'Book a Meeting', detail: 'Find a time' },
       rentals: { label: 'Rent an Item', detail: 'Borrow things' },
       files: { label: 'Shared Files', detail: 'Open documents' },
-      location: { label: 'Location', detail: 'See where to go' },
+      location: { label: 'Location', detail: 'See and share places' },
     },
     noFunctions: 'Your account has no functions turned on yet. Ask the owner to turn them on.',
     myRequests: 'My Requests',
@@ -595,7 +603,6 @@ export const en = {
     allLent: 'All lent out right now',
     // For members.
     search: 'Search items',
-    clearSearch: 'Clear search',
     noResults: 'No Results',
     noResultsText: (search: string) => `Nothing matches “${search}”.`,
     nothingToRent: 'Nothing to Rent Yet',
@@ -752,15 +759,64 @@ export const en = {
     someone: 'Someone', // whose account is deleted
   },
 
-  // --- The owner's location --------------------------------------------------------------------------------
+  // --- Messages from the owner -----------------------------------------------------------------------------
+
+  messages: {
+    title: 'Messages',
+    message: 'Message',
+    from: (owner: string | null) => `Message from ${owner ?? 'the Owner'}`,
+    notFound: 'Message Not Found',
+
+    // It covers the app of a member until it is confirmed.
+    confirm: 'I Have Read This',
+    confirmFirst: 'Confirm this message to go on.',
+    more: (n: number) => `${count(n, 'more message', 'more messages')} after this one`,
+    youConfirmed: 'You confirmed it',
+    none: 'No Messages',
+    noneText: 'Messages from the owner appear here.',
+
+    // For the owner.
+    new: 'New message',
+    newTitle: 'New Message',
+    noneShort: 'Send a text that members have to confirm',
+    noneOwnerText: 'A message covers the whole app of a member until they confirm it. Write the first one with the + button.',
+    listText: 'A message covers the app of each member until they confirm it.',
+    confirmedBy: (n: number, all: number) => `${n} of ${all} confirmed`,
+    write: 'Write a message',
+    sendText: 'They get a notification. The next time they open Pizzicato, they have to confirm the message before they can go on.',
+    to: 'To',
+    everybody: 'Choose All',
+    nobody: 'Choose None',
+    send: 'Send',
+    sent: 'Message sent',
+    notYet: (n: number) => `Not Confirmed Yet (${n})`,
+    confirmed: (n: number) => `Confirmed (${n})`,
+    delete: 'Delete Message',
+    deleteFooter: 'It also goes away on the phones where it still waits.',
+    deleteQuestion: 'Delete This Message?',
+    deleteText: 'Nobody can read it any more, also those who have confirmed it.',
+    deleted: 'Message deleted',
+  },
+
+  // --- Locations: the owner's and those of members ---------------------------------------------------------
 
   location: {
+    place: 'Location',
+    map: 'Map',
+    showMap: 'Show the large map',
     updated: (ago: string) => `Updated ${ago}`, // "Updated 5 min ago"
     openInMaps: 'Open in Maps',
+    amap: 'Amap',
+    baidu: 'Baidu Maps',
+    otherMaps: 'Another Map App',
     copyAddress: 'Copy Address',
     copy: 'Copy',
     copied: 'Copied',
-    noMaps: 'No maps app found on this phone.',
+    noMaps: 'This map app is not on this phone.',
+    me: 'Me',
+    mine: 'My Location', // the half of the page with the own one
+    over: 'Not Shared Any More',
+    overText: 'The time for this location is over, or somebody has stopped sharing it.',
 
     // For members.
     off: 'Location Is Off',
@@ -775,6 +831,22 @@ export const en = {
     notShared: 'No Location Shared',
     notSharedText: 'You have access, but the owner has not set a location. Pull down to check again.',
     yourRequests: 'Your Location Requests',
+    // The place that a member shares with the owner.
+    sendMine: 'Share My Location',
+    sendAnother: 'Share Another Place',
+    notSharingMineText: (owner: string | null) => `${owner ?? 'The owner'} does not see where you are.`,
+    canSeeUntil: (owner: string | null, until: string, left: string) =>
+      `${owner ?? 'The owner'} can see this until ${until} (${left}).`,
+    stopMine: 'Stop Sharing',
+    stopMineText: (owner: string | null) => `${owner ?? 'The owner'} will no longer see your location.`,
+    savedPlacesMineText: 'Tap a place to share it.',
+    asksYou: (owner: string | null) => `${owner ?? 'The owner'} asks where you are`,
+    asksYouText: 'You choose which place to share, and for how long.',
+    decline: 'Do Not Share',
+    declineQuestion: 'Do Not Share?',
+    declineText: 'You can add a reason.',
+    declineConfirm: 'Do Not Share',
+    declined: 'The owner has been told.',
 
     // For the owner.
     sharing: 'You Are Sharing',
@@ -798,6 +870,18 @@ export const en = {
     stopText: (name: string | null) => `${name ?? 'This member'} will no longer see your location.`,
     stopped: 'Stopped sharing',
     nobody: 'Nobody can see your location.',
+    // What members share with the owner. `n` of them do so now.
+    members: (n: number) => (n ? `Members (${n})` : 'Members'),
+    noMembers: 'Nobody Shares a Location',
+    noMembersText: 'Members can share a place with you on their Location page.',
+    sharedWithYou: 'Shared with You',
+    showAll: 'Show All on the Map',
+    askMembers: 'Ask for a Location',
+    askMembersText: 'They get a notification and choose which place to share.',
+    waitingFor: 'Waiting for an Answer',
+    askedAgo: (ago: string) => `Asked ${ago}`,
+    takeBack: 'Withdraw', // the question
+    takenBack: 'Withdrawn',
     savedPlaces: 'Saved Places',
     savedPlacesText: 'Tap a place to share it now.',
     noSavedPlaces: 'No saved places',
@@ -807,33 +891,62 @@ export const en = {
     placeDeleted: 'Place deleted',
   },
 
-  // The owner sets the place to share.
+  // The form for a place to share.
   setLocation: {
     title: 'Your Location',
     share: 'Share',
     shareLabel: 'Share this location',
+    choosePlace: 'Choose on the Map or Search',
+    changePlace: 'Choose Another Place',
     whereIAm: 'Use Where I Am Now',
-    whereIAmText: 'Your position is read only when you tap this. It is never tracked.',
+    whereIAmText: 'Your position is read only when you tap “Use Where I Am Now”. It is never tracked.',
     place: 'Place',
     placeName: 'Name, e.g. Home or Studio',
     address: 'Address (optional)',
-    findCoordinates: 'Find Coordinates for This Address',
-    coordinates: 'Coordinates',
-    coordinatesText: 'Optional. With coordinates, members can open the place in a maps app.',
-    latitude: 'Latitude',
-    longitude: 'Longitude',
     note: 'Note',
-    noteField: 'Note for members (optional)',
+    noteField: 'Note (optional)',
     save: 'Save to My Places',
     updated: 'Location updated. Members with access see it now.',
+    placeRequired: 'Choose a place first.',
     nameRequired: 'Give the place a name.',
-    coordinatesInvalid: 'Enter both latitude and longitude as numbers, or leave both empty.',
     currentPosition: 'Current position', // the name of a place without an address
     turnedOff: 'Location is turned off on this phone. Turn it on, then try again.',
     positionNotFound: 'Your position could not be found. Try again near a window, or type the place.',
     notPermitted: 'Allow location access for Pizzicato to use your current position.',
-    noLookup: 'Address lookup is not available on this phone.',
-    addressNotFound: 'No place was found for this address.',
+  },
+
+  // The map on which a place is chosen.
+  pickPlace: {
+    title: 'Choose a Place',
+    search: 'Search for a place or an address',
+    searchText: 'For example the name of a station, a shop or a street.',
+    found: 'Places',
+    foundText: 'From OpenStreetMap and this phone. A place that is missing can be chosen on the map.',
+    nothing: (text: string) => `Nothing was found for “${text}”. You can also choose the place on the map.`,
+    noSearch: 'The search is not answering right now. You can also choose the place on the map.',
+    unnamed: 'Place on the map', // one without a name or an address
+    noAddress: 'No address known',
+    tooFar: 'Move closer to choose a place, or search for it.',
+    finding: 'Finding the address…',
+    choose: 'Choose This Place',
+  },
+
+  // A member shares a place with the owner.
+  sendLocation: {
+    title: 'Share My Location',
+    send: 'Share',
+    sendLabel: 'Share this location',
+    text: (owner: string | null) => `${owner ?? 'The owner'} sees the place until the time is up. You can stop it earlier.`,
+    sent: 'Location shared',
+  },
+
+  // The owner asks members for a place.
+  askLocation: {
+    title: 'Ask for a Location',
+    ask: 'Ask',
+    who: 'Who',
+    whoText: 'They get a notification and choose which place to share with you. They can also say no.',
+    asked: 'They have been asked',
   },
 
   // The owner lets members see the location without being asked.
@@ -852,6 +965,9 @@ export const en = {
   // --- Accounts ---------------------------------------------------------------------------------------------
 
   accounts: {
+    yours: 'You',
+    members: 'Members',
+    search: 'Search accounts',
     new: 'New account',
     none: 'No Accounts Yet',
     noneText: 'Create an account for each person with the + button, then give them the username and password.',
@@ -876,17 +992,28 @@ export const en = {
     canUse: 'What They Can Use',
     saveChanges: 'Save Changes',
     saved: 'Saved. Their app updates within a minute.',
+    savedOwn: 'Saved',
+    usernameText: 'They sign in with this name from now on. Tell them when you change it.',
+    ownUsernameText: 'You sign in with this name from now on.',
+    usernameChanged: (username: string) => `Saved. The username is now ${username}.`,
+
+    contact: 'Contact',
+    sendMessage: 'Send a Message',
+    askLocation: 'Ask for a Location',
 
     signIn: 'Sign-In',
+    lock: 'Ask for Fingerprint, Face or PIN',
+    lockText: 'The app then asks at every start, and after more than a minute away. The phone needs a screen lock for that.',
+    ownLockText: 'The app then asks at every start on your phone, and after more than a minute away.',
+    lockOn: 'The app asks from now on.',
+    lockOff: 'The app no longer asks.',
     signOut: 'Sign Out of Their Phone',
     signOutQuestion: 'Sign Out of Their Phone?',
     signOutText: (name: string) => `${name} must sign in again.`,
     signOutConfirm: 'Sign Out',
     signedOut: 'Signed out',
     newPassword: 'Set a New Password',
-    newPasswordQuestion: 'Set a New Password?',
-    newPasswordText: 'They will be signed out and need the new password.',
-    continue: 'Continue',
+    changePassword: 'Change Password', // the owner's own
     enabled: 'Account enabled', // the switch
     nowEnabled: 'Account enabled',
     nowDisabled: 'Account disabled',
@@ -919,6 +1046,17 @@ export const en = {
     copy: 'Copy',
     copied: 'Copied',
     done: 'Done',
+  },
+
+  password: {
+    title: 'New Password',
+    set: 'Set',
+    next: 'New password',
+    memberText: 'They are signed out and need the new password.',
+    current: 'Current password',
+    ownText: 'You stay signed in on this phone.',
+    changed: 'Password changed',
+    wrongCurrent: 'The current password is wrong.',
   },
 
   // --- Texts from the server ---------------------------------------------------------------------------------
@@ -1012,6 +1150,11 @@ export const en = {
     accessEnded: 'This access has already ended.',
     placeName: 'Give the place a name.',
     coordinates: 'Give both latitude and longitude, or neither.',
+    tooManyPlaces: 'You can save up to 100 places. Delete one first.',
+
+    messageEmpty: 'Please write a message.',
+    messageAccounts: 'One of these accounts is disabled or deleted.',
+    noMessage: 'This message does not exist.',
 
     noFile: 'This file does not exist.',
     noFolder: 'This folder does not exist.',
@@ -1045,6 +1188,7 @@ export const en = {
     enterPassword: 'Enter a password.',
     password: 'Passwords are 8-72 characters.',
     notCreated: 'The account could not be created.',
+    usernameNotChanged: 'The username could not be changed.',
     passwordNotChanged: 'The password could not be changed.',
     notDeleted: 'The account could not be deleted.',
     failed: 'The request failed.',
@@ -1072,6 +1216,9 @@ export const en = {
     locationRequest: 'Location request',
     locationShared: 'Location shared with you',
     locationDeclined: 'Location request declined',
+    locationAsked: 'Where are you?',
+    locationNotShared: 'Location not shared',
+    message: 'New message',
     shared: 'Shared with you',
     cancelled: 'Approved request cancelled',
   },
@@ -1093,6 +1240,9 @@ export const en = {
     locationRequest: '{name} asks to see your location for {duration}.',
     locationRequestReason: '{name} asks to see your location for {duration}. Reason: {reason}',
     location: "You can see {name}'s location until {time}. {message}",
+    memberLocation: '{name} shares a location with you. You can see it until {time}.',
+    locationAsked: '{name} asks for your location. {message}',
+    locationNotShared: '{name} does not share a location with you now. {message}',
     folder: 'Folder: {name}',
     folderUntil: 'Folder: {name} (until {time})',
     file: 'File: {name}',

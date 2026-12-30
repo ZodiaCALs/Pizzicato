@@ -73,7 +73,7 @@ export function DurationChips({
 }
 
 // Members to choose, with a round check each. Members who may not use the
-// function, or are disabled, are shown but cannot be chosen.
+// function (if it is about one), or are disabled, are shown but cannot be chosen.
 export function MemberRows({
   members,
   selected,
@@ -83,13 +83,13 @@ export function MemberRows({
   members: Account[];
   selected: string[];
   onChange: (ids: string[]) => void;
-  feature: Feature;
+  feature?: Feature;
 }) {
   if (!members.length) return <ListRow title={t.accounts.noMembers} disabled />;
   return (
     <>
       {members.map((m) => {
-        const allowed = m.is_active && m.features.includes(feature);
+        const allowed = m.is_active && (!feature || m.features.includes(feature));
         const checked = selected.includes(m.id);
         return (
           <CheckRow
@@ -98,7 +98,7 @@ export function MemberRows({
             subtitle={
               allowed
                 ? `@${m.username}`
-                : m.is_active
+                : m.is_active && feature
                   ? t.accounts.functionOff(t.features[feature].label)
                   : t.accounts.accountDisabled
             }

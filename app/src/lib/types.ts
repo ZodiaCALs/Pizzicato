@@ -11,6 +11,14 @@ export interface Profile {
   display_name: string;
   role: Role;
   features: Feature[];
+  // Both are missing from a server that is older than version 1.0.1.
+  needs_lock?: boolean; // whether the app asks for a fingerprint, a face or the PIN
+  owner_name?: string;
+}
+
+export interface Person {
+  display_name: string;
+  username: string;
 }
 
 export interface DeviceSession {
@@ -90,7 +98,7 @@ export interface RequestRow {
   cancelled_at: string | null;
   created_at: string;
   updated_at: string;
-  requester: { display_name: string; username: string } | null;
+  requester: Person | null;
   room: RoomDetails | null;
   location: LocationDetails | null;
   rental: RentalDetails | null;
@@ -168,13 +176,28 @@ export interface FileGrant {
   created_at: string;
 }
 
+// A text from the owner that members have to confirm. A member only sees one recipient: himself or herself.
+export interface Message {
+  id: string;
+  body: string;
+  created_at: string;
+  recipients: { user_id: string; confirmed_at: string | null; user: Person | null }[];
+}
+
 export interface AppNotification {
   id: string;
   title: string;
   body: string | null;
   request_id: string | null;
+  message_id?: string | null;
+  page?: 'location' | null; // what it is about, when it is not a request
   read_at: string | null;
   created_at: string;
+}
+
+export interface MapPoint {
+  latitude: number;
+  longitude: number;
 }
 
 export interface Place {
@@ -192,6 +215,21 @@ export interface SharedLocation extends Place {
 export interface SavedPlace extends Place {
   id: string;
   created_at: string;
+}
+
+// A place that a member shares with the owner.
+export interface MemberPlace extends SharedLocation {
+  user_id: string;
+  access_until: string;
+  user: Person | null;
+}
+
+// The owner has asked this member for a place.
+export interface LocationAsk {
+  user_id: string;
+  message: string | null;
+  created_at: string;
+  user: Person | null;
 }
 
 export type OwnerLocationResult =

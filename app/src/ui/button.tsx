@@ -1,10 +1,13 @@
 // Capsule buttons in the iOS styles: filled, tinted, gray and plain.
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from './icon';
+import { useSquish } from './motion';
 import { Spinner } from './spinner';
 import { Text, type Variant } from './text';
 import { useColors, withAlpha } from './theme';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export type ButtonVariant = 'filled' | 'tinted' | 'gray' | 'plain';
 export type ButtonSize = 'large' | 'medium' | 'small';
@@ -16,7 +19,8 @@ const SIZES: Record<ButtonSize, { height: number; padding: number; text: Variant
 };
 
 export interface ButtonProps {
-  title: string;
+  /** Without one, the button is only its icon, and needs a label. */
+  title?: string;
   onPress?: () => void;
   variant?: ButtonVariant;
   size?: ButtonSize;
@@ -42,6 +46,7 @@ export function Button({
 }: ButtonProps) {
   const c = useColors();
   const s = SIZES[size];
+  const squish = useSquish();
   const off = disabled || loading;
   const accent = destructive ? c.red : c.tintFill;
   const accentText = destructive ? c.redText : c.tint;
@@ -59,23 +64,25 @@ export function Button({
   if (off && variant !== 'filled') foreground = c.tertiaryLabel;
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
+      onPressIn={squish.onPressIn}
+      onPressOut={squish.onPressOut}
       disabled={off}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ disabled: Boolean(off), busy: Boolean(loading) }}
       hitSlop={Math.max(0, (48 - s.height) / 2)}
-      style={({ pressed }) => [
+      style={[
         styles.base,
         {
           minHeight: s.height,
           borderRadius: s.height / 2,
           paddingHorizontal: variant === 'plain' ? 4 : s.padding,
           backgroundColor: background,
-          opacity: pressed ? 0.6 : 1,
         },
         style,
+        squish.style,
       ]}
     >
       {loading ? (
@@ -83,12 +90,14 @@ export function Button({
       ) : (
         <View style={styles.content}>
           {icon ? <Icon name={icon} size={s.icon} color={foreground} /> : null}
-          <Text variant={s.text} weight="semibold" color={foreground} numberOfLines={1}>
-            {title}
-          </Text>
+          {title ? (
+            <Text variant={s.text} weight="semibold" color={foreground} numberOfLines={1}>
+              {title}
+            </Text>
+          ) : null}
         </View>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

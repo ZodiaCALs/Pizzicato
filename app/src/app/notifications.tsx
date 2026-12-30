@@ -3,9 +3,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { keys, listNotifications, markNotificationsRead } from '@/lib/api';
 import { fmtAgo } from '@/lib/format';
-import { openScreen } from '@/lib/open-screen';
+import { openLocation, openScreen } from '@/lib/open-screen';
 import { newsHere } from '@/lib/phone-zone';
 import { useScreenQuery } from '@/lib/query';
+import { useProfile } from '@/lib/session';
 import type { AppNotification } from '@/lib/types';
 import { useNow } from '@/lib/use-now';
 import { t } from '@/text';
@@ -15,6 +16,7 @@ export default function NotificationsScreen() {
   const c = useColors();
   const now = useNow();
   const queryClient = useQueryClient();
+  const { role } = useProfile();
   const list = useScreenQuery({ queryKey: keys.notifications, queryFn: listNotifications });
   const markRead = useMutation({
     mutationFn: (ids?: string[]) => markNotificationsRead(ids),
@@ -25,6 +27,8 @@ export default function NotificationsScreen() {
   const open = (n: AppNotification) => {
     if (!n.read_at) markRead.mutate([n.id]);
     if (n.request_id) openScreen({ pathname: '/request/[id]', params: { id: n.request_id } });
+    else if (n.message_id) openScreen({ pathname: '/message/[id]', params: { id: n.message_id } });
+    else if (n.page === 'location') openLocation(role);
   };
 
   return (
@@ -43,7 +47,7 @@ export default function NotificationsScreen() {
                   <ListRow
                     key={n.id}
                     onPress={() => open(n)}
-                    accessory={n.request_id ? 'chevron' : 'none'}
+                    accessory={n.request_id || n.message_id || n.page ? 'chevron' : 'none'}
                     leading={<View style={[styles.dot, { backgroundColor: n.read_at ? 'transparent' : c.tint }]} />}
                     leadingWidth={10}
                     title={

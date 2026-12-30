@@ -398,6 +398,46 @@ const buttonStyle = StyleSheet.create({
   button: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
 });
 
+// A rounded field with a magnifying glass, and a button that empties it.
+export function SearchField({
+  value,
+  onChangeText,
+  placeholder,
+  style,
+  ...input
+}: Omit<TextInputProps, 'style'> & { value: string; onChangeText: (text: string) => void; placeholder: string; style?: StyleProp<ViewStyle> }) {
+  const c = useColors();
+  return (
+    <View style={[searchStyles.field, { backgroundColor: c.tertiaryFill }, style]}>
+      <Icon name="search" size={19} color={c.secondaryLabel} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={c.secondaryLabel}
+        accessibilityLabel={placeholder}
+        autoCorrect={false}
+        returnKeyType="search"
+        selectionColor={c.tint}
+        cursorColor={c.tint}
+        maxFontSizeMultiplier={MAX_GROWTH}
+        {...input}
+        style={[font('body'), searchStyles.input, { color: c.label }, WEB_INPUT]}
+      />
+      {value ? (
+        <Pressable onPress={() => onChangeText('')} accessibilityRole="button" accessibilityLabel={t.kit.clearSearch} hitSlop={10}>
+          <Icon name="close-circle" size={18} color={c.tertiaryLabel} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const searchStyles = StyleSheet.create({
+  field: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: 22, paddingHorizontal: 14 },
+  input: { flex: 1, paddingVertical: 0, includeFontPadding: false },
+});
+
 // --- Pickers -----------------------------------------------------------------
 
 // A row showing the chosen option; tapping it lists the options in a sheet.

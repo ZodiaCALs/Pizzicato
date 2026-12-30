@@ -14,11 +14,15 @@ import type {
   FileRow,
   Folder,
   Item,
+  LocationAsk,
   MeetBy,
   MeetingDetails,
   MeetingSettings,
+  MemberPlace,
+  Message,
   MovedItem,
   OwnerLocationResult,
+  Person,
   Place,
   RequestKind,
   RequestRow,
@@ -492,30 +496,54 @@ export const revokeLocationAccess = (requestId: string) =>
   rpc('revoke_location_access', { p_request_id: requestId });
 
 export const setOwnerLocation = (place: Place & { note: string | null }) =>
-  rpc('set_owner_location', {
-    p_label: place.label.trim(),
-    p_address: clean(place.address),
-    p_latitude: place.latitude,
-    p_longitude: place.longitude,
-    p_note: clean(place.note),
-  });
+  rpc('set_owner_location', { ...placeValues(place), p_note: clean(place.note) });
 
 export const clearOwnerLocation = () => rpc('clear_owner_location');
 
+// Everybody has saved places of their own.
 export const listSavedPlaces = () =>
   run<SavedPlace[]>(supabase.from('saved_places').select('*').order('label'));
 
-export const addSavedPlace = (place: Place) =>
-  run(
-    supabase.from('saved_places').insert({
-      label: place.label.trim(),
-      address: clean(place.address),
-      latitude: place.latitude,
-      longitude: place.longitude,
-    }),
-  );
+const placeValues = (place: Place) => ({
+  p_label: place.label.trim(),
+  p_address: clean(place.address),
+  p_latitude: place.latitude,
+  p_longitude: place.longitude,
+});
 
-export const deleteSavedPlace = (id: string) => run(supabase.from('saved_places').delete().eq('id', id));
+export const addSavedPlace = (place: Place) => rpc<string>('save_place', placeValues(place));
+
+export const deleteSavedPlace = (id: string) => rpc('delete_place', { p_id: id });
+
+// The other direction: members share a place with the owner.
+const MEMBER_PLACE = '*, user:profiles!user_id(display_name, username)';
+
+export async function listMemberPlaces(): Promise<MemberPlace[]> {
+  const rows = await run<MemberPlace[]>(
+    supabase.from('member_locations').select(MEMBER_PLACE).order('updated_at', { ascending: false }),
+  );
+  return rows.map((row) => ({ ...row, user: one(row.user) }));
+}
+
+export const getMyPlace = (userId: string) =>
+  run<MemberPlace | null>(supabase.from('member_locations').select('*').eq('user_id', userId).maybeSingle());
+
+export const shareMyPlace = (place: Place & { note: string | null }, minutes: number) =>
+  rpc('share_my_location', { ...placeValues(place), p_note: clean(place.note), p_minutes: minutes });
+
+export const stopMyPlace = () => rpc('stop_my_location');
+
+export async function listLocationAsks(): Promise<LocationAsk[]> {
+  const rows = await run<LocationAsk[]>(supabase.from('location_asks').select(MEMBER_PLACE).order('created_at'));
+  return rows.map((row) => ({ ...row, user: one(row.user) }));
+}
+
+export const askForLocation = (userIds: string[], message: string) =>
+  rpc('ask_for_location', { p_user_ids: userIds, p_message: clean(message) });
+
+export const cancelLocationAsk = (userId: string) => rpc('cancel_location_ask', { p_user_id: userId });
+
+export const declineLocationAsk = (reason: string) => rpc('decline_location_ask', { p_reason: clean(reason) });
 
 // ---------------------------------------------------------------------------
 // Files
@@ -581,7 +609,7 @@ export const renameFile = (id: string, name: string) =>
 export const deleteFile = (id: string) => run(supabase.from('files').delete().eq('id', id));
 
 export interface GrantWithUser extends FileGrant {
-  user: { display_name: string; username: string } | null;
+  user: Person | null;
 }
 
 export async function listGrants(target: { folderId?: string; fileId?: string }): Promise<GrantWithUser[]> {
@@ -663,10 +691,14 @@ export const setAccountActive = (id: string, active: boolean) =>
 
 export const signOutAccount = (id: string) => rpc('owner_sign_out_user', { p_user_id: id });
 
+export const setAccountLock = (id: string, needsLock: boolean) =>
+  rpc('owner_set_lock', { p_user_id: id, p_needs_lock: needsLock });
+
 async function accountsFunction<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error, response } = await supabase.functions.invoke('admin-accounts', { body });
   if (!error) return data as T;
   const refusal = await response?.json().catch(() => null);
+  if (refusal?.error === 'unknown_action') throw new AppError('old_server', t.errors.oldServer);
   if (typeof refusal?.message === 'string') throw new AppError(String(refusal.error ?? 'error'), refusalText(refusal.message));
   // Without a response, the reason why the request failed is in `context`.
   throw toAppError(error.context ?? error, response?.status ?? 0);
@@ -677,15 +709,51 @@ export interface NewAccount {
   password: string;
   display_name: string;
   features: Feature[];
+  needs_lock: boolean;
 }
 
 export const createAccount = (account: NewAccount) =>
   accountsFunction<{ user_id: string; username: string }>({ action: 'create', ...account });
 
+export const changeUsername = (userId: string, username: string) =>
+  accountsFunction<{ username: string }>({ action: 'change_username', user_id: userId, username });
+
 export const resetPassword = (userId: string, password: string) =>
   accountsFunction({ action: 'reset_password', user_id: userId, password });
 
 export const deleteAccount = (userId: string) => accountsFunction({ action: 'delete', user_id: userId });
+
+// ---------------------------------------------------------------------------
+// Messages from the owner
+// ---------------------------------------------------------------------------
+
+// The owner gets everything, a member the messages that were sent to this account.
+const messages = () =>
+  supabase
+    .from('messages')
+    .select('id, body, created_at, recipients:message_recipients(user_id, confirmed_at, user:profiles!user_id(display_name, username))');
+
+const normalizeMessage = (row: Message): Message => ({
+  ...row,
+  recipients: row.recipients.map((r) => ({ ...r, user: one(r.user) })),
+});
+
+export async function listMessages(): Promise<Message[]> {
+  const rows = await run<Message[]>(messages().order('created_at', { ascending: false }).limit(100));
+  return rows.map(normalizeMessage);
+}
+
+export async function getMessage(id: string): Promise<Message | null> {
+  const row = await run<Message | null>(messages().eq('id', id).maybeSingle());
+  return row ? normalizeMessage(row) : null;
+}
+
+export const sendMessage = (userIds: string[], body: string) =>
+  rpc<string>('send_message', { p_user_ids: userIds, p_body: body });
+
+export const confirmMessage = (id: string) => rpc('confirm_message', { p_message_id: id });
+
+export const deleteMessage = (id: string) => rpc('delete_message', { p_message_id: id });
 
 // ---------------------------------------------------------------------------
 // Notifications

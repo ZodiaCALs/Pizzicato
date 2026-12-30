@@ -4,8 +4,8 @@ import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query'
 
 import { keys } from './keys.ts';
 
-// The lists the tabs open with. The owner's location, saved places and photos
-// are left out on purpose.
+// The lists the tabs open with, and the messages that a member still has to confirm. Everything
+// about where somebody is, saved places and photos are left out on purpose.
 const MAIN_LISTS = new Set(
   [
     keys.myRequests,
@@ -21,6 +21,7 @@ const MAIN_LISTS = new Set(
     keys.shared,
     keys.usage,
     keys.accounts,
+    keys.messages,
     keys.notifications,
     keys.unread,
   ].map(hashKey),

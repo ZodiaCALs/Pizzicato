@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 
 const app = new URL('../', import.meta.url);
@@ -51,5 +52,41 @@ describe("the app's own Android code", () => {
     const start = read('node_modules/expo/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt');
     const [, onCreate] = /\n  override fun onCreate\(([\s\S]*?)\n  \}\n/.exec(start)!;
     assert.match(onCreate, /\n    reactActivityLifecycleListeners\.forEach \{ listener ->\n      listener\.onCreate\(/);
+  });
+});
+
+describe('the movements of the pages', () => {
+  const { ANIMATIONS } = createRequire(import.meta.url)('../plugins/withTransitions.js') as { ANIMATIONS: Record<string, string> };
+  const library = 'node_modules/react-native-screens/android/src/main/';
+
+  it('take the place of those that the library has under the same names', () => {
+    const own = readdirSync(new URL(`${library}res/base/anim/`, app));
+    for (const name of Object.keys(ANIMATIONS)) assert.ok(own.includes(`${name}.xml`), name);
+  });
+
+  it('are all that the library uses for a page, for a form and for a fade', () => {
+    const kotlin = read(`${library}java/com/swmansion/rnscreens/utils/FragmentTransactionKt.kt`);
+    for (const kind of ['IOS_FROM_RIGHT', 'SLIDE_FROM_BOTTOM', 'FADE']) {
+      const calls = [...kotlin.matchAll(new RegExp(`StackAnimation\\.${kind} ->\\s*this\\.setCustomAnimations\\(([^)]*)\\)`, 'g'))];
+      assert.equal(calls.length, 2, kind); // to open and to close
+      for (const [, name] of calls.flatMap(([, names]) => [...names.matchAll(/R\.anim\.(\w+)/g)])) assert.ok(name in ANIMATIONS, name);
+    }
+  });
+
+  it('keep their own curve, although the library puts them into a set with another one', () => {
+    const wrapper = read(`${library}java/com/swmansion/rnscreens/stack/views/ScreensCoordinatorLayout.kt`);
+    assert.ok(wrapper.includes('AnimationSet(true)'), 'the library does not do that any more');
+    for (const [name, content] of Object.entries(ANIMATIONS)) {
+      assert.match(content, /^<set [^>]*android:shareInterpolator="false">/, name);
+      const parts = [...content.matchAll(/<(?:translate|alpha) [^>]*>/g)];
+      assert.ok(parts.length && parts.every(([part]) => part.includes('android:interpolator="@anim/glide"')), name);
+    }
+  });
+
+  it('follow the curve that things inside a page follow', () => {
+    const [, curve] = /bezier\(([\d., ]+)\)/.exec(read('src/ui/motion.tsx'))!;
+    const plugin = read('plugins/withTransitions.js');
+    const [x1, y1, x2, y2] = curve.split(', ');
+    assert.ok(plugin.includes(`{ controlX1: ${x1}, controlY1: ${y1}, controlX2: ${x2}, controlY2: ${y2} }`));
   });
 });

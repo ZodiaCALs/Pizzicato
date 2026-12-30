@@ -1,65 +1,73 @@
 import * as Clipboard from 'expo-clipboard';
-import { Linking, Platform, StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { fmtAgo } from '@/lib/format';
-import { fmtCoordinates, mapsUrl } from '@/lib/places';
+import { openInMaps } from '@/lib/open-maps';
+import { fmtCoordinates, hasCoordinates, mapsUrl } from '@/lib/places';
 import type { SharedLocation } from '@/lib/types';
 import { useNow } from '@/lib/use-now';
+import { MapPicture } from '@/map/MapPicture';
 import { t } from '@/text';
-import { IconTile, ListRow, ListSection, RowSeparator, Text, toast, useColors } from '@/ui';
+import { ListRow, ListSection, RowGroup, RowSeparator, Text, toast } from '@/ui';
 
-// A shared place as a list section, with rows to open it in maps or copy it.
-export function LocationCard({ location, header, footer }: { location: SharedLocation; header?: string; footer?: string }) {
-  const c = useColors();
+export async function copyPlace(place: SharedLocation): Promise<void> {
+  await Clipboard.setStringAsync([place.label, place.address, fmtCoordinates(place)].filter(Boolean).join('\n'));
+  toast(t.location.copied);
+}
+
+// What there is to say about a shared place.
+export function PlaceText({ location }: { location: SharedLocation }) {
   const now = useNow();
-  const url = mapsUrl(location, Platform.OS);
-  const coordinates = fmtCoordinates(location);
+  return (
+    <View style={styles.text}>
+      <Text variant="title3">{location.label}</Text>
+      {location.address ? <Text variant="body">{location.address}</Text> : null}
+      {location.note ? (
+        <Text variant="subheadline" style={styles.note}>
+          {location.note}
+        </Text>
+      ) : null}
+      <Text variant="footnote" color="secondaryLabel">
+        {t.location.updated(fmtAgo(location.updated_at, now))}
+      </Text>
+    </View>
+  );
+}
 
-  const openMaps = async () => {
-    if (!url) return;
-    try {
-      await Linking.openURL(url);
-    } catch {
-      toast(t.location.noMaps);
-    }
-  };
-
-  const copy = async () => {
-    await Clipboard.setStringAsync([location.label, location.address, coordinates].filter(Boolean).join('\n'));
-    toast(t.location.copied);
-  };
-
+// A shared place as a list section: the map around it, what it is, and rows to open it in a map app or copy it.
+export function LocationCard({
+  location,
+  header,
+  footer,
+  onMap,
+  children,
+}: {
+  location: SharedLocation;
+  header?: string;
+  footer?: string;
+  /** Opens the large map. */
+  onMap?: () => void;
+  children?: ReactNode;
+}) {
   return (
     <ListSection header={header} footer={footer}>
+      {hasCoordinates(location) ? <MapPicture at={location} onPress={onMap} /> : null}
       <View style={styles.place}>
-        <RowSeparator />
-        <IconTile name="location" color={c.red} size={44} />
-        <View style={styles.text}>
-          <Text variant="title3">{location.label}</Text>
-          {location.address ? <Text variant="body">{location.address}</Text> : null}
-          {coordinates ? (
-            <Text variant="footnote" color="secondaryLabel" tabular selectable>
-              {coordinates}
-            </Text>
-          ) : null}
-          {location.note ? (
-            <Text variant="subheadline" style={styles.note}>
-              {location.note}
-            </Text>
-          ) : null}
-          <Text variant="footnote" color="secondaryLabel">
-            {t.location.updated(fmtAgo(location.updated_at, now))}
-          </Text>
-        </View>
+        <RowSeparator inset={0} />
+        <PlaceText location={location} />
       </View>
-      {url ? <ListRow title={t.location.openInMaps} icon="map-outline" tint onPress={() => void openMaps()} /> : null}
-      <ListRow title={t.location.copyAddress} icon="copy-outline" tint onPress={() => void copy()} accessibilityLabel={t.location.copy} />
+      {mapsUrl(location) ? (
+        <ListRow title={t.location.openInMaps} icon="map-outline" tint onPress={() => void openInMaps(location)} />
+      ) : null}
+      <ListRow title={t.location.copyAddress} icon="copy-outline" tint onPress={() => void copyPlace(location)} accessibilityLabel={t.location.copy} />
+      <RowGroup>{children}</RowGroup>
     </ListSection>
   );
 }
 
 const styles = StyleSheet.create({
-  place: { flexDirection: 'row', gap: 14, padding: 16, alignItems: 'flex-start' },
-  text: { flex: 1, gap: 3 },
+  place: { padding: 16 },
+  text: { gap: 3 },
   note: { marginTop: 4 },
 });

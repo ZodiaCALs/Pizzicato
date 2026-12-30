@@ -22,8 +22,10 @@ import { clearFileCache } from './files';
 import { clearWatermark, resetWatermark } from './inbox-sync';
 import { forgetVisit, saveVisit, takeVisit } from './last-visit';
 import { unlock } from './lock';
+import { forgetMessages } from './messages';
 import { clearShownNotifications } from './notify';
 import { clearPhotoCache } from './photo-cache';
+import { keepArea } from './pick-place';
 import { queryClient } from './query';
 import { registerDevice } from './register-device';
 import { forgetSignIn, supabase } from './supabase';
@@ -41,6 +43,8 @@ interface SessionValue {
   // The signed-in profile, kept for a moment while signing out.
   profile: Profile | null;
   signIn(username: string, password: string): Promise<void>;
+  // The owner's own. Members get a new one from the owner.
+  changePassword(current: string, next: string): Promise<void>;
   signOut(): Promise<void>;
   retry(): void;
   checkNow(): void;
@@ -65,6 +69,8 @@ const ENDS: Record<string, 'replaced' | 'byOwner' | 'disabled' | 'noProfile' | '
 async function clearLocalData(): Promise<void> {
   queryClient.clear();
   forgetVisit();
+  forgetMessages();
+  keepArea(null);
   clearShownNotifications();
   await Promise.allSettled([clearFileCache(), clearPhotoCache(), clearWatermark(), stopBackgroundChecks()]);
 }
@@ -95,6 +101,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setState(next);
   }, []);
 
+  const keep = useCallback(() => {
+    const now = stateRef.current;
+    if (now.status === 'signed_in' && !endingRef.current) saveVisit(now.profile);
+  }, []);
+
   const signedIn = useCallback(
     (next: Profile) => {
       const now = stateRef.current;
@@ -103,11 +114,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (now.status !== 'signed_in' || !now.checked || now.profile !== known) {
         show({ status: 'signed_in', profile: known, checked: true });
       }
+      // The next start goes by what the owner has changed, such as the lock, however this one ends.
+      if (now.status === 'signed_in' && now.profile !== known) keep();
       // The connection is back: load what could not be loaded before.
       if (offlineRef.current) void queryClient.invalidateQueries();
       offlineRef.current = false;
     },
-    [show],
+    [keep, show],
   );
 
   const end = useCallback(
@@ -224,11 +237,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [state.status, check, load]);
 
-  const keep = useCallback(() => {
-    const now = stateRef.current;
-    if (now.status === 'signed_in' && !endingRef.current) saveVisit(now.profile);
-  }, []);
-
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {
       if (next === 'active') return;
@@ -260,10 +268,38 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [signedIn],
   );
 
+  const changePassword = useCallback(
+    async (current: string, next: string) => {
+      const now = stateRef.current;
+      if (now.status !== 'signed_in') return;
+      // The current password makes a new sign-in, which takes the place of this phone's. Only that proves who it is,
+      // and the server may want a fresh one before it changes a password. Should the connection break in between, the
+      // next check has to tell the server about it, or the server would take this for another phone.
+      const wasUnknown = unknownRef.current;
+      unknownRef.current = true;
+      const { error } = await supabase.auth.signInWithPassword({
+        email: usernameToEmail(now.profile.username),
+        password: current,
+      });
+      if (error) {
+        unknownRef.current = wasUnknown;
+        const problem = toAppError(error);
+        throw problem.code === 'invalid_credentials' ? new AppError(problem.code, t.password.wrongCurrent) : problem;
+      }
+      const known = await registerDevice();
+      unknownRef.current = false;
+      signedIn(known);
+      const { error: refused } = await supabase.auth.updateUser({ password: next });
+      if (refused) throw toAppError(refused);
+    },
+    [signedIn],
+  );
+
   const value: SessionValue = {
     state,
     profile: state.status === 'signed_in' ? state.profile : profile,
     signIn,
+    changePassword,
     signOut: () => end(null, true),
     retry: () => {
       show({ status: 'loading' });

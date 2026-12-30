@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { keys } from './keys';
+import { tellServer } from './messages';
 import { showNewNotifications } from './notify';
 import { queryClient } from './query';
 import { supabase } from './supabase';
@@ -16,7 +17,7 @@ export function useLiveUpdates(userId: string): void {
       if (soon) return;
       soon = setTimeout(() => {
         soon = null;
-        for (const queryKey of [keys.notifications, keys.requests, keys.location, keys.shared]) {
+        for (const queryKey of [keys.notifications, keys.messages, keys.requests, keys.location, keys.shared]) {
           void queryClient.invalidateQueries({ queryKey });
         }
       }, 250);
@@ -24,6 +25,7 @@ export function useLiveUpdates(userId: string): void {
     // Shows what is new as phone notifications.
     const deliver = async () => (await showNewNotifications().catch(() => 0)) > 0;
     const checkForNews = async () => {
+      void tellServer();
       if (await deliver()) refresh();
     };
 
@@ -39,12 +41,15 @@ export function useLiveUpdates(userId: string): void {
         },
       )
       .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, refresh)
+      // The owner sees who has confirmed a message.
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'message_recipients' }, refresh)
       .subscribe((status) => {
         if (status !== 'SUBSCRIBED') return;
         if (joined) refresh(); // changes may have been missed while the connection was down
         joined = true;
       });
 
+    void tellServer();
     void deliver();
     const timer = setInterval(() => {
       if (AppState.currentState === 'active') void checkForNews();

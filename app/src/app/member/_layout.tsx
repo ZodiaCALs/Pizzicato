@@ -3,13 +3,13 @@ import { Tabs } from 'expo-router/js-tabs';
 import { useProfile } from '@/lib/session';
 import type { Feature } from '@/lib/types';
 import { t } from '@/text';
-import { TabBar, tabIcon } from '@/ui';
+import { TAB_MOTION, TabBar, tabIcon } from '@/ui';
 
 export default function MemberTabs() {
   const profile = useProfile();
   const shown = (feature: Feature) => (profile.features.includes(feature) ? undefined : null);
   return (
-    <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
+    <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={TAB_MOTION}>
       <Tabs.Screen name="index" options={{ title: t.tabs.home, tabBarIcon: tabIcon('home') }} />
       <Tabs.Screen name="rooms" options={{ title: t.tabs.rooms, href: shown('rooms'), tabBarIcon: tabIcon('key') }} />
       <Tabs.Screen

@@ -46,6 +46,21 @@ export default function SettingsScreen() {
           icon={isOwner ? 'ribbon-outline' : 'shield-checkmark-outline'}
           iconColor={isOwner ? c.orange : c.blue}
         />
+        {isOwner ? (
+          <ListRow
+            title={t.settings.yourAccount}
+            icon="person-circle-outline"
+            iconColor={c.blue}
+            accessory="chevron"
+            onPress={() => openScreen({ pathname: '/account/[id]', params: { id: profile.id } })}
+          />
+        ) : null}
+        <ListRow
+          title={t.settings.lock}
+          subtitle={profile.needs_lock === false ? t.settings.lockOff : t.settings.lockOn}
+          icon="finger-print"
+          iconColor={c.green}
+        />
       </ListSection>
 
       <ListSection header={t.settings.thisPhone} footer={t.settings.thisPhoneText}>
@@ -88,7 +103,7 @@ export default function SettingsScreen() {
       <ListSection header={t.settings.about}>
         <ListRow
           title={t.settings.version}
-          value={Application.nativeApplicationVersion ?? '1.0.0'}
+          value={Application.nativeApplicationVersion ?? '–'}
           icon="information-circle-outline"
           iconColor={c.gray}
         />

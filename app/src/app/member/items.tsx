@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { HeaderActions } from '@/components/HeaderActions';
 import { ItemPhoto } from '@/components/ItemPhoto';
@@ -8,7 +8,7 @@ import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import type { Item } from '@/lib/types';
 import { t } from '@/text';
-import { Empty, font, Icon, ListRow, ListSection, MAX_GROWTH, QueryView, Screen, Text, useColors, WEB_INPUT } from '@/ui';
+import { Empty, ListRow, ListSection, QueryView, Screen, SearchField, Text } from '@/ui';
 
 function matchesSearch(item: Item, search: string): boolean {
   const q = search.trim().toLowerCase();
@@ -17,32 +17,11 @@ function matchesSearch(item: Item, search: string): boolean {
 }
 
 export default function MemberItems() {
-  const c = useColors();
   const [search, setSearch] = useState('');
   const items = useScreenQuery({ queryKey: keys.items, queryFn: () => listItems(false) });
   return (
     <Screen largeTitle={t.tabs.rent} tabs headerRight={<HeaderActions />} shows={[items]}>
-      <View style={[styles.search, { backgroundColor: c.tertiaryFill }]}>
-        <Icon name="search" size={19} color={c.secondaryLabel} />
-        <TextInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder={t.items.search}
-          placeholderTextColor={c.secondaryLabel}
-          accessibilityLabel={t.items.search}
-          autoCorrect={false}
-          returnKeyType="search"
-          selectionColor={c.tint}
-          cursorColor={c.tint}
-          maxFontSizeMultiplier={MAX_GROWTH}
-          style={[font('body'), styles.searchInput, { color: c.label }, WEB_INPUT]}
-        />
-        {search ? (
-          <Pressable onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel={t.items.clearSearch} hitSlop={10}>
-            <Icon name="close-circle" size={18} color={c.tertiaryLabel} />
-          </Pressable>
-        ) : null}
-      </View>
+      <SearchField value={search} onChangeText={setSearch} placeholder={t.items.search} style={styles.search} />
       <QueryView query={items}>
         {(list) => {
           const shown = list.filter((i) => matchesSearch(i, search));
@@ -85,16 +64,6 @@ export default function MemberItems() {
 }
 
 const styles = StyleSheet.create({
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    height: 44,
-    borderRadius: 22,
-    paddingHorizontal: 14,
-    marginHorizontal: 16,
-    marginTop: 10,
-  },
-  searchInput: { flex: 1, paddingVertical: 0, includeFontPadding: false },
+  search: { marginHorizontal: 16, marginTop: 10 },
   list: { marginTop: 16 },
 });

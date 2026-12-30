@@ -66,7 +66,7 @@ export function toAppError(error: unknown, status?: number): AppError {
   if (code === 'PGRST301' || code === 'PGRST303' || /jwt expired/i.test(message)) {
     return new AppError('session_expired', errors.sessionExpired);
   }
-  if (code === 'PGRST200' || code === 'PGRST202') {
+  if (code === 'PGRST200' || code === 'PGRST202' || code === 'PGRST205') {
     return new AppError('old_server', errors.oldServer);
   }
   if (code === 'PGRST116') {

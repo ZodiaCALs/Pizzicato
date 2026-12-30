@@ -49,6 +49,7 @@ import {
   Screen,
   Segmented,
   StatusPill,
+  Swap,
   Text,
   toast,
   useColors,
@@ -501,102 +502,104 @@ function DecisionPanel({ r }: { r: RequestRow }) {
         ]}
         style={styles.segments}
       />
-      {decision === 'approve' ? (
-        <>
-          {r.kind === 'room' ? (
-            <>
-              <ListSection header={t.decision.unlockRoom} footer={t.decision.unlockRoomText}>
-                <DateTimeRow label={t.decision.from} value={from} onChange={setFrom} />
-                <DateTimeRow label={t.decision.until} value={until} onChange={setUntil} minimumDate={from} />
+      <Swap id={decision}>
+        {decision === 'approve' ? (
+          <>
+            {r.kind === 'room' ? (
+              <>
+                <ListSection header={t.decision.unlockRoom} footer={t.decision.unlockRoomText}>
+                  <DateTimeRow label={t.decision.from} value={from} onChange={setFrom} />
+                  <DateTimeRow label={t.decision.until} value={until} onChange={setUntil} minimumDate={from} />
+                </ListSection>
+                {until <= from ? (
+                  <Notice tone="danger" style={styles.notice}>
+                    {t.decision.endAfterStart}
+                  </Notice>
+                ) : null}
+                {overlapping.length ? (
+                  <Notice tone="warning" style={styles.notice}>
+                    {t.decision.overlaps(
+                      t.dates.list(overlapping.map((o) => t.decision.booking(o.requester_name, fmtRange(o.unlock_from, o.unlock_until)))),
+                    )}
+                  </Notice>
+                ) : null}
+              </>
+            ) : null}
+            {r.kind === 'meeting' ? (
+              <MeetingTime
+                r={r}
+                from={from}
+                minutes={minutes}
+                onFrom={setFrom}
+                onMinutes={setMinutes}
+                check={meetingCheck}
+                now={now}
+              />
+            ) : null}
+            {r.kind === 'location' ? (
+              <ListSection
+                header={t.decision.seeLocation}
+                footer={t.decision.seeLocationText(fmtDateTime(now + minutes * 60000))}
+              >
+                <DurationPicker label={t.decision.seeFor} value={minutes} onChange={setMinutes} />
               </ListSection>
-              {until <= from ? (
-                <Notice tone="danger" style={styles.notice}>
-                  {t.decision.endAfterStart}
-                </Notice>
-              ) : null}
-              {overlapping.length ? (
+            ) : null}
+            {rental ? (
+              !rental.item_id ? (
                 <Notice tone="warning" style={styles.notice}>
-                  {t.decision.overlaps(
-                    t.dates.list(overlapping.map((o) => t.decision.booking(o.requester_name, fmtRange(o.unlock_from, o.unlock_until)))),
-                  )}
+                  {t.decision.itemRemoved}
                 </Notice>
-              ) : null}
-            </>
-          ) : null}
-          {r.kind === 'meeting' ? (
-            <MeetingTime
-              r={r}
-              from={from}
-              minutes={minutes}
-              onFrom={setFrom}
-              onMinutes={setMinutes}
-              check={meetingCheck}
-              now={now}
-            />
-          ) : null}
-          {r.kind === 'location' ? (
-            <ListSection
-              header={t.decision.seeLocation}
-              footer={t.decision.seeLocationText(fmtDateTime(now + minutes * 60000))}
-            >
-              <DurationPicker label={t.decision.seeFor} value={minutes} onChange={setMinutes} />
+              ) : availability.data !== undefined ? (
+                <Notice tone={shortage ? 'warning' : 'success'} style={styles.notice}>
+                  {t.decision.itemsFree(availability.data, rental.quantity)}
+                </Notice>
+              ) : null
+            ) : null}
+            <ListSection header={t.decision.message}>
+              <FieldRow
+                placeholder={r.kind === 'room' ? t.decision.roomMessageExample : t.decision.messageToMember}
+                accessibilityLabel={t.decision.messageToMember}
+                value={message}
+                onChangeText={setMessage}
+                multiline
+                maxLength={2000}
+              />
             </ListSection>
-          ) : null}
-          {rental ? (
-            !rental.item_id ? (
-              <Notice tone="warning" style={styles.notice}>
-                {t.decision.itemRemoved}
-              </Notice>
-            ) : availability.data !== undefined ? (
-              <Notice tone={shortage ? 'warning' : 'success'} style={styles.notice}>
-                {t.decision.itemsFree(availability.data, rental.quantity)}
-              </Notice>
-            ) : null
-          ) : null}
-          <ListSection header={t.decision.message}>
-            <FieldRow
-              placeholder={r.kind === 'room' ? t.decision.roomMessageExample : t.decision.messageToMember}
-              accessibilityLabel={t.decision.messageToMember}
-              value={message}
-              onChangeText={setMessage}
-              multiline
-              maxLength={2000}
+            <FormError error={approve.error} />
+            <Button
+              title={needsForce ? t.decision.approveAnyway : t.decision.approve}
+              icon="checkmark"
+              onPress={() => void onApprove()}
+              loading={approve.isPending}
+              disabled={(r.kind === 'room' && until <= from) || (r.kind === 'meeting' && from.getTime() <= now)}
+              style={styles.button}
             />
-          </ListSection>
-          <FormError error={approve.error} />
-          <Button
-            title={needsForce ? t.decision.approveAnyway : t.decision.approve}
-            icon="checkmark"
-            onPress={() => void onApprove()}
-            loading={approve.isPending}
-            disabled={(r.kind === 'room' && until <= from) || (r.kind === 'meeting' && from.getTime() <= now)}
-            style={styles.button}
-          />
-        </>
-      ) : (
-        <>
-          <ListSection header={t.decision.reason} footer={t.decision.reasonText}>
-            <FieldRow
-              placeholder={t.decision.reasonQuestion}
-              accessibilityLabel={t.decision.reasonLabel}
-              value={reason}
-              onChangeText={setReason}
-              multiline
-              maxLength={2000}
+          </>
+        ) : (
+          <>
+            <ListSection header={t.decision.reason} footer={t.decision.reasonText}>
+              <FieldRow
+                placeholder={t.decision.reasonQuestion}
+                accessibilityLabel={t.decision.reasonLabel}
+                value={reason}
+                onChangeText={setReason}
+                multiline
+                maxLength={2000}
+              />
+            </ListSection>
+            <FormError error={reject.error} />
+            <Button
+              title={t.decision.decline}
+              icon="close"
+              destructive
+              onPress={() => reject.mutate()}
+              loading={reject.isPending}
+              disabled={!reason.trim()}
+              style={styles.button}
             />
-          </ListSection>
-          <FormError error={reject.error} />
-          <Button
-            title={t.decision.decline}
-            icon="close"
-            destructive
-            onPress={() => reject.mutate()}
-            loading={reject.isPending}
-            disabled={!reason.trim()}
-            style={styles.button}
-          />
-        </>
-      )}
+          </>
+        )}
+      </Swap>
     </>
   );
 }

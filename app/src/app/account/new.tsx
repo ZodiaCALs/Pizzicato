@@ -20,6 +20,7 @@ export default function NewAccountScreen() {
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState(() => randomPassword());
   const [features, setFeatures] = useState<Feature[]>(FEATURES);
+  const [needsLock, setNeedsLock] = useState(true);
 
   const name = normalizeUsername(username);
   const usernameInvalid = name.length > 0 && !USERNAME_PATTERN.test(name);
@@ -32,7 +33,7 @@ export default function NewAccountScreen() {
       if (password.length < MIN_PASSWORD || password.length > MAX_PASSWORD) {
         throw new AppError('invalid_password', t.accounts.passwordRule(MIN_PASSWORD, MAX_PASSWORD));
       }
-      return createAccount({ username: name, password, display_name: displayName.trim() || name, features });
+      return createAccount({ username: name, password, display_name: displayName.trim() || name, features, needs_lock: needsLock });
     },
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: keys.accounts });
@@ -119,6 +120,9 @@ export default function NewAccountScreen() {
             />
           );
         })}
+      </ListSection>
+      <ListSection footer={t.accounts.lockText}>
+        <SwitchRow title={t.accounts.lock} value={needsLock} onValueChange={setNeedsLock} />
       </ListSection>
       <FormError error={create.error} />
     </Screen>

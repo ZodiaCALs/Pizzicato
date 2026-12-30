@@ -9,9 +9,12 @@ import { useEffect } from 'react';
 import { t } from '@/text';
 
 import { takeNewNotifications } from './inbox-sync';
+import { isConfirmed, keepMessages } from './messages';
 import { needsRestart } from './needs-restart';
+import { openLocation } from './open-screen';
 import { newsHere } from './phone-zone';
 import { deleteSaved, readSaved, writeSaved } from './store';
+import type { Role } from './types';
 
 const CHANNEL = 'updates';
 const TAPPED = 'tapped';
@@ -42,11 +45,12 @@ export async function setupNotifications(): Promise<boolean> {
 
 export async function showNewNotifications(): Promise<number> {
   const list = await takeNewNotifications();
+  keepMessages(list);
   for (const n of list) {
     await Notifications.scheduleNotificationAsync({
       content: {
         ...newsHere(n),
-        data: { requestId: n.request_id, notificationId: n.id },
+        data: { requestId: n.request_id, notificationId: n.id, messageId: n.message_id, page: n.page },
       },
       trigger: { channelId: CHANNEL },
     }).catch(() => undefined);
@@ -63,12 +67,20 @@ export function clearShownNotifications(): void {
 
 interface Tapped {
   requestId?: string | null;
+  messageId?: string | null;
+  page?: string | null;
 }
 
-function open(tapped: Tapped): void {
+let role: Role = 'member';
+
+function open({ requestId, messageId, page }: Tapped): void {
   // Not push: the app may have been left on this very page, which would then be there twice.
-  if (tapped.requestId) router.navigate({ pathname: '/request/[id]', params: { id: tapped.requestId } });
-  else router.navigate('/notifications');
+  if (requestId) router.navigate({ pathname: '/request/[id]', params: { id: requestId } });
+  else if (page === 'location') openLocation(role);
+  // A message that waits to be confirmed covers the app by itself.
+  else if (messageId) {
+    if (isConfirmed(messageId)) router.navigate({ pathname: '/message/[id]', params: { id: messageId } });
+  } else router.navigate('/notifications');
 }
 
 function onTap(response: Notifications.NotificationResponse | null): void {
@@ -80,9 +92,10 @@ function onTap(response: Notifications.NotificationResponse | null): void {
   else open(tapped);
 }
 
-// Opens the related request when a notification is tapped.
-export function useNotificationTaps(enabled: boolean): void {
+// Opens what a notification is about when it is tapped.
+export function useNotificationTaps(enabled: boolean, who: Role): void {
   useEffect(() => {
+    role = who;
     if (!enabled) return;
     const kept = readSaved(TAPPED) as Tapped | null;
     if (kept) {
@@ -92,7 +105,7 @@ export function useNotificationTaps(enabled: boolean): void {
     onTap(Notifications.getLastNotificationResponse());
     const subscription = Notifications.addNotificationResponseReceivedListener(onTap);
     return () => subscription.remove();
-  }, [enabled]);
+  }, [enabled, who]);
 }
 
 // Before the app starts again: a tap that nothing has opened yet, or that arrives right now.

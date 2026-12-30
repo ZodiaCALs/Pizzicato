@@ -9,6 +9,7 @@ import {
   fmtBytes,
   fmtDateTime,
   fmtDay,
+  fmtDistance,
   fmtMinutes,
   fmtRange,
   fmtTimeLeft,
@@ -107,7 +108,7 @@ describe('the texts', () => {
 
   it('name the other person when the name is known, and otherwise do without', () => {
     for (const { value } of LANGUAGES) {
-      const { meetings, decision, request, inbox, location } = textsIn(value);
+      const { meetings, decision, request, inbox, location, sendLocation, messages } = textsIn(value);
       const named: ((name: string | null) => string)[] = [
         meetings.noTime,
         meetings.noTimeThisLong,
@@ -120,6 +121,12 @@ describe('the texts', () => {
         (name) => request.timeOf(name, 'Tokyo'),
         (name) => inbox.nextMeeting('14:00', name),
         location.stopText,
+        location.notSharingMineText,
+        location.stopMineText,
+        location.asksYou,
+        (name) => location.canSeeUntil(name, '14:00', '2 h'),
+        sendLocation.text,
+        messages.from,
       ];
       for (const write of named) {
         assert.ok(write('Mei').includes('Mei'), `${value}: ${write('Mei')}`);
@@ -165,6 +172,7 @@ describe('dates, times and sizes', () => {
       ago: 'just now, 5 min ago, 3 h ago, yesterday, 3 days ago',
       left: '45 min left, ended',
       sizes: '500 B, 1.5 KB, 25 MB',
+      far: '350 m, 2.4 km, 120 km',
       weekdays: 'Mon–Fri, Sun',
       night: '22:00–02:00 the next day',
       elsewhere: 'Fri 10:00, 14 h ahead of you',
@@ -181,6 +189,7 @@ describe('dates, times and sizes', () => {
       ago: 'ahora mismo, hace 5 min, hace 3 h, ayer, hace 3 días',
       left: 'quedan 45 min, terminado',
       sizes: '500 B, 1,5 KB, 25 MB',
+      far: '350 m, 2,4 km, 120 km',
       weekdays: 'Lun–Vie, Dom',
       night: '22:00–02:00 del día siguiente',
       elsewhere: 'vie 10:00, 14 h más que aquí',
@@ -197,6 +206,7 @@ describe('dates, times and sizes', () => {
       ago: 'たった今, 5分前, 3時間前, 昨日, 3日前',
       left: '残り45分, 終了',
       sizes: '500 B, 1.5 KB, 25 MB',
+      far: '350 m, 2.4 km, 120 km',
       weekdays: '月～金、日',
       night: '22:00～02:00（翌日）',
       elsewhere: '金曜 10:00, あなたより14時間進んでいます',
@@ -213,6 +223,7 @@ describe('dates, times and sizes', () => {
       ago: '刚刚, 5 分钟前, 3 小时前, 昨天, 3 天前',
       left: '还剩 45 分钟, 已结束',
       sizes: '500 B, 1.5 KB, 25 MB',
+      far: '350 米, 2.4 公里, 120 公里',
       weekdays: '周一至周五、周日',
       night: '22:00–02:00（次日）',
       elsewhere: '周五 10:00, 比你快 14 小时',
@@ -229,6 +240,7 @@ describe('dates, times and sizes', () => {
       ago: '방금, 5분 전, 3시간 전, 어제, 3일 전',
       left: '45분 남음, 종료됨',
       sizes: '500 B, 1.5 KB, 25 MB',
+      far: '350 m, 2.4 km, 120 km',
       weekdays: '월~금, 일',
       night: '22:00~02:00 (다음 날)',
       elsewhere: '(금) 10:00, 내 시간보다 14시간 빠름',
@@ -245,6 +257,7 @@ describe('dates, times and sizes', () => {
       ago: 'только что, 5 мин назад, 3 ч назад, вчера, 3 дня назад',
       left: 'ещё 45 мин, срок истёк',
       sizes: '500 Б, 1,5 КБ, 25 МБ',
+      far: '350 м, 2,4 км, 120 км',
       weekdays: 'Пн–Пт, Вс',
       night: '22:00–02:00 следующего дня',
       elsewhere: 'пт 10:00, на 14 ч больше, чем у вас',
@@ -267,6 +280,7 @@ describe('dates, times and sizes', () => {
         ago: [0.5, 5, 180, 1500, 4320].map((minutes) => fmtAgo(before(minutes), now)).join(', '),
         left: [-45, 1].map((minutes) => fmtTimeLeft(before(minutes), now)).join(', '),
         sizes: [500, 1536, 26214400].map(fmtBytes).join(', '),
+        far: [348, 2400, 120_300].map(fmtDistance).join(', '),
         weekdays: daysText([1, 2, 3, 4, 5, 7]),
         night: hoursText({ starts: '22:00', ends: '02:00' }),
         elsewhere: [

@@ -70,7 +70,7 @@ export const refusalText = (text: string) => translate('refusals', text);
 
 // A notification. Its times stay marked (see fillTimes).
 export function newsText(title: string, body: string | null): { title: string; body: string } {
-  // Then the body is the reason, as the owner has written it.
-  const isTyped = title.endsWith(' declined');
+  // Then the body is the reason or the message, as the owner has written it.
+  const isTyped = title.endsWith(' declined') || title === en.news.message;
   return { title: translate('news', title), body: body && !isTyped ? translate('newsText', body) : (body ?? '') };
 }

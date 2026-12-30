@@ -1,0 +1,24 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.pizzicato'
+version = '1.0.0'
+
+android {
+  namespace "com.pizzicato.mappicture"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+// The one that @maplibre/maplibre-react-native puts into the app.
+def library = new Properties()
+file("${rootDir}/../node_modules/@maplibre/maplibre-react-native/android/gradle.properties").withInputStream { library.load(it) }
+def maplibre = "org.maplibre.reactnative"
+
+dependencies {
+  compileOnly "org.maplibre.gl:android-sdk-${library["${maplibre}.nativeVariant"]}:${library["${maplibre}.nativeVersion"]}"
+}
