@@ -1,0 +1,11 @@
+- Android 16 (API 36), 720 x 1560 pixels
+- **FAILED: the owner sets the meeting hours in New York** (picture 04-FAILED): Missing: "Sign Out" is not there. On the screen: Settings | Back |  | Your Account |  |  |  | Fingerprint, Face or PIN | At every start | THIS PHONE | Device |  | sdk_gphone64_x86_64 (Google sdk_gphone64_x86_64) | App Icon, Note | App Icon | Note | Language, English |  | Language | English | Meeting Reminders, 15 min before |  | Meeting Reminders | 15 min before | Check Notifications |  | Your account is signed in on this phone only. Signing in on another phone signs you out here. |  | Time Zone | New York | All times you see, also in notifications, are on this phone's clock. Meetings show the other person's time too. | ABOUT |  | Version | 1.0.2 | Software Update | 
+- The rest of meetings was not tried, because it needs "the owner sets the meeting hours in New York"
+- **meetings: 1 failed** after 80 s
+- **files_and_photos: passed** after 222 s
+- Sending 24 MB took 13 s
+- Getting 24 MB took 8 s
+- **big_file: passed** after 101 s
+- Open in Maps leads to com.google.android.apps.maps/com.google.android.maps.MapsActivity
+- **location: passed** after 215 s
+- **bad_days: passed** after 230 s
