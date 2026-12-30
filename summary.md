@@ -1,0 +1,19 @@
+- Android 13 (API 33), 720 x 1560 pixels
+- **lock: passed** after 397 s
+- **FAILED: Kim tries languages before she signs in; the app starts again, and Android clears away its old fields while she types** (picture 18-FAILED): JSONDecodeError: Unterminated string starting at: line 1 column 42991 (char 42990)
+- On the screen: Pizzicato | Войдите в аккаунт, который вам дали. | Логин | Пароль | Показать пароль | Войти | В аккаунт можно войти только на одном телефоне одновременно. Если войти здесь, на остальных устройствах произойдёт выход. | Язык, Русский | Русский
+- **FAILED: Kim chooses Japanese; the app starts again in it, and does not ask who it is** (picture 19-FAILED): Missing: "Sign in with the account you were given." is not there. On the screen: Pizzicato | Войдите в аккаунт, который вам дали. | Логин | Пароль | Показать пароль |  | Войти | В аккаунт можно войти только на одном телефоне одновременно. Если войти здесь, на остальных устройствах произойдёт выход. | Язык, Русский |  | Русский
+- The rest of languages was not tried, because it needs "Kim chooses Japanese; the app starts again in it, and does not ask who it is"
+- **languages: 2 failed** after 131 s
+- First start: 1634 ms until Android showed the first picture
+- **FAILED: the owner signs in, and Android asks about notifications** (picture 22-FAILED): Missing: "Nothing to Decide" is not there. On the screen: Notifications, 1 unread |  | 1 | Settings |  | Requests | Meetings, Set your hours, and members can book a time |  | Meetings | Set your hours, and members can book a time |  | Messages, Send a text that members have to confirm |  | Messages | Send a text that members have to confirm | To decide | Approved | All | Studio K, Kim, Thu 31 Dec, 21:04–23:04, Waiting for approval | Studio K | 2 min ago |  | Kim | Thu 31 Dec, 21:04–23:04 | Waiting for approval | Requests, 1 new |  | Rooms |  | Items |  | Files |  | Location |  | Accounts | 
+- The rest of first_day was not tried, because it needs "the owner signs in, and Android asks about notifications"
+- **first_day: 1 failed** after 55 s
+- **FAILED: the owner takes another username and another password** (picture 24-FAILED): Missing: "Nothing to Decide" is not there. On the screen: Notifications, 1 unread |  | 1 | Settings |  | Requests | Meetings, Set your hours, and members can book a time |  | Meetings | Set your hours, and members can book a time |  | Messages, Send a text that members have to confirm |  | Messages | Send a text that members have to confirm | To decide | Approved | All | Studio K, Kim, Thu 31 Dec, 21:04–23:04, Waiting for approval | Studio K | 3 min ago |  | Kim | Thu 31 Dec, 21:04–23:04 | Waiting for approval | Requests, 1 new |  | Rooms |  | Items |  | Files |  | Location |  | Accounts | 
+- The rest of accounts was not tried, because it needs "the owner takes another username and another password"
+- **accounts: 1 failed** after 57 s
+- **messages: passed** after 139 s
+- The app is now on the home screen
+- After the change: the app is still running, cards among the recent apps: 0
+- The icon that was on the home screen is still there
+- **icons: passed** after 145 s
