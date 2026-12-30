@@ -1,0 +1,20 @@
+Success
+I probe   : Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)) | OpenGL ES 3.1 (OpenGL ES 3.1.0 (ANGLE 2.1.17841 git hash: 5fa2e61da947))
+I probe   : start: no error
+I probe   : ALPHA, empty first (the map's letters): wrote 128, reads alpha 128, red 0 (no error, no error)
+I probe   : ALPHA, at once: wrote 128, reads alpha 128, red 0 (no error, no error)
+I probe   : LUMINANCE, at once: wrote 128, reads alpha 255, red 128 (no error, no error)
+I probe   : R8 with swizzle, empty first: wrote 128, reads alpha 128, red 128 (no error, no error)
+I probe   : R8, at once: wrote 128, reads alpha 255, red 128 (no error, no error)
+I probe   : RGBA, empty first: wrote 128, reads alpha 128, red 128 (no error, no error)
+I probe   : end
+Success
+1-large-en v1361: 0 bad_alloc, I maptest : drawn
+2-still-en v1361: 0 bad_alloc, I maptest : drawn
+3-large-zh v1361: 0 bad_alloc, I maptest : drawn
+5-liberty v1361: 0 bad_alloc, I maptest : drawn
+Success
+1-large-en v1231: 0 bad_alloc, I maptest : drawn
+2-still-en v1231: 0 bad_alloc, I maptest : drawn
+3-large-zh v1231: 0 bad_alloc, I maptest : drawn
+5-liberty v1231: 0 bad_alloc, I maptest : drawn
