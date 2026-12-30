@@ -1,0 +1,7 @@
+- Android 7.0 (API 24), 720 x 1560 pixels
+- The calendar: com.google.android.calendar/.timely.WhatsNewFullScreenImpl, which says: Google Calendar | Make the most of every day. | next page
+- Reminder: "Meeting in 5 min" / "With Olivia: Wed 30 Dec, 19:09–19:39.", 1 s after its minute began
+- **reminders: passed** after 415 s
+- **ends_early: passed** after 62 s
+- Installed: 1.0.2 -> 9.9.9
+- **update: passed** after 106 s
