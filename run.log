@@ -1,0 +1,45 @@
+   Android 16 (API 36), 720 x 1560 pixels
+
+######## meetings
+
+== the owner sets the meeting hours in New York
+
+== the phone is in Tokyo now, and Mei books a time that suits both clocks
+   ok: the server has the time she tapped: 23:30, 09:30 in New York
+
+== she lands in New York with the app still in memory, and finds the meeting on the new clock before there is a connection
+   ok: the app says that the time zone has changed
+   ok: she has the same clock as the owner now, so there is only one time
+   ok: the app was in memory all the time
+   ok: the server knows where she is
+
+== she flies back with the app closed, which reports it when it looks for news
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the suggestion arrives
+   ok: the meeting is not moved before both agree
+   ok: the server knows that the phone is in Tokyo
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the next one is written on her clock: "Olivia suggests Thu 31 Dec, 01:30–02:00, Tokyo time instead of Thu 31 Dec, 00:30. I teach until then. Join here: https://meet.example.com/mei"
+
+== she opens the suggestion and confirms it, and only now the meeting is booked
+   ok: the server has the new time
+
+== she suggests another time herself
+   ok: the meeting stays where it is
+
+== she opens the link to the call
+   ok: another app opens the link: com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity
+
+== the phone moves on while the app only runs in the background, and then she taps the notification
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: Android has started the app, without showing it
+   ok: the app says that the time zone has changed
+   ok: the meeting she tapped is open, on the new clock
+   ok: it is the same process, which began on the old clock
+   ok: the texts from before are on the new clock as well
+
+- Android 16 (API 36), 720 x 1560 pixels
+- **meetings: passed** after 220 s

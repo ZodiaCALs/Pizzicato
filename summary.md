@@ -1,0 +1,2 @@
+- Android 16 (API 36), 720 x 1560 pixels
+- **meetings: passed** after 220 s
