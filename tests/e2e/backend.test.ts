@@ -190,6 +190,46 @@ describe("accounts and devices", () => {
     assert.deepEqual(data, { display_name: "Bob B.", features: ["rooms"] });
   });
 
+  it("lets everybody choose a nickname, which nobody else has", async () => {
+    await rpc(alice, "set_nickname", { p_nickname: "  Ally\u200B \n Cat " });
+    const { profile } = await rpc(alice, "whoami");
+    assert.deepEqual([profile.nickname, profile.display_name], ["Ally Cat", "Alice"]);
+    // Requests and everything else show it to the owner.
+    const { data } = await owner.client.from("profiles").select("display_name:called, name:display_name").eq("id", aliceId).single();
+    assert.deepEqual(data, { display_name: "Ally Cat", name: "Alice" });
+
+    // Not either with other spaces, wide letters or something that nobody sees.
+    for (const taken of ["olivia owner", "OWNER", "Bob B.", "bob", "Olivia  Owner", "OliviaOwner", "ＯＬＩＶＩＡ Ｏｗｎｅｒ", "Bo\u00ADb", "b\u3164ob"]) {
+      assert.equal(await rpcError(alice, "set_nickname", { p_nickname: taken }), "name_taken", taken);
+    }
+    for (const taken of ["ally cat", "Ally\u00A0Cat", "AllyCat"]) {
+      assert.equal(await rpcError(bob, "set_nickname", { p_nickname: taken }), "name_taken", taken);
+    }
+    for (const invalid of ["x".repeat(41), "\u3164", "\u2800 \u00AD"]) {
+      assert.equal(await rpcError(alice, "set_nickname", { p_nickname: invalid }), "invalid_name", JSON.stringify(invalid));
+    }
+    assert.equal(await rpcError(alice, "set_nickname", { p_nickname: "Bobby", p_user_id: bobId }), "not_allowed");
+
+    // The owner can have one too, and members see it.
+    await rpc(owner, "set_nickname", { p_nickname: "The Boss" });
+    assert.equal((await rpc(alice, "whoami")).profile.owner_name, "The Boss");
+    await rpc(owner, "set_nickname");
+    await rpc(owner, "set_nickname", { p_user_id: aliceId, p_nickname: " " });
+    assert.equal((await rpc(alice, "whoami")).profile.nickname, null);
+  });
+
+  it("knows the version of the app on every phone, unless it is an old one", async () => {
+    const version = async () => (await owner.client.from("device_sessions").select("app_version").eq("user_id", aliceId).single()).data;
+    const phone = { p_device_id: alice.deviceId, p_device_name: "Pixel", p_timezone: "America/New_York" };
+    assert.deepEqual(await version(), { app_version: null });
+    const profile = await rpc(alice, "register_device", { ...phone, p_app_version: "1.0.2" });
+    assert.equal(profile.username, "alice");
+    assert.deepEqual(await version(), { app_version: "1.0.2" });
+    await rpc(alice, "register_device", phone);
+    assert.deepEqual(await version(), { app_version: null });
+    assert.notEqual(await rpcError(alice, "register_this_device", phone), null);
+  });
+
   it("changes usernames, also the owner's own, without signing anybody out", async () => {
     const change = (device: Device, user_id: string, username: string) =>
       accountsFunction(device, { action: "change_username", user_id, username });
@@ -399,6 +439,111 @@ describe("room requests", () => {
     assert.equal(await rpcError(bob, "cancel_request", { p_request_id: another }), "cannot_cancel");
     // Members cannot touch each other's requests.
     assert.equal(await rpcError(alice, "cancel_request", { p_request_id: another }), "request_not_found");
+  });
+
+  // An approved visit of Alice that is going on, in a room of its own.
+  const visitNow = async (name: string) => {
+    const { data: room } = await owner.client.from("rooms").insert({ name }).select("id").single();
+    const id = await rpc<string>(alice, "submit_room_request", {
+      p_room_id: room!.id, p_starts_at: inHours(0), p_ends_at: inHours(2), p_purpose: "Rehearsal", p_visitor_count: 1,
+    });
+    await rpc(owner, "approve_room_request", { p_request_id: id });
+    return { id, roomId: room!.id as string };
+  };
+  const visitOf = async (id: string) => {
+    const { data } = await alice.client
+      .from("requests")
+      .select("waits_for, completed_by, room:room_requests(unlock_until, booked_until), changes:request_changes(ends_at, answer, answer_note, agreed_until)")
+      .eq("id", id)
+      .order("created_at", { referencedTable: "request_changes" })
+      .single();
+    return data as any;
+  };
+  const lastNews = async (device: Device, id: string) => {
+    const { data } = await device.client
+      .from("notifications").select("title, body").eq("request_id", id).order("created_at", { ascending: false }).limit(1);
+    return [data![0].title, data![0].body!.replace(/\{time [^}]*\}/g, "{time}")];
+  };
+
+  it("waits for the owner while a request is new, and for nobody once it is decided", async () => {
+    const { data } = await owner.client.from("requests").select("status, waits_for").eq("kind", "room");
+    assert.ok(data!.length > 3);
+    for (const r of data!) assert.equal(r.waits_for, r.status === "pending" ? "owner" : null);
+  });
+
+  it("lets members ask for more time, and the owner decide", async () => {
+    const { id, roomId: studio } = await visitNow("Studio X");
+    const ask = (until: number, note?: string) =>
+      rpc<string>(alice, "ask_for_more_time", { p_request_id: id, p_until: inHours(until), p_note: note });
+    assert.equal(await rpcError(alice, "ask_for_more_time", { p_request_id: id, p_until: inHours(1) }), "invalid_time_range");
+    assert.equal(await rpcError(alice, "ask_for_more_time", { p_request_id: id, p_until: inHours(24 * 31) }), "too_long");
+    assert.equal(await rpcError(bob, "ask_for_more_time", { p_request_id: id, p_until: inHours(3) }), "request_not_found");
+
+    const first = await ask(3, "We are not done yet.");
+    assert.deepEqual(await lastNews(owner, id), [
+      "More time requested", "Alice · Studio X · until {time} instead of {time}. We are not done yet.",
+    ]);
+    assert.equal((await visitOf(id)).waits_for, "owner");
+    assert.equal(await rpcError(alice, "answer_change", { p_change_id: first, p_agree: true }), "not_allowed");
+    const { data: seen } = await bob.client.from("request_changes").select("id");
+    assert.deepEqual(seen, []);
+    await rpc(owner, "answer_change", { p_change_id: first, p_agree: false, p_note: "Somebody else is coming." });
+    assert.deepEqual(await lastNews(alice, id), ["Not extended", "Studio X: it stays until {time}. Somebody else is coming."]);
+
+    // A new question takes the place of the one before, and the owner can give less.
+    const second = await ask(5);
+    const third = await ask(4);
+    assert.equal(await rpcError(owner, "answer_change", { p_change_id: second, p_agree: true }), "not_open");
+    const other = await rpc(bob, "submit_room_request", {
+      p_room_id: studio, p_starts_at: inHours(3.5), p_ends_at: inHours(6), p_purpose: "Lesson", p_visitor_count: 1,
+    });
+    await rpc(owner, "approve_room_request", { p_request_id: other });
+    assert.equal(await rpcError(owner, "answer_change", { p_change_id: third, p_agree: true }), "room_conflict");
+    await rpc(owner, "answer_change", { p_change_id: third, p_agree: true, p_until: inHours(3) });
+    assert.deepEqual(await lastNews(alice, id), ["More time approved", "Studio X: until {time}."]);
+    const now = await visitOf(id);
+    assert.ok(Math.abs(Date.parse(now.room.unlock_until) - Date.parse(inHours(3))) < 5000);
+    assert.equal(now.waits_for, null);
+    assert.deepEqual(now.changes.map((c: any) => c.answer), ["declined", "replaced", "agreed"]);
+    assert.ok(now.changes[2].agreed_until < now.changes[2].ends_at);
+
+    // Taken back, and closed with the end of the visit.
+    const fourth = await ask(3.2);
+    await rpc(alice, "take_back_change", { p_change_id: fourth });
+    assert.equal((await visitOf(id)).waits_for, null);
+    await ask(3.3);
+    await rpc(alice, "cancel_request", { p_request_id: id });
+    const over = await visitOf(id);
+    assert.deepEqual([over.waits_for, over.changes.slice(3).map((c: any) => c.answer)], [null, ["taken_back", "closed"]]);
+    assert.equal(await rpcError(alice, "ask_for_more_time", { p_request_id: id, p_until: inHours(5) }), "visit_over");
+  });
+
+  it("lets members complete a visit before its time is over, and the owner end it", async () => {
+    const early = await rpc<string>(alice, "submit_room_request", {
+      p_room_id: roomId, p_starts_at: inHours(70), p_ends_at: inHours(71), p_purpose: "Later", p_visitor_count: 1,
+    });
+    assert.equal(await rpcError(alice, "complete_request", { p_request_id: early }), "cannot_complete");
+    await rpc(owner, "approve_room_request", { p_request_id: early });
+    assert.equal(await rpcError(alice, "complete_request", { p_request_id: early }), "not_started");
+    await rpc(alice, "cancel_request", { p_request_id: early });
+
+    const { id, roomId: studio } = await visitNow("Studio Y");
+    await rpc(alice, "set_nickname", { p_nickname: "Ally" });
+    assert.equal(await rpcError(bob, "complete_request", { p_request_id: id }), "request_not_found");
+    await rpc(alice, "complete_request", { p_request_id: id, p_note: "The lamp is broken." });
+    assert.deepEqual(await lastNews(owner, id), ["Visit completed", "Ally has finished. Studio Y is free again. The lamp is broken."]);
+    await rpc(alice, "set_nickname");
+    const visit = await visitOf(id);
+    assert.equal(visit.completed_by, "member");
+    assert.ok(Date.parse(visit.room.unlock_until) <= Date.now() + 2000 && Date.parse(visit.room.booked_until) > Date.now() + 3_600_000);
+    // The room is free again.
+    assert.deepEqual(await rpc(bob, "room_busy_slots", { p_room_id: studio, p_from: inHours(0.01), p_until: inHours(3) }), []);
+    assert.equal(await rpcError(alice, "complete_request", { p_request_id: id }), "cannot_complete");
+
+    const second = await visitNow("Studio Z");
+    await rpc(owner, "complete_request", { p_request_id: second.id });
+    assert.deepEqual(await lastNews(alice, second.id), ["Visit ended", "Olivia Owner has ended your visit: Studio Z is closed now."]);
+    await owner.client.from("rooms").delete().in("name", ["Studio X", "Studio Y", "Studio Z"]);
   });
 
   it("keeps members without the Rooms function out", async () => {
@@ -708,6 +853,107 @@ describe("rentals", () => {
   });
 });
 
+describe("rentals that take longer, or end early", () => {
+  let tent: string;
+  const rent = async (quantity: number) => {
+    const id = await rpc<string>(alice, "submit_rental_request", {
+      p_item_id: tent, p_quantity: quantity, p_pickup_at: inHours(-0.5), p_return_at: inHours(24), p_purpose: "Trip",
+    });
+    await rpc(owner, "approve_rental_request", { p_request_id: id });
+    return id;
+  };
+  const news = async (device: Device, id: string) => {
+    const { data } = await device.client
+      .from("notifications").select("title, body").eq("request_id", id).order("created_at", { ascending: false }).limit(1);
+    return [data![0].title, data![0].body!.replace(/\{time [^}]*\}/g, "{time}")];
+  };
+  const waitsFor = async (id: string) => (await admin.from("requests").select("waits_for").eq("id", id).single()).data!.waits_for;
+
+  before(async () => {
+    const { data } = await owner.client.from("items").insert({ name: "Tent", quantity: 3 }).select("id").single();
+    tent = data!.id;
+  });
+
+  it("gives more time only if the owner agrees, and if enough are there", async () => {
+    const id = await rent(2);
+    const change = await rpc<string>(alice, "ask_for_more_time", { p_request_id: id, p_until: inHours(48), p_note: "It rains." });
+    assert.deepEqual(await news(owner, id), ["More time requested", "Alice · 2 × Tent · until {time} instead of {time}. It rains."]);
+    const other = await rpc<string>(alice, "submit_rental_request", {
+      p_item_id: tent, p_quantity: 2, p_pickup_at: inHours(30), p_return_at: inHours(40), p_purpose: "Another trip",
+    });
+    await rpc(owner, "approve_rental_request", { p_request_id: other });
+    assert.equal(await rpcError(owner, "answer_change", { p_change_id: change, p_agree: true }), "not_available");
+    await rpc(owner, "answer_change", { p_change_id: change, p_agree: true, p_force: true, p_note: "Enjoy." });
+    assert.deepEqual(await news(alice, id), ["More time approved", "2 × Tent: until {time}. Enjoy."]);
+    const { data } = await alice.client.from("rental_requests").select("return_at").eq("request_id", id).single();
+    assert.ok(Math.abs(Date.parse(data!.return_at) - Date.parse(inHours(48))) < 5000);
+    await rpc(alice, "cancel_request", { p_request_id: other });
+
+    // The owner marks it as returned while a question is open.
+    await rpc(alice, "ask_for_more_time", { p_request_id: id, p_until: inHours(72) });
+    assert.equal(await waitsFor(id), "owner");
+    await rpc(owner, "mark_rental_returned", { p_request_id: id });
+    assert.equal(await waitsFor(id), null);
+    assert.equal(await rpcError(alice, "ask_for_more_time", { p_request_id: id, p_until: inHours(90) }), "rental_over");
+  });
+
+  it("does not let an overdue item stand in the way of its own later return", async () => {
+    const id = await rent(3); // all of them
+    const { error } = await admin.from("rental_requests")
+      .update({ pickup_at: inHours(-5), picked_up_at: inHours(-5), return_at: inHours(-1) }).eq("request_id", id);
+    assert.equal(error, null);
+    const free = (device: Device, but?: string) =>
+      rpc(device, "item_availability", { p_item_id: tent, p_from: inHours(-1), p_until: inHours(3), p_except_id: but });
+    assert.deepEqual([await free(alice), await free(alice, id), await free(owner, id)], [0, 3, 3]);
+    // Nobody finds out what other people have by leaving out their requests.
+    await rpc(owner, "owner_update_account", { p_user_id: bobId, p_features: ["rooms", "rentals"] });
+    assert.equal(await free(bob, id), 0);
+    await rpc(owner, "owner_update_account", { p_user_id: bobId, p_features: ["rooms"] });
+
+    const change = await rpc<string>(alice, "ask_for_more_time", { p_request_id: id, p_until: inHours(3) });
+    await rpc(owner, "answer_change", { p_change_id: change, p_agree: true });
+    await rpc(owner, "mark_rental_returned", { p_request_id: id });
+  });
+
+  it("lets members say that an item is back, and the owner that it is not", async () => {
+    const id = await rent(1);
+    assert.equal(await rpcError(owner, "complete_request", { p_request_id: id }), "request_not_found");
+    await rpc(alice, "complete_request", { p_request_id: id, p_note: "It is dry." });
+    assert.deepEqual(await news(owner, id), ["Item returned", "Alice says that 1 × Tent is back. It is dry."]);
+    assert.equal(await rpc(alice, "item_availability", { p_item_id: tent, p_from: inHours(1), p_until: inHours(2) }), 3);
+
+    assert.equal(await rpcError(alice, "reopen_rental", { p_request_id: id }), "not_allowed");
+    await rpc(owner, "reopen_rental", { p_request_id: id, p_note: "The shelf is empty." });
+    assert.deepEqual(await news(alice, id), ["Item not back yet", "Olivia Owner says that 1 × Tent is not back yet. The shelf is empty."]);
+    assert.equal(await rpc(alice, "item_availability", { p_item_id: tent, p_from: inHours(1), p_until: inHours(2) }), 2);
+    assert.equal(await rpcError(owner, "reopen_rental", { p_request_id: id }), "invalid_state");
+    await rpc(alice, "complete_request", { p_request_id: id });
+  });
+
+  it("gives more time for an item that the owner has deleted since", async () => {
+    const id = await rent(1);
+    const change = await rpc<string>(alice, "ask_for_more_time", { p_request_id: id, p_until: inHours(30) });
+    await owner.client.from("items").delete().eq("id", tent);
+    await rpc(owner, "answer_change", { p_change_id: change, p_agree: true });
+    assert.deepEqual(await news(alice, id), ["More time approved", "1 × Tent: until {time}."]);
+    await rpc(alice, "complete_request", { p_request_id: id });
+  });
+
+  it("closes a question for more time that nobody has answered", async () => {
+    const { data } = await owner.client.from("items").insert({ name: "Tent", quantity: 1 }).select("id").single();
+    tent = data!.id;
+    const id = await rent(1);
+    const change = await rpc<string>(alice, "ask_for_more_time", { p_request_id: id, p_until: inHours(30) });
+    await admin.from("request_changes").update({ ends_at: inHours(-0.1) }).eq("id", change);
+    await admin.rpc("run_reminders");
+    assert.equal(await waitsFor(id), null);
+    const { data: closed } = await alice.client.from("request_changes").select("answer").eq("id", change).single();
+    assert.deepEqual(closed, { answer: "closed" });
+    await rpc(alice, "complete_request", { p_request_id: id });
+    await owner.client.from("items").delete().eq("id", tent);
+  });
+});
+
 describe("shared files", () => {
   let folderId: string;
   let subfolderId: string;
@@ -808,6 +1054,103 @@ describe("shared files", () => {
     const { data: fileGrant } = await owner.client.from("file_grants").select("id").eq("file_id", fileId).single();
     await rpc(owner, "revoke_file_grant", { p_grant_id: fileGrant!.id });
     assert.equal(await rpcError(alice, "read_file_chunk", { p_file_id: fileId, p_idx: 0 }), "not_allowed");
+  });
+
+  it("tells the owner who downloads what, when and on which phone", async () => {
+    await rpc(owner, "share_with", { p_user_ids: [aliceId], p_file_id: fileId });
+    const { data: phone } = await alice.client.from("device_sessions").select("device_name").eq("user_id", aliceId).single();
+    await admin.from("file_views").delete().eq("user_id", aliceId);
+    await download(alice, fileId);
+    const downloads = async (device: Device) =>
+      (await device.client
+        .from("file_views")
+        .select("file_name, device_name, signed_in_at, viewed_at, finished_at, file:files(name), user:profiles!user_id(display_name:called)")
+        .order("viewed_at", { ascending: false })).data as any[];
+    const [whole] = await downloads(owner);
+    assert.deepEqual([whole.file_name, whole.file.name, whole.user.display_name], ["suite.pdf", "suite.pdf", "Alice"]);
+    assert.equal(whole.device_name, phone!.device_name);
+    assert.ok(Date.parse(whole.signed_in_at) < Date.parse(whole.viewed_at) && Date.parse(whole.viewed_at) <= Date.parse(whole.finished_at));
+    assert.deepEqual(await downloads(alice), []);
+
+    // The app asks for a part again when the answer was lost on its way. That is still the same download.
+    const first = () => rpc(alice, "read_file_chunk", { p_file_id: fileId, p_idx: 0 });
+    const earlier = async (minutes: number) => {
+      for (const { viewed_at } of await downloads(owner)) {
+        const before = new Date(Date.parse(viewed_at) - minutes * 60_000).toISOString();
+        await admin.from("file_views").update({ viewed_at: before }).eq("user_id", aliceId).eq("viewed_at", viewed_at);
+      }
+    };
+    await first();
+    assert.equal((await downloads(owner)).length, 1);
+    await earlier(2);
+    await first(); // broken off, and asked for again a little later
+    await earlier(2);
+    await first();
+    const list = await downloads(owner);
+    assert.deepEqual(list.map((d) => d.finished_at !== null), [false, true]);
+    await earlier(5);
+    await first(); // anew
+    assert.equal((await downloads(owner)).length, 3);
+    // Nobody gets around the list by leaving out the first part.
+    await admin.from("file_views").delete().eq("user_id", aliceId);
+    for (const p_idx of [1, 2, 1]) await rpc(alice, "read_file_chunk", { p_file_id: fileId, p_idx });
+    assert.deepEqual((await downloads(owner)).map((d) => d.file_name), ["suite.pdf"]);
+    await admin.from("file_views").delete().eq("user_id", aliceId);
+    // What the owner opens is not in the list.
+    await download(owner, fileId);
+    assert.deepEqual(await downloads(owner), []);
+
+    // The list outlives the file.
+    const gone = await upload("old.txt", randomBytes(100), null);
+    await rpc(owner, "share_with", { p_user_ids: [aliceId], p_file_id: gone });
+    await download(alice, gone);
+    await owner.client.from("files").delete().eq("id", gone);
+    const [last] = await downloads(owner);
+    assert.deepEqual([last.file_name, last.file], ["old.txt", null]);
+  });
+
+  it("shows a hidden file only to the people who are chosen for it", async () => {
+    await admin.from("file_grants").delete().eq("user_id", aliceId);
+    await rpc(owner, "share_with", { p_user_ids: [aliceId], p_folder_id: folderId });
+    const sees = async () => ((await alice.client.from("files").select("name").order("name")).data ?? []).map((f) => f.name);
+    assert.deepEqual(await sees(), ["suite.pdf"]);
+    const through = (target: Record<string, string>) => rpc<any[]>(owner, "seen_through_folders", target);
+    assert.deepEqual((await through({ p_file_id: fileId })).map((p) => [p.name, p.folder_name]), [["Alice", "Scores"]]);
+    const features = (list: string[]) => rpc(owner, "owner_update_account", { p_user_id: aliceId, p_features: list });
+    await features(["rooms"]);
+    assert.deepEqual([await sees(), await through({ p_file_id: fileId })], [[], []], "without the function Files, she sees nothing");
+    await features(["rooms", "files", "location", "rentals"]);
+
+    // A file that is hidden from the start, in a folder that is shared.
+    const secret = await rpc(owner, "create_file", {
+      p_name: "secret.txt", p_mime_type: "text/plain", p_size_bytes: 3, p_chunk_count: 1, p_folder_id: subfolderId, p_hidden: true,
+    });
+    await rpc(owner, "put_file_chunk", { p_file_id: secret, p_idx: 0, p_data_base64: Buffer.from("abc").toString("base64") });
+    await rpc(owner, "finish_file", { p_file_id: secret });
+    assert.deepEqual(await sees(), ["suite.pdf"]);
+    assert.equal(await rpcError(alice, "read_file_chunk", { p_file_id: secret, p_idx: 0 }), "not_allowed");
+    await rpc(owner, "share_with", { p_user_ids: [aliceId], p_file_id: secret });
+    assert.deepEqual(await sees(), ["secret.txt", "suite.pdf"]);
+
+    // Hidden later, and shown again.
+    assert.equal(await rpcError(alice, "set_hidden", { p_hidden: false, p_file_id: fileId }), "not_allowed");
+    await rpc(owner, "set_hidden", { p_hidden: true, p_file_id: fileId });
+    assert.deepEqual(await sees(), ["secret.txt"]);
+    assert.equal(await rpcError(alice, "read_file_chunk", { p_file_id: fileId, p_idx: 0 }), "not_allowed");
+    assert.deepEqual((await through({ p_file_id: fileId })).map((p) => p.name), ["Alice"], "who would see it");
+    await rpc(owner, "set_hidden", { p_hidden: false, p_file_id: fileId });
+
+    // A hidden folder: nothing from outside reaches in, but it can be shared itself.
+    await rpc(owner, "set_hidden", { p_hidden: true, p_folder_id: subfolderId });
+    assert.deepEqual(await sees(), ["secret.txt"]);
+    const folders = async () => ((await alice.client.from("folders").select("name").order("name")).data ?? []).map((f) => f.name);
+    assert.deepEqual(await folders(), ["Scores"]);
+    assert.deepEqual(await through({ p_file_id: fileId }), []);
+    assert.deepEqual((await through({ p_folder_id: subfolderId })).map((p) => p.name), ["Alice"]);
+    await rpc(owner, "share_with", { p_user_ids: [aliceId], p_folder_id: subfolderId });
+    assert.deepEqual(await sees(), ["secret.txt", "suite.pdf"]);
+    assert.deepEqual(await folders(), ["Bach", "Scores"]);
+    await rpc(owner, "set_hidden", { p_hidden: false, p_folder_id: subfolderId });
   });
 
   it("reports storage use to the owner only", async () => {
@@ -1159,6 +1502,222 @@ describe("meetings", () => {
     assert.equal(await told(mei, declined, "Meeting request declined"), "Exams.");
   });
 
+  const turn = async (id: string) => {
+    const { data } = await owner.client
+      .from("requests")
+      .select("status, waits_for, response, meeting:meeting_requests(starts_at, asked_for), changes:request_changes(answer, by_owner)")
+      .eq("id", id)
+      .order("created_at", { referencedTable: "request_changes" })
+      .single();
+    return data as any;
+  };
+  const suggest = (who: Device, id: string, startsAt: string, more: Record<string, unknown> = {}) =>
+    ({ p_request_id: id, p_starts_at: startsAt, p_minutes: 30, ...more });
+  const same = (a: string | null, b: string) => assert.equal(a && Date.parse(a), Date.parse(b));
+
+  it("goes back and forth until both agree on a time, and only then books it", async () => {
+    const free = await freeTimes(mei);
+    const [first, second, third] = [100, 110, 120].map((n) => free[n].starts_at);
+    const id = await rpc<string>(mei, "submit_meeting_request", book(mei, first));
+    assert.deepEqual([(await turn(id)).status, (await turn(id)).waits_for], ["pending", "owner"]);
+
+    // It does not suit the owner.
+    assert.equal(await rpcError(owner, "suggest_meeting_time", suggest(owner, id, first)), "same_time");
+    assert.equal(await rpcError(owner, "suggest_meeting_time", suggest(owner, id, inHours(-1))), "window_in_past");
+    assert.equal(await rpcError(alice, "suggest_meeting_time", suggest(alice, id, second)), "request_not_found");
+    const ofOwner = await rpc<string>(owner, "suggest_meeting_time", suggest(owner, id, second, { p_minutes: 45, p_note: "I teach until then." }));
+    assert.equal(
+      await told(mei, id, "Another meeting time", TOKYO),
+      `Olivia Owner suggests ${range(second, 45, TOKYO)}, Tokyo time instead of ${at(first, TOKYO)}. I teach until then.`,
+    );
+    assert.deepEqual([(await turn(id)).status, (await turn(id)).waits_for], ["pending", "member"]);
+    const { data: change } = await mei.client.from("request_changes").select("there, note").eq("id", ofOwner).single();
+    assert.deepEqual([(change as any).there.starts_at, (change as any).there.timezone], [clock(second, NEW_YORK).iso, NEW_YORK]);
+    const others = (await freeTimes(alice)).map((t) => t.starts_at);
+    assert.ok(others.includes(first) && !others.includes(second), "the time from before is free again, the new one is not");
+    assert.deepEqual((await alice.client.from("request_changes").select("id").not("starts_at", "is", null)).data, []);
+
+    // Nor does the new time suit her.
+    assert.equal(await rpcError(owner, "answer_change", { p_change_id: ofOwner, p_agree: true }), "not_allowed");
+    assert.equal(await rpcError(mei, "answer_change", { p_change_id: ofOwner, p_agree: false }), "needs_time");
+    assert.equal(await rpcError(mei, "suggest_meeting_time", suggest(mei, id, later(third, 10))), "time_not_free");
+    const ofMei = await rpc<string>(mei, "suggest_meeting_time", suggest(mei, id, third));
+    assert.equal(
+      await told(owner, id, "Another meeting time"),
+      `Mei suggests ${range(third, 30, NEW_YORK)} (${elsewhere(third, TOKYO)} in Tokyo) instead of ${at(second, NEW_YORK)}.`,
+    );
+    // Pages that were open for a while.
+    assert.equal(await rpcError(mei, "answer_change", { p_change_id: ofOwner, p_agree: true }), "not_open");
+    assert.equal(await rpcError(owner, "approve_meeting_request", { p_request_id: id }), "time_changed");
+
+    await rpc(owner, "answer_change", { p_change_id: ofMei, p_agree: true, p_note: "https://meet.example/olivia" });
+    assert.equal(
+      await told(mei, id, "Meeting confirmed", TOKYO),
+      `With Olivia Owner: ${range(third, 30, TOKYO)}, Tokyo time. https://meet.example/olivia`,
+    );
+    const booked = await turn(id);
+    assert.deepEqual([booked.status, booked.waits_for, booked.response], ["approved", null, "https://meet.example/olivia"]);
+    same(booked.meeting.starts_at, third);
+    same(booked.meeting.asked_for, first);
+    assert.deepEqual(booked.changes, [{ answer: "replaced", by_owner: true }, { answer: "agreed", by_owner: false }]);
+    moving = { id, at: third };
+  });
+  let moving: { id: string; at: string };
+
+  it("moves a booked meeting only when the other one agrees", async () => {
+    const { id, at: booked } = moving;
+    const free = await freeTimes(mei);
+    const [next, another] = [130, 140].map((n) => free[n].starts_at);
+    assert.equal(await rpcError(mei, "suggest_meeting_time", suggest(mei, id, booked)), "same_time");
+    const wish = await rpc<string>(mei, "suggest_meeting_time", suggest(mei, id, next, { p_note: "I have a class." }));
+    assert.equal(
+      await told(owner, id, "New time for a meeting"),
+      `Mei would like to move the meeting from ${at(booked, NEW_YORK)} to ${range(next, 30, NEW_YORK)} (${elsewhere(next, TOKYO)} in Tokyo). I have a class.`,
+    );
+    const waiting = await turn(id);
+    assert.deepEqual([waiting.status, waiting.waits_for], ["approved", "owner"]);
+    same(waiting.meeting.starts_at, booked);
+    const others = (await freeTimes(alice)).map((t) => t.starts_at);
+    assert.ok(!others.includes(next) && !others.includes(booked), "both times are taken");
+    // She sees them as free for this meeting.
+    const mine = (await rpc(mei, "meeting_times", { p_minutes: 30, p_request_id: id })).times.map((t: Free) => t.starts_at);
+    assert.ok(mine.includes(next) && mine.includes(booked));
+
+    await rpc(owner, "answer_change", { p_change_id: wish, p_agree: false, p_note: "Sorry." });
+    assert.equal(
+      await told(mei, id, "Meeting time stays", TOKYO),
+      `Olivia Owner cannot move the meeting. It stays at ${range(booked, 30, TOKYO)}, Tokyo time. Sorry.`,
+    );
+    same((await turn(id)).meeting.starts_at, booked);
+
+    // The owner suggests a time at which Alice comes, by mistake and then knowingly.
+    const hers = await rpc<string>(alice, "submit_meeting_request", book(alice, another));
+    await rpc(owner, "approve_meeting_request", { p_request_id: hers });
+    assert.equal(await rpcError(owner, "suggest_meeting_time", suggest(owner, id, another)), "meeting_conflict");
+    const both = await rpc<string>(owner, "suggest_meeting_time", suggest(owner, id, another, { p_force: true }));
+    assert.equal((await turn(id)).waits_for, "member");
+    await rpc(mei, "answer_change", { p_change_id: both, p_agree: true });
+    assert.equal(await told(owner, id, "Meeting confirmed"), `With Mei: ${range(another, 30, NEW_YORK)} (${elsewhere(another, TOKYO)} in Tokyo).`);
+    same((await turn(id)).meeting.starts_at, another);
+
+    // A time that somebody else has got meanwhile. That the other one only wants to move does not matter.
+    const late = await rpc<string>(owner, "suggest_meeting_time", suggest(owner, id, next));
+    await rpc(owner, "approve_meeting_request", { p_request_id: hers, p_starts_at: next, p_force: true });
+    assert.equal(await rpcError(mei, "answer_change", { p_change_id: late, p_agree: true }), "time_not_free");
+    const known = await rpc<string>(owner, "suggest_meeting_time", suggest(owner, id, later(next, 15), { p_force: true }));
+    const wishes = await rpc<string>(alice, "suggest_meeting_time", suggest(alice, hers, free[145].starts_at));
+    await rpc(mei, "answer_change", { p_change_id: known, p_agree: true });
+    await rpc(alice, "take_back_change", { p_change_id: wishes });
+
+    // Taken back, and closed with the meeting.
+    const again = await rpc<string>(owner, "suggest_meeting_time", suggest(owner, id, later(next, 120)));
+    assert.equal(await rpcError(mei, "take_back_change", { p_change_id: again }), "request_not_found");
+    await rpc(owner, "take_back_change", { p_change_id: again });
+    assert.equal((await turn(id)).waits_for, null);
+    await rpc(owner, "suggest_meeting_time", suggest(owner, id, later(next, 180)));
+    await rpc(owner, "cancel_meeting", { p_request_id: id, p_reason: "I am ill." });
+    const over = await turn(id);
+    assert.deepEqual([over.waits_for, over.changes.at(-1).answer], [null, "closed"]);
+    assert.equal(await rpcError(mei, "suggest_meeting_time", suggest(mei, id, next)), "not_pending");
+    await rpc(alice, "cancel_request", { p_request_id: hers });
+  });
+
+  it("goes back to what the other side has suggested last, when a suggestion is taken back", async () => {
+    const free = await freeTimes(mei);
+    const [first, second, third, fourth] = [150, 155, 160, 165].map((n) => free[n].starts_at);
+    const id = await rpc<string>(mei, "submit_meeting_request", book(mei, first));
+    const answers = async () => {
+      const { waits_for, changes } = await turn(id);
+      return [waits_for, ...changes.map((c: { answer: string | null }) => c.answer)];
+    };
+    const ofMei = await rpc<string>(mei, "suggest_meeting_time", suggest(mei, id, second));
+    await rpc(owner, "suggest_meeting_time", suggest(owner, id, third));
+    const ofOwner = await rpc<string>(owner, "suggest_meeting_time", suggest(owner, id, fourth));
+    assert.deepEqual(await answers(), ["member", "replaced", "replaced", null]);
+    await rpc(owner, "take_back_change", { p_change_id: ofOwner });
+    assert.deepEqual(await answers(), ["owner", null, "replaced", "taken_back"]);
+    assert.equal(await rpcError(owner, "approve_meeting_request", { p_request_id: id }), "time_changed");
+    await rpc(mei, "take_back_change", { p_change_id: ofMei });
+    assert.deepEqual(await answers(), ["owner", "taken_back", "replaced", "taken_back"]);
+
+    const again = await rpc<string>(owner, "suggest_meeting_time", suggest(owner, id, second));
+    const other = await rpc<string>(mei, "suggest_meeting_time", suggest(mei, id, third));
+    await rpc(mei, "take_back_change", { p_change_id: other });
+    assert.deepEqual((await answers()).filter((_, i) => i === 0 || i > 3), ["member", null, "taken_back"]);
+    await rpc(mei, "answer_change", { p_change_id: again, p_agree: true });
+    same((await turn(id)).meeting.starts_at, second);
+
+    // Once it is booked, nothing from before comes back.
+    const move = await rpc<string>(mei, "suggest_meeting_time", suggest(mei, id, fourth));
+    await rpc(mei, "take_back_change", { p_change_id: move });
+    assert.deepEqual((await answers()).filter((_, i) => i === 0 || i > 3), [null, "agreed", "taken_back", "taken_back"]);
+    await rpc(mei, "cancel_request", { p_request_id: id });
+  });
+
+  it("takes an approval from an older version of the app only for the time that was suggested last", async () => {
+    const free = await freeTimes(mei);
+    const [first, second] = [170, 180].map((n) => free[n].starts_at);
+    const id = await rpc<string>(mei, "submit_meeting_request", book(mei, first));
+    await rpc(owner, "suggest_meeting_time", suggest(owner, id, second));
+    assert.equal(await rpcError(owner, "approve_meeting_request", { p_request_id: id }), "time_changed");
+    await rpc(mei, "suggest_meeting_time", suggest(mei, id, later(second, 60)));
+    assert.equal(await rpcError(owner, "approve_meeting_request", { p_request_id: id, p_starts_at: second }), "time_changed");
+    await rpc(owner, "approve_meeting_request", { p_request_id: id, p_starts_at: later(second, 60) });
+    const booked = await turn(id);
+    assert.deepEqual([booked.status, booked.waits_for, booked.changes.at(-1).answer], ["approved", null, "agreed"]);
+    await rpc(mei, "cancel_request", { p_request_id: id });
+  });
+
+  it("closes what nobody has answered when the meeting is over", async () => {
+    const free = await freeTimes(mei);
+    const id = await rpc<string>(mei, "submit_meeting_request", book(mei, free[190].starts_at));
+    await rpc(owner, "approve_meeting_request", { p_request_id: id });
+    const wish = await rpc<string>(mei, "suggest_meeting_time", suggest(mei, id, free[200].starts_at));
+    await admin.from("meeting_requests").update({ starts_at: inHours(-2), ends_at: inHours(-1) }).eq("request_id", id);
+    assert.equal(await rpcError(owner, "answer_change", { p_change_id: wish, p_agree: true }), "not_open");
+    await admin.rpc("run_reminders");
+    const over = await turn(id);
+    assert.deepEqual([over.status, over.waits_for, over.changes.at(-1).answer], ["approved", null, "closed"]);
+  });
+
+  it("lets the owner decide again when a member has not answered in time", async () => {
+    const free = await freeTimes(mei);
+    const id = await rpc<string>(mei, "submit_meeting_request", book(mei, free[190].starts_at));
+    const change = await rpc<string>(owner, "suggest_meeting_time", suggest(owner, id, free[200].starts_at));
+    await admin.rpc("run_reminders");
+    assert.equal((await turn(id)).waits_for, "member");
+    await admin.from("request_changes").update({ starts_at: inHours(-2), ends_at: inHours(-1) }).eq("id", change);
+    await admin.rpc("run_reminders");
+    const back = await turn(id);
+    assert.deepEqual([back.status, back.waits_for, back.changes.at(-1).answer], ["pending", "owner", "closed"]);
+    await rpc(owner, "approve_meeting_request", { p_request_id: id });
+    await rpc(mei, "cancel_request", { p_request_id: id });
+  });
+
+  it("does not go back and forth for ever", async () => {
+    const free = await freeTimes(mei);
+    const id = await rpc<string>(mei, "submit_meeting_request", book(mei, free[190].starts_at));
+    const [starts_at, ends_at] = [free[200].starts_at, later(free[200].starts_at, 30)];
+    const { error } = await admin.from("request_changes").insert(Array.from({ length: 49 }, () => (
+      { request_id: id, by_owner: false, starts_at, ends_at, instead_of: starts_at, answer: "taken_back", answered_at: inHours(0) })));
+    assert.equal(error, null);
+    await rpc(mei, "suggest_meeting_time", suggest(mei, id, starts_at));
+    assert.equal(await rpcError(mei, "suggest_meeting_time", suggest(mei, id, free[210].starts_at)), "too_many_changes");
+    await rpc(mei, "cancel_request", { p_request_id: id });
+  });
+
+  it("needs the function Meetings to agree to a time", async () => {
+    const features = (list: string[]) => rpc(owner, "owner_update_account", { p_user_id: mei.userId, p_features: list });
+    const free = await freeTimes(mei);
+    const id = await rpc<string>(mei, "submit_meeting_request", book(mei, free[210].starts_at));
+    const change = await rpc<string>(owner, "suggest_meeting_time", suggest(owner, id, free[220].starts_at));
+    await features(["rooms", "files"]);
+    assert.equal(await rpcError(mei, "answer_change", { p_change_id: change, p_agree: true }), "not_allowed");
+    await features(["meetings", "rooms", "files"]);
+    await rpc(mei, "answer_change", { p_change_id: change, p_agree: true });
+    await rpc(mei, "cancel_request", { p_request_id: id });
+  });
+
   it("reminds both, each on their own clock", async () => {
     await rpc(owner, "save_meeting_settings", settings({ p_hours: [{ weekdays: EVERY_DAY, starts: "00:00", ends: "00:00" }] }));
     const { starts_at } = (await freeTimes(mei, 15)).find((t) => Date.parse(t.starts_at) > Date.now() + 120_000)!;
@@ -1169,6 +1728,15 @@ describe("meetings", () => {
     for (let i = 0; i < 2; i++) assert.equal((await admin.rpc("run_reminders")).error, null);
     assert.equal(await told(mei, soon, "Meeting soon", TOKYO), `With Olivia Owner: ${range(starts_at, 15, TOKYO)}, Tokyo time.`);
     assert.equal(await told(owner, soon, "Meeting soon"), `With Mei: ${range(starts_at, 15, NEW_YORK)}.`);
+
+    // From version 1.0.2 on, the phone does it itself.
+    await rpc(mei, "register_device", { p_device_id: mei.deviceId, p_timezone: TOKYO, p_app_version: "1.0.2" });
+    await admin.from("notifications").delete().eq("title", "Meeting soon");
+    await admin.from("meeting_requests").update({ reminded_at: null }).eq("request_id", soon);
+    assert.equal((await admin.rpc("run_reminders")).error, null);
+    const { data: reminded } = await admin.from("notifications").select("user_id").eq("title", "Meeting soon");
+    assert.deepEqual(reminded, [{ user_id: owner.userId }]);
+    await rpc(mei, "register_device", { p_device_id: mei.deviceId, p_timezone: TOKYO });
     await rpc(owner, "save_meeting_settings", settings());
   });
 
