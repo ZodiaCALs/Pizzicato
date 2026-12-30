@@ -1,0 +1,164 @@
+   Android 7.0 (API 24), 720 x 1560 pixels
+
+######## lock
+
+== a password opens the app, also on a phone without a screen lock
+   ok: the app is open
+
+== at the next start, the app wants a screen lock, and leads to where one is set up
+   ok: it leads to the settings: com.android.settings/.ChooseLockGeneric
+
+== she comes back with a PIN, and Android asks for it without a tap
+   ok: Android asks
+   ok: the PIN opens the app
+
+== she does not answer: the app stays locked, and does not ask again by itself
+   ok: Android asks at the start
+   ok: there is no other question
+   ok: nothing else can be reached
+   ok: the button asks again
+   ok: a wrong PIN opens nothing
+   ok: the right one does
+
+== away for a moment, the app stays open; for more than a minute, it is locked again
+   ok: nobody asks after 15 seconds
+   ok: Android asks after 65 seconds
+   ok: Back leaves the app
+   ok: and Android asks when she comes back
+   ok: the app is where she left it
+
+== she leaves while Android asks, and comes back
+   ok: Android asks
+   ok: it asks again
+   ok: the PIN opens the app
+
+== Android builds the window of the app anew while it asks
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 173, in lock
+    check(p.until(p.asks, 60), 'Android asks')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 63, in check
+    raise AssertionError(what)
+AssertionError: Android asks
+   On the screen: Pizzicato has stopped | Close app
+
+== a fingerprint opens the app
+   ok: Android asks
+   ok: the finger of somebody else does nothing
+   ok: her finger opens the app
+
+== the owner turns the lock off for her account, and on again
+   ok: nobody asks at the next start
+   ok: it is on again: Android asks at once
+   ok: the PIN opens the app
+
+== she signs out while the app is locked
+   ok: Android asks
+
+######## languages
+
+== Kim tries languages before she signs in; the app starts again, and Android clears away its old fields while she types
+
+== Kim chooses Japanese; the app starts again in it, and does not ask who it is
+   ok: nobody asks
+
+== times, places and the rest are Japanese too, in Android's own words
+
+== the app is closed, and the answer to her request comes in Japanese
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the notification has a Japanese title
+   Notification: "入室申請が承認されました" / "Studio Kが解錠される時間：12月31日(木) 21:06～23:06。Come in by the side door."
+   ok: and a Japanese date, with the words of the owner as they are
+
+== the next start is Japanese, and so is the question
+   ok: Android asks in Japanese
+
+== she goes through the other languages, and back to the one of the phone
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 326, in languages
+    now = speaks(p, language)
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 339, in speaks
+    texts = others('texts', language)
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 73, in others
+    return json.loads(done.stdout.strip().splitlines()[-1])
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 361, in raw_decode
+    obj, end = self.scan_once(s, idx)
+               ~~~~~~~~~~~~~~^^^^^^^^
+json.decoder.JSONDecodeError: Unterminated string starting at: line 1 column 42991 (char 42990)
+   On the screen: Уведомления, непрочитанных: 1 | 1 | Настройки | СРЕДА, 30 ДЕКАБРЯ | Привет, Kim | Запросить комнату | Попросить доступ | Назначить встречу | Найти время | Взять вещь | Выбрать в каталоге | Общие файлы | Открыть документы | Место | Смотреть и показывать места | Мои запросы | Текущие | Прошлые | Studio K, чт 31 дек., 21:06–23:06, Одобрено · впереди | Studio K | 1 мин назад | чт 31 дек., 21:06–23:06 | Одобрено · впереди | Главная | Комнаты | Встречи | Аренда | Файлы
+
+######## first_day
+
+== the app opens from the home screen
+   First start: 1461 ms until Android showed the first picture
+
+== the owner signs in, and Android asks about notifications
+   ok: Android asks from version 13 on
+   ok: it has understood the answer
+   ok: Android's own buttons can be seen (150)
+
+== the owner creates an account
+
+== the owner adds a room
+
+== a fast double tap opens Settings once
+   ok: one Back leads home again
+
+== the owner signs out, Alice signs in
+
+== Alice asks to enter the room
+   ok: the wheel shows its numbers
+   ok: a tap on 02 sets the minute
+   ok: turning the wheel changes it further (20:04)
+   ok: the wheel and the time agree (Starts minute, 04)
+
+== she leaves the app, Android ends it, and the owner approves
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: a notification arrives while the app is closed
+   Notification: "Room request approved" / "Studio A is unlocked Wed 30 Dec, 20:04–22:04. The key is in the box by the door.", color 0xff8a6a1f
+   ok: the notification is dark gold
+   ok: there is one notification, not several
+
+== she taps the notification, and the closed app opens with the answer
+   ok: Back leads to her home screen, not out of the app
+
+== she asks for the other room and leaves the app on that page, where the answer is to be
+   ok: a notification arrives
+   ok: the page is there once: Back leads to her home screen
+
+######## accounts
+
+== the owner takes another username and another password
+    (no keyboard for "Current password")
+
+== they open the account
+   ok: the old ones do not
+
+== the owner chooses a nickname
+
+== the owner chooses a new password for Joy
+   ok: it opens her account
+   ok: the old one does not
+
+######## messages
+
+== a message arrives while the app is closed
+   ok: Android has the check on its list
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the notification says what it is about: [{'title': 'New message', 'text': 'The studio is closed on Friday.', 'color': '0xff8a6a1f'}]
+
+== she opens the app without a connection: the message covers all of it
