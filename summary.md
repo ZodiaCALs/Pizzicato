@@ -1,0 +1,5 @@
+- Android 16 (API 36), 720 x 1560 pixels
+- **accounts: passed** after 84 s
+- **messages: passed** after 122 s
+- Open in Maps leads to com.google.android.apps.maps/com.google.android.maps.MapsActivity
+- **location: passed** after 155 s
