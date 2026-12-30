@@ -1,0 +1,3 @@
+- Android 7.0 (API 24), 720 x 1560 pixels
+- **accounts: passed** after 107 s
+- **messages: passed** after 123 s
