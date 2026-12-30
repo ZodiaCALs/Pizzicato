@@ -1,0 +1,115 @@
+   Android 15 (API 35), 720 x 1560 pixels
+
+######## live
+
+== the released APK installs and opens
+   ok: Android installs it: Performing Streamed Install
+Success
+   The released APK opens, 5323 ms until the first picture
+
+== a wrong password gets an answer from the real server
+   The real server answers: "Wrong username or password."
+
+== the phone is told to show the app in es, and the answer comes in it too
+   ok: the password is hidden again
+   es: username, password, shown password, hidden password have the kinds ['0x0', '0x0', '0x0', '0x0']
+
+== the phone is told to show the app in ja, and the answer comes in it too
+   ok: the password is hidden again
+   ja: username, password, shown password, hidden password have the kinds ['0x0', '0x0', '0x0', '0x0']
+
+== the phone is told to show the app in zh-Hans, and the answer comes in it too
+   ok: the password is hidden again
+   zh-Hans: username, password, shown password, hidden password have the kinds ['0x0', '0x0', '0x0', '0x0']
+
+== the phone is told to show the app in ko, and the answer comes in it too
+   ok: the password is hidden again
+   ko: username, password, shown password, hidden password have the kinds ['0x0', '0x0', '0x80090', '0x80090']
+
+== the phone is told to show the app in ru, and the answer comes in it too
+   ok: the password is hidden again
+   ru: username, password, shown password, hidden password have the kinds ['0x80081', '0x80001', '0x80081', '0x80090']
+
+== 1 (es): she types in "Contraseña" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (3176, now 3176; typing took 2.5 s)
+   ok: all 108 letters are there (108)
+
+== 2 (ja): she types in "ユーザー名" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (3176, now 3176; typing took 2.4 s)
+   ok: all 108 letters are there (108)
+
+== 3 (zh-Hans): she types in "密码" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (3176, now 3176; typing took 2.6 s)
+   ok: all 108 letters are there (108)
+
+== 4 (ko): she types in "사용자 이름" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (3176, now 3176; typing took 2.7 s)
+   ok: all 108 letters are there (108)
+
+== 5 (ru): she types in "Пароль" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (3176, now 3176; typing took 2.4 s)
+   ok: all 108 letters are there (108)
+
+== 6 (es): she types in "Usuario" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (3176, now 3176; typing took 2.4 s)
+   ok: all 108 letters are there (108)
+
+== 7 (ja): she types in "パスワード" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (3176, now 3176; typing took 2.4 s)
+   ok: all 108 letters are there (108)
+
+== 8 (zh-Hans): she types in "用户名" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (3176, now 3176; typing took 2.5 s)
+   ok: all 108 letters are there (108)
+
+== 9 (ko): she types in "비밀번호" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (3176, now 3176; typing took 2.6 s)
+   ok: all 108 letters are there (108)
+
+== 10 (ru): she types in "Логин" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (3176, now 3176; typing took 2.5 s)
+   ok: all 108 letters are there (108)
+
+== 11 (es): she types in "Contraseña" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (3176, now 3176; typing took 2.5 s)
+   ok: all 108 letters are there (108)
+
+== 12 (ja): she types in "ユーザー名" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (3176, now 3176; typing took 2.4 s)
+   ok: all 108 letters are there (108)
+
+== 13 (zh-Hans): she types in "密码" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (3176, now 3176; typing took 2.6 s)
+   ok: all 108 letters are there (108)
+
+== 14 (ko): she types in "사용자 이름" while Android clears away the old fields
+   ok: it is still the same run of the app
+   ok: the app has not crashed (3176, now 3176; typing took 2.4 s)
+   ok: all 108 letters are there (108)
+   Typing while Android clears away the old fields: 0 of 14 rounds crashed 
+
+== and in English again
+
+- Android 15 (API 35), 720 x 1560 pixels
+- The released APK opens, 5323 ms until the first picture
+- The real server answers: "Wrong username or password."
+- es: username, password, shown password, hidden password have the kinds ['0x0', '0x0', '0x0', '0x0']
+- ja: username, password, shown password, hidden password have the kinds ['0x0', '0x0', '0x0', '0x0']
+- zh-Hans: username, password, shown password, hidden password have the kinds ['0x0', '0x0', '0x0', '0x0']
+- ko: username, password, shown password, hidden password have the kinds ['0x0', '0x0', '0x80090', '0x80090']
+- ru: username, password, shown password, hidden password have the kinds ['0x80081', '0x80001', '0x80081', '0x80090']
+- Typing while Android clears away the old fields: 0 of 14 rounds crashed 
+- **live: passed** after 220 s
