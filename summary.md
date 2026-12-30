@@ -1,0 +1,7 @@
+- Android 16 (API 36), 720 x 1560 pixels
+- The calendar: com.google.android.gms/.auth.uiflows.addaccount.WrapperControlledActivity, which says: 
+- Reminder: "Meeting in 5 min" / "With Olivia: Wed 30 Dec, 19:30–20:00.", 0 s after its minute began
+- **reminders: passed** after 437 s
+- **ends_early: passed** after 81 s
+- Installed: 1.0.2 -> 9.9.9
+- **update: passed** after 159 s
