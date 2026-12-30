@@ -1,0 +1,194 @@
+   Android 16 (API 36), 720 x 1560 pixels
+
+######## lock
+
+== a password opens the app, also on a phone without a screen lock
+   ok: the app is open
+
+== at the next start, the app wants a screen lock, and leads to where one is set up
+   ok: it leads to the settings: com.android.settings/.password.SetupChooseLockGeneric
+
+== she comes back with a PIN, and Android asks for it without a tap
+   ok: Android asks
+   ok: the PIN opens the app
+
+== she does not answer: the app stays locked, and does not ask again by itself
+   ok: Android asks at the start
+   ok: there is no other question
+   ok: nothing else can be reached
+   ok: the button asks again
+   ok: a wrong PIN opens nothing
+   ok: the right one does
+
+== away for a moment, the app stays open; for more than a minute, it is locked again
+   ok: nobody asks after 15 seconds
+   ok: Android asks after 65 seconds
+   ok: Back leaves the app
+   ok: and Android asks when she comes back
+   ok: the app is where she left it
+
+== she leaves while Android asks, and comes back
+   ok: Android asks
+   ok: it asks again
+   ok: the PIN opens the app
+
+== Android builds the window of the app anew while it asks
+   ok: Android asks
+   ok: the PIN opens the app
+   ok: nobody asks twice
+   ok: a new window later on is a new start, and Android asks
+   ok: the PIN opens it, too
+
+== a fingerprint opens the app
+   ok: Android asks
+   ok: the finger of somebody else does nothing
+   ok: her finger opens the app
+
+== the owner turns the lock off for her account, and on again
+   ok: nobody asks at the next start
+   ok: it is on again: Android asks at once
+   ok: the PIN opens the app
+
+== she signs out while the app is locked
+   ok: Android asks
+
+######## languages
+
+== Kim tries languages before she signs in; the app starts again, and Android clears away its old fields while she types
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 259, in languages
+    now = speaks(p, language)
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 339, in speaks
+    texts = others('texts', language)
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 73, in others
+    return json.loads(done.stdout.strip().splitlines()[-1])
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 361, in raw_decode
+    obj, end = self.scan_once(s, idx)
+               ~~~~~~~~~~~~~~^^^^^^^^
+json.decoder.JSONDecodeError: Unterminated string starting at: line 1 column 42991 (char 42990)
+   On the screen: Pizzicato | Войдите в аккаунт, который вам дали. | Логин | Пароль | Показать пароль | Войти | В аккаунт можно войти только на одном телефоне одновременно. Если войти здесь, на остальных устройствах произойдёт выход. | Язык, Русский | Русский
+
+== Kim chooses Japanese; the app starts again in it, and does not ask who it is
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 267, in languages
+    p.sign_in('kim')
+    ~~~~~~~~~^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 633, in sign_in
+    self.see('Sign in with the account you were given.', 45)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 393, in see
+    return self.find(lambda n: containing(words)(n), f'"{words}"', timeout, package=package, scroll=scroll)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 368, in find
+    raise Missing(f'{what} is not there{f" (only under {over[0]})" if hits else ""}{where}. On the screen: {seen[:900]}')
+phone.Missing: "Sign in with the account you were given." is not there. On the screen: Pizzicato | Войдите в аккаунт, который вам дали. | Логин | Пароль | Показать пароль |  | Войти | В аккаунт можно войти только на одном телефоне одновременно. Если войти здесь, на остальных устройствах произойдёт выход. | Язык, Русский |  | Русский
+
+######## first_day
+
+== the app opens from the home screen
+   First start: 1522 ms until Android showed the first picture
+
+== the owner signs in, and Android asks about notifications
+   ok: Android asks from version 13 on
+   ok: it has understood the answer
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 356, in first_day
+    p.see('Nothing to Decide', 30)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 393, in see
+    return self.find(lambda n: containing(words)(n), f'"{words}"', timeout, package=package, scroll=scroll)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 368, in find
+    raise Missing(f'{what} is not there{f" (only under {over[0]})" if hits else ""}{where}. On the screen: {seen[:900]}')
+phone.Missing: "Nothing to Decide" is not there. On the screen: Notifications, 1 unread |  | 1 | Settings |  | Requests | Meetings, Set your hours, and members can book a time |  | Meetings | Set your hours, and members can book a time |  | Messages, Send a text that members have to confirm |  | Messages | Send a text that members have to confirm | To decide | Approved | All | Studio K, Kim, Thu 31 Dec, 21:04–23:04, Waiting for approval | Studio K | 2 min ago |  | Kim | Thu 31 Dec, 21:04–23:04 | Waiting for approval | Requests, 1 new |  | Rooms |  | Items |  | Files |  | Location |  | Accounts | 
+
+######## accounts
+
+== the owner takes another username and another password
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 795, in accounts
+    p.see('Nothing to Decide', 30)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 393, in see
+    return self.find(lambda n: containing(words)(n), f'"{words}"', timeout, package=package, scroll=scroll)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 368, in find
+    raise Missing(f'{what} is not there{f" (only under {over[0]})" if hits else ""}{where}. On the screen: {seen[:900]}')
+phone.Missing: "Nothing to Decide" is not there. On the screen: Notifications, 1 unread |  | 1 | Settings |  | Requests | Meetings, Set your hours, and members can book a time |  | Meetings | Set your hours, and members can book a time |  | Messages, Send a text that members have to confirm |  | Messages | Send a text that members have to confirm | To decide | Approved | All | Studio K, Kim, Thu 31 Dec, 21:04–23:04, Waiting for approval | Studio K | 3 min ago |  | Kim | Thu 31 Dec, 21:04–23:04 | Waiting for approval | Requests, 1 new |  | Rooms |  | Items |  | Files |  | Location |  | Accounts | 
+
+######## messages
+
+== a message arrives while the app is closed
+   ok: Android has the check on its list
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the notification says what it is about: [{'title': 'New message', 'text': 'The studio is closed on Friday.', 'color': '0xff8a6a1f'}]
+
+== she opens the app without a connection: the message covers all of it
+   ok: nothing else can be reached
+   ok: Back leaves the app
+
+== she confirms it: the app is free, now and at the next start
+   ok: the app is free
+   ok: it is still free after a new start
+   ok: the server cannot know yet
+
+== the connection is back, and the server hears of it
+   ok: the server knows
+
+== two more come while she is using the app
+   ok: both are confirmed
+   ok: the server knows
+
+== she taps the notification of the next one, which goes away with it
+   ok: the notification arrives
+   ok: the notification is gone
+
+== the owner takes one back before she has confirmed it
+   ok: it goes away by itself
+
+######## icons
+
+== Dan chooses another icon
+   ok: the app starts with one entry, its own icon
+   The app is now on the home screen
+   ok: nothing happens while he is in the app
+
+== the app is not closed behind a screen of its own, or in the dark
+   ok: the phone went dark and back: still in the app, same icon
+
+== he leaves the app
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 1535, in icons
+    check(changed, f'the home screen has one entry, the Face: {p.entries()}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 63, in check
+    raise AssertionError(what)
+AssertionError: the home screen has one entry, the Face: ['com.pizzicato.app/.icon.main']
+   On the screen: Settings | Back | D | Dan | @dan · Member | Nickname, None | Nickname | None | You can use | Rooms, Meetings, Rentals, Files, Location | Fingerprint, Face or PIN | At every start | THIS PHONE | Device | sdk_gphone64_x86_64 (Google sdk_gphone64_x86_64) | App Icon, Face | App Icon | Face | Language, English | Language | English | Meeting Reminders, 15 min before | Meeting Reminders | 15 min before | Check Notifications | Your account is signed in on this phone only. Signing in on another phone signs you out here. | Time Zone | Tokyo | All times you see, also in notifications, are on this phone's clock. Meetings show the other person's time too.
+
+== he opens the app from the list of all apps
+   ok: it opens
+
+== every other icon works too, and the first one again
+   ok: the home screen has .icon.note_black_on_gold
+   ok: the home screen has .icon.line_gold_on_black
+   ok: the home screen has .icon.face_gold_on_black
+   ok: the home screen has .icon.main
