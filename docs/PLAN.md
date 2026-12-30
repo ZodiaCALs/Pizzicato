@@ -1,8 +1,8 @@
 # Pizzicato project plan
 
-**Where things stand:** version 1.0.0 is released and in use. Version 1.0.1 adds messages from you that
-have to be confirmed, locations in both directions with a map, everything about accounts in the app, a
-lock that you can turn off for each account, and smoother movements. GitHub builds the APK (**Actions >
+**Where things stand:** version 1.0.1 is released, and the server is up to date. It adds messages from you
+that have to be confirmed, locations in both directions with a map, everything about accounts in the app,
+a lock that you can turn off for each account, and smoother movements. GitHub builds the APK (**Actions >
 Android APK**). What remains (section 13):
 
 - more testing on real phones (phase 4)
@@ -327,7 +327,7 @@ other numbers; that test is part of phase 4.
 - [x] Run-through on every Android version from 7 to 16, in emulators on GitHub (`tests/android`)
 - [x] Supabase project set up, and the app connected to it: all server tests and the browser
   run-through also pass there
-- [x] Version 1.0.0 released on GitHub
+- [x] Versions 1.0.0 and 1.0.1 released on GitHub
 - [ ] Tested on real phones
 
 ## 13. Steps to launch
@@ -350,7 +350,7 @@ The times are rough estimates.
 - [x] Put the server's address and its publishable key into `app/server.json`, and build it again.
 - [x] Publish version 1.0.0 on the Releases page. GitHub builds the APK and adds it there. It needs no
   signing key yet. If the build fails, the run's page says why.
-- [ ] Publish version 1.0.1 in the same way. The server has to be updated before (section 14).
+- [x] Update the server (section 14), then publish version 1.0.1 in the same way.
 
 **Phase 4: test on your phone (1 to 2 hours)**
 
