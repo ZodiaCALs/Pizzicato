@@ -24,14 +24,18 @@ jobs:
     env:
       EXPO_PUBLIC_SUPABASE_URL: http://10.0.2.2:54321 # this machine, as an emulator sees it
       EXPO_PUBLIC_SUPABASE_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH # every local server has this one
+      EXPO_PUBLIC_RELEASES_URL: http://10.0.2.2:8090/latest # what tests/android/releases.py says is the newest version
       EXPO_NO_TELEMETRY: "1"
     steps:
       - uses: actions/checkout@v7
       - id: made
         uses: actions/cache@v6
         with:
-          path: test.apk
-          key: test-apk-${{ hashFiles('app/**') }}
+          path: |
+            test.apk
+            next.apk
+            other.apk
+          key: test-apks-${{ hashFiles('app/**') }}
       - if: steps.made.outputs.cache-hit != 'true'
         uses: actions/setup-node@v7
         with:
@@ -65,6 +69,21 @@ jobs:
           "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
           2>&1 | tee "$RUNNER_TEMP/gradle.log"
           && cp app/build/outputs/apk/release/app-release.apk ../../test.apk
+      - if: steps.made.outputs.cache-hit != 'true'
+        name: Build the same as a later version, for the update from inside the app
+        run: |
+          sed -i -E 's/^( *versionCode ).*/\1999/; s/^( *versionName ).*/\1"9.9.9"/' android/app/build.gradle
+          grep -E '^ *version(Code|Name) ' android/app/build.gradle
+          cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64 \
+            "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" > "$RUNNER_TEMP/again.log" 2>&1 || { tail -n 60 "$RUNNER_TEMP/again.log"; exit 1; }
+          cp app/build/outputs/apk/release/app-release.apk ../../next.apk
+      - if: steps.made.outputs.cache-hit != 'true'
+        name: Sign that one with another key too, which the app and Android have to refuse
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/other.keystore" -storepass another-key -alias other -keyalg RSA \
+            -keysize 2048 -validity 30 -dname CN=other
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/apksigner" sign --ks "$RUNNER_TEMP/other.keystore" \
+            --ks-pass pass:another-key --out ../other.apk ../next.apk
       - if: failure() && steps.gradle.outcome == 'failure'
         name: Explain a failed build
         run: |
@@ -83,17 +102,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: # Android 16, 13, 10, 8 and 7. The part "lock" comes first: Android 7 cannot lose its PIN again.
+        # Android 16, 13, 10, 8 and 7. The part "lock" comes first: Android 7 cannot lose its PIN again. After "update",
+        # the phone has another version of the app, so it comes last.
+        include:
           - { api: 36, parts: lock languages first_day accounts messages icons as_released }
           - { api: 36, parts: meetings files_and_photos big_file location bad_days }
+          - { api: 36, parts: reminders ends_early update }
           - { api: 33, parts: lock languages first_day accounts messages icons }
           - { api: 33, parts: meetings files_and_photos location bad_days }
+          - { api: 33, parts: reminders ends_early update }
           - { api: 29, parts: lock languages first_day accounts messages icons }
           - { api: 29, parts: meetings files_and_photos location bad_days }
+          - { api: 29, parts: reminders ends_early update }
           - { api: 26, parts: lock languages first_day accounts messages icons }
           - { api: 26, parts: meetings files_and_photos location bad_days }
+          - { api: 26, parts: reminders ends_early update }
           - { api: 24, parts: lock languages first_day accounts messages icons }
           - { api: 24, parts: meetings files_and_photos location bad_days }
+          - { api: 24, parts: reminders ends_early update }
           - { api: 36, parts: on_its_own }
           - { api: 24, parts: on_its_own }
     env:
@@ -109,8 +135,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/cache/restore@v6
         with:
-          path: test.apk
-          key: test-apk-${{ hashFiles('app/**') }}
+          path: |
+            test.apk
+            next.apk
+            other.apk
+          key: test-apks-${{ hashFiles('app/**') }}
           fail-on-cache-miss: true
       - uses: actions/setup-node@v7
         with:
@@ -179,6 +208,7 @@ jobs:
       - name: Go through the app
         run: |
           node --experimental-strip-types --no-warnings tests/android/others.ts owner
+          export NEXT=$PWD/next.apk OTHER=$PWD/other.apk
           "$RUNNER_TEMP/python/bin/python" -u tests/android/run.py ${{ matrix.parts }} 2>&1 | tee "$OUT/run.log"
 
       - name: Say what was found

@@ -288,6 +288,8 @@ class Phone:
                                 package, box, order, len(found) - 1, flags, element.get('resource-id') or '')
 
         walk(root)
+        for node in found:  # the app keeps some words on one line with characters that nobody sees
+            node.text, node.desc = (words.replace('\u00a0', ' ').replace('\u2060', '') for words in (node.text, node.desc))
         buttons = [n.box[1] for n in found if 'systemui' in n.package and n.desc in ('Back', 'Home', 'Overview', 'Recents')]
         self.floor = min((y for y in buttons if y > self.height * 0.85), default=self.height)
         self.banner = [n for n in found if 'systemui' in n.package and n.flags['clickable'] and n.box[3] < self.height * 0.5]
@@ -577,6 +579,25 @@ class Phone:
             raise Missing(f'some of the text: the field "{label}" shows "{self.field(label).text}"')
         self.hide_keyboard()
 
+    def alarms(self):
+        """When the app has asked Android to wake it, in seconds since 1970."""
+        lines = [line for line in self.sh('dumpsys alarm').splitlines() if re.search(rf'RTC_WAKEUP #\d+: Alarm\{{.*{re.escape(APP)}\}}', line)]
+        return sorted(int(re.search(r'(?:origW|w)hen (\d{13})', line).group(1)) // 1000 for line in lines)
+
+    def clock(self):
+        """What time it is on the phone, in seconds since 1970."""
+        return int(self.sh('date +%s'))
+
+    def move_clock(self, minutes):
+        """As if so much time had passed. The phone does not set its clock by itself any more."""
+        self.sh('settings put global auto_time 0')
+        to = time.gmtime(self.clock() + minutes * 60)
+        self.sh(time.strftime('su 0 date -u %m%d%H%M%Y.%S', to))
+        time.sleep(1)
+
+    def version(self):
+        return re.search(r'versionName=(\S+)', self.sh(f'dumpsys package {APP}')).group(1)
+
     def cards(self):
         """How often the app is among the recent apps."""
         return int(self.sh(f"dumpsys activity recents | grep -c 'Recent #.*{APP}'") or 0)
@@ -685,6 +706,8 @@ class Phone:
             title = re.search(r'android\.title=(?:String|SpannableString) \((.*)\)', record)
             text = re.search(r'android\.text=(?:String|SpannableString) \((.*)\)', record)
             color = re.search(r'color=(0x[0-9a-f]+)', record)
+            came = re.search(r'mCreationTimeMs=(\d+)', record)
             if title:
-                found.append({'title': title.group(1), 'text': text.group(1) if text else '', 'color': color.group(1) if color else ''})
+                found.append({'title': title.group(1), 'text': text.group(1) if text else '', 'color': color.group(1) if color else '',
+                              'at': int(came.group(1)) // 1000 if came else None})  # in seconds since 1970
         return found

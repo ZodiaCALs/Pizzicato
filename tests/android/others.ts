@@ -41,6 +41,15 @@ async function meetingOf(username: string) {
   return { id: data.id as string, ...meeting };
 }
 
+async function approvedBefore(username: string, kind: "meeting" | "room", details: Record<string, unknown>) {
+  const requester_id = await idOf("profiles", "username", username);
+  const request = { kind, requester_id, status: "approved", purpose: "Recording", decided_at: new Date().toISOString() };
+  const { data, error } = await admin.from("requests").insert(request).select("id").single();
+  if (error) throw error;
+  const { error: wrong } = await admin.from(`${kind}_requests`).insert({ request_id: data.id, ...details });
+  if (wrong) throw wrong;
+}
+
 const things: Record<string, (...details: string[]) => Promise<unknown>> = {
   // The owner account. In real life it is made by hand in the dashboard.
   async owner() {
@@ -109,8 +118,68 @@ const things: Record<string, (...details: string[]) => Promise<unknown>> = {
     });
   },
 
+  // Suggests another time for it: from the owner, some minutes after the one that counts so far.
+  async suggests(username, minutes, note) {
+    const { id, starts_at } = await meetingOf(username);
+    await rpc(await as("owner"), "suggest_meeting_time", {
+      p_request_id: id,
+      p_starts_at: new Date(Date.parse(starts_at) + Number(minutes) * 60_000).toISOString(),
+      p_minutes: 30,
+      p_note: note,
+    });
+  },
+
   async meeting(username) {
     return meetingOf(username);
+  },
+
+  // A meeting that was approved some time ago, and starts in some minutes.
+  async booked(username, minutes) {
+    await rpc(await as("owner"), "save_meeting_settings", {
+      p_hours: [{ weekdays: [1, 2, 3, 4, 5, 6, 7], starts: "09:00", ends: "17:00" }],
+      p_days_off: [],
+      p_timezone: "America/New_York",
+      p_max_minutes: 60,
+      p_notice_minutes: 0,
+    });
+    const start = Math.ceil(Date.now() / 60_000 + Number(minutes)) * 60_000;
+    const starts_at = new Date(start).toISOString();
+    const ends_at = new Date(start + 30 * 60_000).toISOString();
+    await approvedBefore(username, "meeting", { starts_at, ends_at, meet_by: "in_person", details: "Studio A" });
+    return { starts_at };
+  },
+
+  // A visit that goes on right now: since an hour, and for one more.
+  async visits(username, room) {
+    const [from, until] = [inHours(-1), inHours(1)];
+    const room_id = await idOf("rooms", "name", room);
+    await approvedBefore(username, "room", {
+      room_id, room_name: room, starts_at: from, ends_at: until, unlock_from: from, unlock_until: until, visitor_count: 1,
+    });
+  },
+
+  async visit(username) {
+    const { data, error } = await admin
+      .from("requests")
+      .select("completed_by, visit:room_requests!inner(unlock_until, booked_until)")
+      .eq("requester_id", await idOf("profiles", "username", username))
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .single();
+    if (error) throw error;
+    return { completed_by: data.completed_by, ...([data.visit].flat()[0] as object) };
+  },
+
+  // Gives as much more time as a member has asked for.
+  async givesMoreTime(username, message) {
+    const { data, error } = await admin
+      .from("request_changes")
+      .select("id, request:requests!inner(requester_id)")
+      .is("answer", null)
+      .eq("request.requester_id", await idOf("profiles", "username", username))
+      .single();
+    if (error) throw error;
+    await rpc(await as("owner"), "answer_change", { p_change_id: data.id, p_agree: true, p_note: message });
   },
 
   // The time zone that a person's phone has reported.
@@ -137,6 +206,18 @@ const things: Record<string, (...details: string[]) => Promise<unknown>> = {
     }
     await rpc(owner, "finish_file", { p_file_id: file });
     await rpc(owner, "share_with", { p_user_ids: [await idOf("profiles", "username", username)], p_file_id: file });
+  },
+
+  // What a member has downloaded, the newest first.
+  async downloads(username) {
+    const user = await idOf("profiles", "username", username);
+    const { data, error } = await admin
+      .from("file_views")
+      .select("file_name, device_name, signed_in_at, finished_at")
+      .eq("user_id", user)
+      .order("viewed_at", { ascending: false });
+    if (error) throw error;
+    return data;
   },
 
   // A message that the member has to confirm.
@@ -213,5 +294,5 @@ const things: Record<string, (...details: string[]) => Promise<unknown>> = {
 
 const [what, ...details] = process.argv.slice(2);
 if (!things[what]) throw new Error(`others.ts cannot do "${what}"`);
-console.log(JSON.stringify((await things[what](...details)) ?? null));
-process.exit(0);
+// Not process.exit() right after it: that cuts off what is longer than 64 KB, such as all texts of the app.
+process.stdout.write(`${JSON.stringify((await things[what](...details)) ?? null)}\n`, () => process.exit(0));

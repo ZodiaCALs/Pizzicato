@@ -55,6 +55,13 @@ async function phone(browser, name, options = {}) {
   await drawMaps(context);
   const page = await context.newPage();
   page.name = name;
+  // GitHub, which the app asks for new versions. A test can put a release here; without one, there is nothing new.
+  page.release = {};
+  page.askedGitHub = 0;
+  await context.route('https://api.github.com/**', (route) => {
+    page.askedGitHub += 1;
+    return route.fulfill({ json: page.release, headers: { 'access-control-allow-origin': '*' } });
+  });
   page.on('pageerror', (e) => console.log(`[${name}] PAGE ERROR:`, e.message));
   page.on('console', (m) => {
     const t = m.text();

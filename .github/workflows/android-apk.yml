@@ -51,6 +51,16 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
 
+      # The app finds a new version by its tag, and only installs an APK that says the same number.
+      - name: Compare the tag with the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(node -p "require('./app.json').expo.version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error title=The tag does not fit::It is $GITHUB_REF_NAME, but app/app.json says $version. Delete this release and its tag. Then change the version in app/app.json (and make versionCode higher), or choose the tag v$version, and publish it again."
+            exit 1
+          fi
+
       # Asks the app's own code which server it will use. Everything in app/server.json is in the
       # APK, also when the variables name another server, so all of it is checked for secret keys.
       - name: Check the server settings

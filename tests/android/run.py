@@ -18,10 +18,11 @@ import time
 import traceback
 import urllib.request
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from phone import APP, ENGLISH, OUT, Missing, Phone, named
+from releases import Releases
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -578,6 +579,9 @@ def files_and_photos(p):
             time.sleep(1.5)
         check(p.in_front(), 'Back leads to Pizzicato again')
         p.unlock()
+        loaded = others('downloads', 'bea')
+        check(len(loaded) == 1 and loaded[0]['file_name'] == name and loaded[0]['device_name'] and loaded[0]['finished_at'],
+              f'the server knows of it: {loaded}')
 
     with step(p, 'Bea sends a file on that no app of the phone can open'):
         score = f'{OUT}/sonata.sib'
@@ -608,6 +612,37 @@ def files_and_photos(p):
         p.tap('Send Application')
         p.see('Waiting', 30)
         p.shot('rent-sent')
+        p.back()
+
+    with step(p, 'the owner sees who has downloaded what, and on which phone'):
+        p.sign_out()
+        p.sign_in('owner')
+        p.tab('Files')
+        p.tap('Downloads', timeout=30)
+        p.see('sonata.sib', 30)
+        p.see(f'{loaded[0]["device_name"]}')
+        p.see('Signed in on it since')
+        p.shot('downloads')
+        p.back()
+
+    with step(p, 'a file for Bea alone in a folder that others see, too'):
+        p.tap('Add')
+        p.tap('New folder')
+        p.fill('Folder name', 'Scores')
+        p.tap('Create')
+        p.tap('Scores', timeout=20)
+        p.tap('Add')
+        p.tap('Upload a file for chosen people only')
+        pick_file(p, name)
+        p.unlock()
+        p.see('only people you share it with directly can see it', 60)
+        p.tap('Bea')
+        p.shot('hidden-file')
+        p.tap('Share', last=True)
+        p.see('Stop sharing with Bea', 20)
+        p.back()
+        p.see('Hidden', 20)
+        p.shot('folder-with-hidden-file')
 
 
 def file_shows(p):
@@ -779,8 +814,20 @@ def accounts(p):
             p.see('Nothing to Decide', 30)
             check(not others('canSignIn', 'owner', 'owner-password-1'), 'the old ones do not')
 
+        with step(p, 'the owner chooses a nickname'):
+            p.tap('Settings')
+            p.tap('Nickname')
+            p.fill('Olivia', 'The Boss')
+            p.shot('nickname')
+            p.tap('Save')
+            p.see('Nickname saved', 20)
+            p.see('The Boss')
+            p.back()
+
         with step(p, 'the owner chooses a new password for Joy'):
             p.tab('Accounts')
+            p.see('Olivia · @the.boss', 30)
+            p.see(f'version {p.version()}')
             p.shot('accounts')
             p.tap('Joy')
             p.tap('Set a New Password')
@@ -1042,6 +1089,14 @@ def map_shows(p, name, picture):
     check(drawn, f'the map is drawn, in {colors()} colors')
 
 
+def moved(moment, minutes):
+    return (datetime.fromisoformat(moment) + timedelta(minutes=minutes)).isoformat()
+
+
+def same(moment, other):
+    return datetime.fromisoformat(moment) == datetime.fromisoformat(other)
+
+
 def shown(moment, zone, form='%a %-d %b{year}, %H:%M'):
     """A moment as the app writes it, on the clock of a time zone."""
     there = datetime.fromisoformat(moment).astimezone(ZoneInfo(zone))
@@ -1113,23 +1168,50 @@ def meetings(p):
         p.home()
         p.end()
         p.time_zone(tokyo)
-        others('approves', 'mei', 'Join here: https://meet.example.com/mei')
-        check(background_check(p, 'Meeting approved', seconds=40), 'the answer arrives')
+        others('suggests', 'mei', '60', 'I teach until then.')
+        check(background_check(p, 'Another meeting time', seconds=40), 'the suggestion arrives')
+        later = others('meeting', 'mei')['starts_at']
+        check(later == start, 'the meeting is not moved before both agree')
         check(p.until(lambda: others('zone', 'mei') == tokyo, 20), 'the server knows that the phone is in Tokyo')
-        others('moves', 'mei', '60')
-        start = others('meeting', 'mei')['starts_at']
-        news = background_check(p, 'Meeting moved', seconds=40)
-        text = news[0]['text'] if news else ''
-        check(shown(start, tokyo) in text and 'Tokyo time' in text, f'the next answer is written on her clock: "{text}"')
+        # From now on, the server also writes on the right clock.
+        others('suggests', 'mei', '120', 'I teach until then. Join here: https://meet.example.com/mei')
+        suggested = moved(start, 120)
+        background_check(p, 'Another meeting time')  # the first one is still there
+        text = p.until(lambda: next((n['text'] for n in p.notifications() if shown(suggested, tokyo) in n['text']), None), 40)
+        check(text and 'Tokyo time' in text and 'Join here' in text, f'the next one is written on her clock: "{text or p.notifications()}"')
 
-    with step(p, 'she opens the answer, and the link to the call'):
-        p.ui.click(*p.open_notifications('Meeting moved').middle)
+    with step(p, 'she opens the suggestion and confirms it, and only now the meeting is booked'):
+        p.ui.click(*p.open_notifications('Another meeting time').middle)
         p.unlock()
-        p.see('Join here', 45)
-        p.see(shown(start, tokyo))
-        p.see(shown(start, new_york))
-        p.shot('meeting-moved')
-        p.tap('Open Link')
+        p.see('OLIVIA SUGGESTS', 45)
+        p.see(shown(suggested, tokyo))
+        p.see(shown(suggested, new_york))
+        p.shot('meeting-suggestion')
+        p.tap('Confirm This Time')
+        p.see('Approved · upcoming', 30)
+        check(same(others('meeting', 'mei')['starts_at'], suggested), 'the server has the new time')
+        p.shot('meeting-confirmed')
+        start = suggested
+
+    with step(p, 'she suggests another time herself'):
+        p.tap('Change Time')
+        p.see('Olivia has to confirm the new time', 30)
+        p.see('30 min')
+        free = p.find(lambda n: re.fullmatch(r'\d\d:\d\d, (\w+ )?\d\d:\d\d in New York', n.desc), 'a free time', last=True)
+        p.ui.click(*free.middle)
+        p.fill('Message (optional)', 'I have a class')
+        p.shot('another-time')
+        p.tap('Suggest This Time')
+        p.see('Waiting for Olivia to confirm this time', 30)
+        p.shot('waiting-for-the-owner')
+        check(same(others('meeting', 'mei')['starts_at'], start), 'the meeting stays where it is')
+        p.tap('Withdraw Suggestion', timeout=30)
+        p.see('Withdrawn', 15, scroll=False)
+        p.see('Approved · upcoming', 40)
+
+    with step(p, 'she opens the link to the call'):
+        p.see('Join here', 40)
+        p.tap('Open Link', timeout=30)
         left = p.until(lambda: not p.front().startswith(APP + '/'), 15)
         time.sleep(2)
         p.shot('link-opened')
@@ -1156,6 +1238,272 @@ def meetings(p):
         p.tap('Notifications')
         p.see(f'With Olivia: {shown(start, new_york)}', 30)
         check(not p.sees('Tokyo time'), 'the texts from before are on the new clock as well')
+
+
+def reminders(p):
+    """The phone reminds of a meeting by itself, on the minute, also while the app is closed."""
+    zone = 'Asia/Tokyo'
+    others('member', 'ned', 'Ned')
+    p.time_zone(zone)
+    begins = others('booked', 'ned', '10')['starts_at']
+    before = lambda minutes: int(datetime.fromisoformat(begins).timestamp()) - minutes * 60
+    with step(p, 'Ned has a meeting in ten minutes, and chooses when his phone reminds him', needed=True):
+        p.launch()
+        p.sign_in('ned')
+        p.answer('Allow')
+        p.tap('Meeting in Person', timeout=30)
+        p.see('Studio A')
+        p.tap('5 min before')
+        p.tap('At the start')
+        p.shot('reminders')
+        # A phone that was just switched on takes its time for this.
+        check(p.until(lambda: p.alarms() == [before(5), before(0)], 90), f'Android wakes the app at both times: {p.alarms()}, not {[before(5), before(0)]}')
+
+    with step(p, 'he adds it to his calendar'):
+        p.tap('Add to Calendar')
+        left = p.until(lambda: not p.front().startswith(APP + '/'), 8)
+        time.sleep(4)
+        p.shot('calendar')
+        if left:
+            note(f'The calendar: {p.front()}, which says: {p.words()[:400]}')
+        else:
+            p.see('There is no calendar app on this phone.', scroll=False)
+            note('This emulator has no calendar')
+        p.launch()
+        p.see('Studio A', 30)
+
+    with step(p, 'Android closes the app and the phone sleeps; the reminder comes on the minute'):
+        p.home()
+        p.end()
+        p.key(223)
+        title = 'Meeting in 5 min'
+        came = p.until(lambda: next((n for n in p.notifications() if n['title'] == title), None), before(5) - p.clock() + 90, every=1)
+        seen_at = p.clock()
+        p.wake()
+        check(came, f'"{title}" comes. The phone still has planned {p.alarms()}, and it is {seen_at}')
+        late = (came['at'] or seen_at) - before(5)  # the test itself may hear of it later
+        note(f'Reminder: "{came["title"]}" / "{came["text"]}", {late} s after its minute began')
+        check(-2 <= late <= 30, 'it comes on time')
+        check(f'With Olivia: {shown(begins, zone)}' in came['text'], 'it says with whom and when')
+
+    with step(p, 'the meeting is moved while the app is closed, and so are its reminders'):
+        others('moves', 'ned', '30')
+        begins = others('meeting', 'ned')['starts_at']
+        check(background_check(p, 'Meeting moved', seconds=40), 'the app looks for news')
+        wanted = [before(15), before(5), before(0)]  # there is time for the usual one now
+        check(p.until(lambda: p.alarms() == wanted, 20), f'the phone has planned them anew: {p.alarms()}, not {wanted}')
+
+    with step(p, 'he taps the reminder, and the meeting opens'):
+        p.ui.click(*p.open_notifications(title).middle)
+        p.unlock()
+        p.see(shown(begins, zone), 45)
+        p.shot('reminder-opened')
+
+    with step(p, 'he stops the app in the settings of Android, which forgets its alarms; they are back once he has opened it'):
+        p.home()
+        p.sh(f'am force-stop {APP}')
+        check(p.until(lambda: p.alarms() == [], 10), f'Android has forgotten them: {p.alarms()}')
+        p.launch()
+        check(p.until(lambda: p.alarms() == wanted, 30), f'the phone has planned them again: {p.alarms()}, not {wanted}')
+        p.tap('Meeting in Person', timeout=30)
+        p.see('Studio A')
+
+    with step(p, 'he takes one of them back, and then signs out'):
+        p.tap('5 min before')
+        check(p.until(lambda: p.alarms() == [before(15), before(0)], 15), 'the others are left')
+        p.back()
+        p.tap('Settings')
+        p.tap('Meeting Reminders')
+        p.shot('usual-reminders')
+        p.back()
+        p.back()
+        p.sign_out()
+        check(p.until(lambda: p.alarms() == [], 15), 'none is left')
+
+
+def ends_early(p):
+    """A visit goes on for longer, and then ends before its time."""
+    zone = 'Asia/Tokyo'
+    others('member', 'uma', 'Uma')
+    others('room', 'Studio U')
+    others('visits', 'uma', 'Studio U')
+    p.time_zone(zone)
+    with step(p, 'Uma is in the room and asks for more time', needed=True):
+        p.launch()
+        p.sign_in('uma')
+        p.answer('Allow')
+        p.tap('Studio U', timeout=30)
+        p.see('Unlocked now', 30)
+        p.tap('Ask for More Time')
+        p.tap('2 h')
+        p.fill('Reason (optional)', 'The last song takes longer')
+        p.shot('more-time')
+        p.tap('Send Request')
+        p.see('You will be notified when the owner answers.', 30)
+        p.shot('more-time-asked')
+
+    with step(p, 'the owner gives it while the app is closed'):
+        p.home()
+        p.end()
+        others('givesMoreTime', 'uma', 'Then the choir comes.')
+        news = background_check(p, 'More time approved', seconds=40)
+        until = others('visit', 'uma')['unlock_until']
+        check(news and f'Studio U: until {shown(until, zone)}' in news[0]['text'], f'the answer arrives: {news}')
+        p.ui.click(*p.open_notifications('More time approved').middle)
+        p.unlock()
+        p.see('Complete Visit', 45)
+
+    with step(p, 'she is done early'):
+        p.tap('Complete Visit')
+        p.fill('Note (optional)', 'The window is closed')
+        p.shot('complete')
+        p.tap('Complete')
+        p.see('Completed. The owner has been notified.', 30)
+        p.see('Booked until')
+        p.shot('completed')
+        visit = others('visit', 'uma')
+        check(visit['completed_by'] == 'member' and same(visit['booked_until'], until), f'the server knows: {visit}')
+
+
+def update(p):
+    """A new version, from inside the app. $NEXT is the path of its APK, and $OTHER of the same with another key. It has
+    to be the last part, but for as_released."""
+    following, other = os.environ.get('NEXT'), os.environ.get('OTHER')
+    if not following or not other:
+        return note('There is no other version to install')
+    others('member', 'pat', 'Pat')
+    now, version = p.version(), '9.9.9'
+    with step(p, 'Pat signs in; nobody answers the question for a new version', needed=True):
+        p.launch()
+        p.sign_in('pat')
+        p.answer('Allow')
+        p.see('Rooms', 30)
+        p.tap('Settings')
+        p.tap('Software Update')
+        p.see(f'Pizzicato {now}')
+        p.tap('Check Now')
+        p.see('GitHub did not answer.', 40)
+        p.shot('no-answer')
+
+    releases = Releases(following, version)
+    try:
+        with step(p, 'a new version is published, but its APK is still being built'):
+            releases.is_building = True
+            p.tap('Check Now')
+            p.see(f'Version {version} is almost ready.', 40)
+            check(not p.sees('Download and Install') and not p.sees('GitHub did not answer.'), 'there is nothing to load yet')
+            p.shot('almost-ready')
+            releases.is_building = False
+
+        with step(p, 'the app looks for it again when Pat comes back an hour later, finds it, and says so', needed=True):
+            p.back()
+            p.back()
+            p.home()
+            time.sleep(2)
+            p.launch()
+            time.sleep(4)
+            check(releases.asked == 1, f'the app does not ask all the time ({releases.asked})')
+            p.home()
+            p.move_clock(65)
+            p.launch()
+            title = f'Pizzicato {version} is available'
+            check(p.until(lambda: any(n['title'] == title for n in p.notifications()), 40), 'a notification comes')
+            p.shot('update-mark')
+            p.ui.click(*p.open_notifications(title).middle)
+            p.unlock()
+            p.see(f'Version {version} is available.', 30)
+            p.see('Colors: the app has more of them.')
+            p.shot('update')
+            check(releases.asked == 2, f'the app has asked once more ({releases.asked})')
+
+        with step(p, 'the download is damaged on its way, which the app notices'):
+            releases.damaged = True
+            p.tap_part('Download and Install')
+            p.see('The download was damaged. Please try again.', 180)
+            p.shot('damaged')
+            check(p.version() == now, 'nothing is installed')
+            releases.damaged = False
+
+        with step(p, 'a version with another key, and one that is not what it says, are not even handed to Android'):
+            for path, says, why, picture_of in (
+                (other, version, 'This version is signed with another key', 'other-key'),
+                (following, '9.9.8', 'The file of this version cannot be installed on this phone.', 'not-what-it-says'),
+            ):
+                releases.offer(path, says)
+                p.tap('Check Now')
+                p.see(f'Version {says} is available.', 30)
+                p.gone('The download was damaged.')
+                p.tap_part('Download and Install')
+                p.see(why, 180)
+                p.shot(picture_of)
+                check(p.front().startswith(APP + '/') and p.version() == now, 'nothing is installed')
+                check(not p.sees('Install'), 'the app does not offer that again')
+            releases.offer(following, version)
+            p.tap('Check Now')
+            p.see(f'Version {version} is available.', 30)
+            p.gone('The file of this version')
+
+        with step(p, 'Pat stops the next one and goes on; the connection breaks off, and nothing is loaded twice', needed=True):
+            size = len(releases.apk)
+            releases.sent, releases.takes = 0, 1.5
+            p.tap_part('Download and Install')
+            time.sleep(4)
+            p.tap('Stop', timeout=30)
+            p.see('Continue Download', 15)
+            p.shot('stopped')
+            check(0 < releases.sent < size, f'{releases.sent} of {size} bytes are here')
+            releases.takes, releases.breaks_off = 0, 2
+            p.tap('Continue Download')
+            check(p.until(lambda: not p.front().startswith(APP + '/'), 240), 'Android takes over')
+            check(size <= releases.sent <= size + 4 * 1024 * 1024, f'{releases.sent} bytes were sent for {size}: at most the part that was stopped is lost')
+            time.sleep(1.5)
+            p.shot('android-takes-over')
+
+        with step(p, 'Android wants to know whether Pizzicato may install apps, and installs it', needed=True):
+            install(p, version)
+            note(f'Installed: {now} -> {p.version()}')
+
+        with step(p, 'the new version opens, with Pat still signed in'):
+            p.shot('installed')
+            p.home()  # not with the button of the installer: it does not matter how
+            p.launch()
+            first_page(p)
+            p.tap('Settings')
+            p.tap('Software Update')
+            p.see(f'Pizzicato {version}', 30)
+            p.tap('Check Now')
+            p.see('This is the newest version.', 30)
+            p.shot('updated')
+            left = p.sh(f'su 0 ls /data/data/{APP}/cache/updates')
+            check('.apk' not in left, f'the APK does not stay on the phone ({left})')
+    finally:
+        releases.close()
+
+
+def install(p, version):
+    """Goes through Android's own pages, as people do, until the new version is there."""
+    allowed = False
+    for _ in range(15):
+        if p.version() == version:
+            # Android then still works for some seconds, and stops the app once more at the end.
+            p.until(lambda: not re.search(r'(?i)\b(installing|updating)\b', p.words()), 60)
+            return
+        nodes = [n for n in p.nodes(None) if APP not in n.package and 'systemui' not in n.package]
+        button = next((n for n in nodes if re.fullmatch(r'(?i)install|update|settings', n.text.strip()) and n.flags['enabled']), None)
+        switch = next((n for n in nodes if re.search(r'(?i)allow from this source|unknown sources', n.text)), None)
+        if button:  # it can lie on top of the page with the switch
+            p.shot('android-installer')
+            p.ui.click(*button.middle)
+        elif switch and not allowed:
+            p.ui.click(*switch.middle)
+            allowed = True
+            time.sleep(1)
+            p.shot('android-allows')
+        elif switch:
+            p.key(4)  # some versions stay on this page
+        p.until(lambda: p.version() == version, 5)
+    p.shot('not-installed')
+    raise Missing(f'the new version is not installed. In front: {p.front()}, which says: {p.words()[:900]}')
 
 
 def icons(p):
@@ -1501,8 +1849,8 @@ def brightness(p):
     return max(ImageStat.Stat(edge).median[0] for edge in edges)
 
 
-PARTS = {part.__name__: part for part in (lock, languages, first_day, accounts, messages, meetings, files_and_photos, big_file, location, icons,
-                                          bad_days, as_released, on_its_own)}
+PARTS = {part.__name__: part for part in (lock, languages, first_day, accounts, messages, meetings, reminders, ends_early, files_and_photos,
+                                          big_file, location, icons, bad_days, update, as_released, on_its_own)}
 
 
 def trouble(p):

@@ -316,11 +316,12 @@ async function locationRentalsFiles(browser) {
     console.log(`file intact: ${text.length} bytes`);
     await shot(alice, 'files');
 
-    step('owner sees that Alice opened it');
+    step('owner sees that Alice has it');
     current = owner;
     await owner.reload();
-    await see(owner, 'Opened by', 30000);
-    await shot(owner, 'opened-by');
+    await see(owner, 'A file that is still on a phone opens there without another download.', 30000);
+    await see(owner, 'Signed in on it since');
+    await shot(owner, 'downloaded-by');
   } catch (e) {
     console.log(`FAILED: ${e.message.split('\n')[0]}`);
     console.log(`screenshot: ${await shot(current, 'failure')}`);
@@ -584,47 +585,103 @@ async function meetings(browser) {
     await tap(mei, 'Video Call', false);
     await see(mei, 'Withdraw Request');
 
-    step('owner approves it at another time, with a link');
+    step('it does not suit the owner, who suggests another time');
     current = owner;
     await ui.back(owner);
     await tap(owner, 'Video Call', false);
     await see(owner, "Mei's time (Tokyo)");
     await see(owner, range(asked.starts_at, asked.ends_at, NEW_YORK));
     await see(owner, range(asked.starts_at, asked.ends_at, TOKYO));
+    await shot(owner, 'meeting-decide');
+    await tap(owner, 'Other Time');
     await turnMinuteWheel(owner, 'Starts');
     const hour = 3_600_000;
-    const start = Math.floor(Date.parse(asked.starts_at) / hour) * hour + 5 * 60_000; // the wheel now says :05
-    await see(owner, `Mei's time (Tokyo): ${range(start, start + hour / 2, TOKYO)}`);
+    const suggested = Math.floor(Date.parse(asked.starts_at) / hour) * hour + 5 * 60_000; // the wheel now says :05
+    await see(owner, `Mei's time (Tokyo): ${range(suggested, suggested + hour / 2, TOKYO)}`);
+    await fill(owner, 'Message to the member (optional)', 'I teach until then.');
+    await tap(owner, 'Decline'); // a look at something else does not throw it away
+    await see(owner, 'The member sees this.');
+    await tap(owner, 'Other Time');
+    await see(owner, `Mei's time (Tokyo): ${range(suggested, suggested + hour / 2, TOKYO)}`);
+    await shot(owner, 'meeting-other-time');
+    await tap(owner, 'Suggest This Time');
+    await see(owner, 'Sent. Mei has to confirm it.');
+    await see(owner, 'Waiting for the member');
+    await see(owner, 'Waiting for Mei to confirm this time.');
+    await shot(owner, 'meeting-suggested');
+
+    step('that does not suit Mei either; she suggests a third time');
+    current = mei;
+    await see(mei, 'Waiting for your answer', 30000);
+    await see(mei, 'OLIVIA SUGGESTS');
+    await see(mei, range(suggested, suggested + hour / 2, TOKYO));
+    await see(mei, 'I teach until then.');
+    await shot(mei, 'meeting-suggestion');
+    await tap(mei, 'Suggest Another Time');
+    await see(mei, 'Olivia has to confirm the new time. Until then, nothing changes.');
+    const others = mei.getByRole('radio', { name: / in New York$/ }).filter({ visible: true }); // of the same day
+    const third = others.nth((await others.count()) - 2); // the last one is what she asked for at first
+    const thirdLabel = await third.getAttribute('aria-label');
+    await third.click();
+    await fill(mei, 'Message (optional)', 'I have a class.');
+    await shot(mei, 'meeting-another-time');
+    await tap(mei, 'Suggest This Time');
+    await see(mei, 'Sent. Olivia has to confirm it.');
+    await see(mei, 'Waiting for Olivia to confirm this time.');
+    await shot(mei, 'meeting-her-suggestion');
+    if (Date.parse((await booked()).starts_at) !== Date.parse(asked.starts_at)) throw new Error('the meeting was moved before both agreed');
+
+    step('owner confirms it, with a link, and only now it is booked');
+    current = owner;
+    await see(owner, 'MEI SUGGESTS', 30000);
+    await see(owner, 'I have a class.');
     await fill(owner, 'Message to the member (optional)', 'Join here: https://meet.example.com/mei');
-    await shot(owner, 'meeting-decide');
+    await shot(owner, 'meeting-her-time');
     await tapLast(owner, 'Approve');
     await see(owner, 'Approved. The member has been notified.');
     await shot(owner, 'meeting-approved');
+    const agreed = await booked();
+    const start = Date.parse(agreed.starts_at);
+    same('the time that both agreed on', thirdLabel, `${ui.clock(start, TOKYO).time}, ${ui.clock(start, NEW_YORK).time} in New York`);
 
-    step('Mei sees the new time on her clock');
+    step('Mei sees it on her clock, and chooses when her phone reminds her');
     current = mei;
     await see(mei, 'Approved · upcoming', 30000);
     await see(mei, range(start, start + hour / 2, TOKYO));
     await see(mei, 'Asked for (your time)');
+    await see(mei, 'Olivia suggested');
     await see(mei, 'Open Link');
+    await check(mei, 'checkbox', '1 h before');
+    await mei.getByRole('checkbox', { name: '1 h before', checked: true }).waitFor();
+    await mei.getByRole('checkbox', { name: '15 min before', checked: true }).waitFor(); // the usual one
     await shot(mei, 'meeting-approved');
     await ui.back(mei);
     await tap(mei, /^Notifications/);
-    await see(mei, `With Olivia: ${range(start, start + hour / 2, TOKYO)}, Tokyo time. You asked for ${at(asked.starts_at, TOKYO)}. Join here`);
+    await see(mei, `With Olivia: ${range(start, start + hour / 2, TOKYO)}, Tokyo time. Join here`);
+    await see(mei, `Olivia suggests ${range(suggested, suggested + hour / 2, TOKYO)}, Tokyo time instead of ${at(asked.starts_at, TOKYO)}. I teach until then.`);
     await shot(mei, 'notifications-meeting');
-    await tap(mei, 'Meeting approved for another time');
+    await tap(mei, 'Meeting confirmed');
     await see(mei, 'Open Link');
 
-    step('owner makes it longer');
+    step('owner would like to make it longer; it stays as it is until Mei agrees');
     current = owner;
     await tap(owner, 'Change Time');
     await tap(owner, 'Length');
     await tapLast(owner, '45 min');
     await see(owner, `Mei's time (Tokyo): ${range(start, start + 0.75 * hour, TOKYO)}`);
     await shot(owner, 'meeting-move');
-    await tap(owner, 'Move Meeting');
-    await see(owner, 'Moved. The member has been notified.');
-    await see(mei, range(start, start + 0.75 * hour, TOKYO), 30000);
+    await tap(owner, 'Suggest This Time');
+    await see(owner, `Until then, the meeting stays at ${at(start, NEW_YORK)}.`);
+    current = mei;
+    await see(mei, 'Another time suggested', 30000);
+    await see(mei, range(start, start + 0.75 * hour, TOKYO));
+    await see(mei, 'Keep the Time So Far');
+    await shot(mei, 'meeting-to-move');
+    if (Date.parse((await booked()).ends_at) !== start + hour / 2) throw new Error('the meeting was moved before she agreed');
+    await tap(mei, 'Confirm This Time');
+    await see(mei, 'Confirmed. The meeting is booked.');
+    current = owner;
+    await see(owner, 'Approved · upcoming', 30000);
     await ui.back(owner);
     await see(owner, `${range(start, start + 0.75 * hour, NEW_YORK)} with Mei`);
     await shot(owner, 'inbox-meetings');
@@ -1201,6 +1258,368 @@ async function lockPerAccount(browser) {
   }
 }
 
+// Puts something that was approved some time ago into the database. Returns its number.
+async function addApproved(username, kind, purpose, details) {
+  const insert = async (table, values) => {
+    const { data, error } = await admin.from(table).insert(values).select().single();
+    if (error) throw new Error(`Could not add to ${table}: ${error.message}`);
+    return data;
+  };
+  const { data: person } = await admin.from('profiles').select('id').eq('username', username).single();
+  const decided_at = new Date().toISOString();
+  const { id } = await insert('requests', { kind, requester_id: person.id, status: 'approved', purpose, decided_at });
+  await insert(`${kind}_requests`, { request_id: id, ...details });
+  return id;
+}
+
+// Visits and rentals that end before their time, or go on for longer.
+async function endsAndMoreTime(browser) {
+  const owner = await ui.phone(browser, 'owner');
+  const alice = await ui.phone(browser, 'alice');
+  let current = owner;
+  const inHours = (hours) => new Date(Date.now() + hours * 3_600_000).toISOString();
+  const clock = (when) => { const { day, time } = ui.clock(when, 'America/New_York'); return `${day}, ${time}`; };
+  const visit = async (id) => (await admin.from('room_requests').select().eq('request_id', id).single()).data;
+  try {
+    const { data: room } = await admin.from('rooms').select('id, name').limit(1).single();
+    const { data: item } = await admin.from('items').select('id, name').limit(1).single();
+    await admin.from('requests').delete().in('kind', ['room', 'rental']); // so that nothing is in the way
+    const [from, until] = [inHours(-1), inHours(1)];
+    const visitId = await addApproved('alice', 'room', 'Mixing', {
+      room_id: room.id, room_name: room.name, starts_at: from, ends_at: until, unlock_from: from, unlock_until: until, visitor_count: 1,
+    });
+    await addApproved('alice', 'rental', 'Lesson', {
+      item_id: item.id, item_name: item.name, quantity: 1, agreed_to_rules: true, pickup_at: from, return_at: inHours(5), picked_up_at: from,
+    });
+
+    step('Alice is in the room and asks for more time');
+    current = alice;
+    await ui.signIn(alice, 'alice', 'alice-password-1');
+    await alice.waitForURL('**/member');
+    await tap(alice, room.name, false);
+    await see(alice, 'Mixing');
+    await see(alice, 'Unlocked now');
+    await tap(alice, 'Ask for More Time');
+    await see(alice, `So far until ${clock(until)}.`);
+    await tap(alice, '2 h');
+    await fill(alice, 'Reason (optional)', 'The last song takes longer.');
+    await shot(alice, 'more-time-ask');
+    await tap(alice, 'Send Request');
+    await see(alice, 'You will be notified when the owner answers.');
+    await see(alice, 'More time requested');
+    await shot(alice, 'more-time-asked');
+
+    step('owner gives one hour instead of two');
+    current = owner;
+    await ui.signIn(owner, 'owner', 'owner-password-1');
+    await owner.waitForURL('**/owner');
+    await see(owner, 'More time requested');
+    await shot(owner, 'inbox-more-time');
+    await tap(owner, room.name, false);
+    await see(owner, 'The last song takes longer.');
+    await see(owner, '2 h more');
+    await tap(owner, 'New end time');
+    const wheel = owner.getByRole('slider', { name: 'New end hour', exact: true });
+    const hour = String((Number(ui.clock(until, 'America/New_York').time.slice(0, 2)) + 1) % 24).padStart(2, '0');
+    await (await ui.onTop(owner, wheel.getByText(hour, { exact: true }), `hour ${hour}`)).click();
+    await fill(owner, 'Message to the member (optional)', 'Then the choir comes.');
+    await shot(owner, 'more-time-decide');
+    await tapLast(owner, 'Approve');
+    await see(owner, 'Approved. The member has been notified.');
+    current = alice;
+    await see(alice, 'Then the choir comes.', 30000);
+    const longer = (await visit(visitId)).unlock_until;
+    if (Math.abs(Date.parse(longer) - Date.parse(inHours(2))) > 25 * 60_000 && hour !== '00') throw new Error(`the visit now lasts until ${longer}`);
+
+    step('she is done early');
+    await tap(alice, 'Complete Visit');
+    await see(alice, 'Complete This Visit?');
+    await fill(alice, 'Note (optional)', 'The window is closed.');
+    await shot(alice, 'complete');
+    await tap(alice, 'Complete');
+    await see(alice, 'Completed. The owner has been notified.');
+    await see(alice, 'Booked until');
+    await shot(alice, 'completed');
+    if (Date.parse((await visit(visitId)).unlock_until) > Date.now() + 60_000) throw new Error('the room is still taken');
+    current = owner;
+    await see(owner, 'Booked until', 30000);
+    await ui.back(owner);
+    await tap(owner, /^Notifications/);
+    await see(owner, `Alice has finished. ${room.name} is free again. The window is closed.`);
+    await see(owner, `Alice · ${room.name} · until`);
+    await ui.back(owner);
+
+    step('she says that the item is back, but it is not');
+    current = alice;
+    await ui.back(alice);
+    await tap(alice, `1 × ${item.name}`, false);
+    await see(alice, 'Lesson');
+    await tap(alice, 'Complete Rental');
+    await see(alice, 'Only when you have given everything back.');
+    await tap(alice, 'Complete');
+    await see(alice, 'Returned');
+    await shot(alice, 'rental-completed');
+    current = owner;
+    await tap(owner, 'All');
+    await tap(owner, `1 × ${item.name}`, false);
+    await see(owner, 'The member says that it is back.');
+    await shot(owner, 'rental-said-back');
+    await tap(owner, 'It Is Not Back Yet');
+    await fill(owner, 'Note (optional)', 'The case is empty.');
+    await tap(owner, 'Not Back');
+    await see(owner, 'The rental goes on. The member has been notified.');
+    await see(owner, 'Mark as Returned');
+    current = alice;
+    await see(alice, 'Complete Rental', 30000);
+    await see(alice, 'Borrowed');
+  } catch (e) {
+    console.log(`FAILED: ${e.message.split('\n')[0]}`);
+    console.log(`screenshot: ${await shot(current, 'failure')}`);
+    console.log(`page: ${current.url()}`);
+    throw e;
+  } finally {
+    for (const page of [owner, alice]) await page.context().close();
+  }
+}
+
+// Files that only some people see, and who has downloaded what.
+async function hiddenFilesAndDownloads(browser) {
+  const owner = await ui.phone(browser, 'owner');
+  const alice = await ui.phone(browser, 'alice');
+  const mei = await ui.phone(browser, 'mei', { timezoneId: 'Asia/Tokyo' });
+  let current = owner;
+  const upload = async (menu, name) => {
+    await tap(owner, 'Add');
+    const chooser = owner.waitForEvent('filechooser');
+    await tap(owner, menu);
+    await (await chooser).setFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(`This is ${name}.`) });
+  };
+  const isGone = (page, name) => ui.visibleText(page, name).waitFor({ state: 'hidden', timeout: 75000 }); // the page looks every minute
+  await admin.from('folders').delete().eq('name', 'Scores'); // what the last run of this part may have left
+  await admin.from('file_views').delete().not('id', 'is', null);
+  try {
+    step('owner shares a folder with Alice and Mei');
+    await ui.signIn(owner, 'owner', 'owner-password-1');
+    await owner.waitForURL('**/owner');
+    await tab(owner, 'Files');
+    await tap(owner, 'Add');
+    await tap(owner, 'New folder');
+    await fill(owner, 'Folder name', 'Scores');
+    await tap(owner, 'Create');
+    await tap(owner, 'Scores');
+    await upload('Upload a file (up to 25 MB)', 'overture.txt');
+    await see(owner, 'overture.txt uploaded.', 30000);
+    await tap(owner, 'Share this folder');
+    await check(owner, 'checkbox', 'Alice, @alice');
+    await check(owner, 'checkbox', 'Mei, @mei');
+    await tapLast(owner, 'Share');
+    await see(owner, 'Shared with 2 people.');
+    await ui.back(owner);
+
+    step('a second file in it is for Alice only');
+    await upload('Upload a file for chosen people only', 'solo.txt');
+    await see(owner, 'solo.txt uploaded. Now choose who can see it.', 30000);
+    await see(owner, 'HIDDEN FROM');
+    await see(owner, 'Folder: Scores');
+    await owner.getByRole('switch', { name: 'Hidden', checked: true }).waitFor();
+    await shot(owner, 'share-hidden');
+    await check(owner, 'checkbox', 'Alice, @alice');
+    await tapLast(owner, 'Share');
+    await see(owner, 'Shared with 1 person.');
+    await shot(owner, 'share-hidden-alice');
+    await ui.back(owner);
+    await see(owner, 'Hidden');
+    await shot(owner, 'folder-hidden');
+
+    step('Alice sees both, Mei only the one for everybody');
+    for (const [page, name, password] of [[alice, 'alice', 'alice-password-1'], [mei, 'mei', 'mei-password-1']]) {
+      current = page;
+      await ui.signIn(page, name, password);
+      await page.waitForURL('**/member');
+      await tab(page, 'Files');
+      await see(page, 'The owner sees when you download a file, and on which phone.');
+      await tap(page, 'Scores');
+      await see(page, 'overture.txt');
+    }
+    await see(alice, 'solo.txt');
+    if (await alice.getByText('Hidden').count()) throw new Error('Alice is told that the file is hidden from others');
+    if (await mei.getByText('solo.txt').count()) throw new Error('Mei sees the hidden file');
+
+    step('owner sees who has downloaded what, when and on which phone');
+    const popup = mei.context().waitForEvent('page');
+    await tap(mei, 'overture.txt');
+    const text = await (await popup).evaluate(() => fetch(location.href).then((r) => r.text()));
+    if (text !== 'This is overture.txt.') throw new Error(`the file says "${text}"`);
+    const { data: session } = await admin.from('device_sessions').select('device_name, signed_in_at, user:profiles!inner(username)').eq('user.username', 'mei').single();
+    const since = ui.clock(session.signed_in_at, 'America/New_York');
+    current = owner;
+    await ui.back(owner);
+    await tap(owner, 'Downloads');
+    await see(owner, 'overture.txt', 30000);
+    await see(owner, session.device_name);
+    await see(owner, `Signed in on it since ${since.day}, ${since.time}`);
+    if (await owner.getByText('Not finished').count()) throw new Error('the download counts as broken off');
+    await shot(owner, 'downloads');
+    await tap(owner, 'Person: Everybody');
+    await tapLast(owner, 'Alice');
+    await see(owner, 'No Downloads Yet');
+    await ui.back(owner);
+
+    step('owner hides the first file as well; it is gone for both');
+    await tap(owner, 'Scores');
+    await tap(owner, 'More for overture.txt');
+    await tap(owner, 'Hide');
+    await see(owner, 'Hidden. Now choose who can still see it.');
+    await see(owner, 'Mei');
+    await see(owner, 'DOWNLOADS'); // of this file: Mei has it already
+    await shot(owner, 'share-hide');
+    await ui.back(owner);
+    current = mei;
+    await isGone(mei, 'overture.txt');
+    await see(mei, 'This Folder Is Empty');
+    current = alice;
+    await isGone(alice, 'overture.txt');
+    await see(alice, 'solo.txt');
+
+    step('and shows it again');
+    current = owner;
+    await tap(owner, 'More for overture.txt');
+    await shot(owner, 'file-menu');
+    await tap(owner, 'Stop hiding');
+    await see(owner, 'Everybody who can see the folder can see it again.');
+    current = mei;
+    await see(mei, 'overture.txt', 75000);
+  } catch (e) {
+    console.log(`FAILED: ${e.message.split('\n')[0]}`);
+    console.log(`screenshot: ${await shot(current, 'failure')}`);
+    console.log(`page: ${current.url()}`);
+    throw e;
+  } finally {
+    for (const page of [owner, alice, mei]) await page.context().close();
+  }
+}
+
+// What people are called, and new versions of the app.
+async function nicknamesAndUpdates(browser) {
+  const owner = await ui.phone(browser, 'owner');
+  const alice = await ui.phone(browser, 'alice');
+  let current = owner;
+  const nickname = async (page, name) => {
+    await tap(page, 'Nickname');
+    await fill(page, await nameOf(page), name);
+    await tap(page, 'Save');
+  };
+  // The name that the owner has given the account, which is in the empty field.
+  const nameOf = async (page) => (page === owner ? 'Olivia' : 'Alice');
+  await admin.from('profiles').update({ nickname: null }).not('id', 'is', null); // what the last run may have left
+  const version = require('../../app/package.json').version;
+  try {
+    step('Alice chooses a nickname; one that is taken is refused');
+    current = alice;
+    await ui.signIn(alice, 'alice', 'alice-password-1');
+    await alice.waitForURL('**/member');
+    await see(alice, 'Hi, Alice');
+    await tap(alice, 'Settings');
+    await nickname(alice, 'olivia');
+    await see(alice, 'Somebody else already has this name.');
+    await nickname(alice, 'Ally');
+    await see(alice, 'Nickname saved');
+    await shot(alice, 'settings-nickname');
+    await ui.back(alice);
+    await see(alice, 'Hi, Ally');
+
+    step('it is in what the owner sees, next to her name');
+    await tab(alice, 'Rooms');
+    await tap(alice, 'Request to Enter');
+    await fill(alice, 'What is the visit for?', 'Recording');
+    await tap(alice, 'Send request');
+    await see(alice, 'Waiting for approval');
+    current = owner;
+    await ui.signIn(owner, 'owner', 'owner-password-1');
+    await owner.waitForURL('**/owner');
+    await see(owner, 'Ally');
+    await tap(owner, /^Notifications/);
+    await see(owner, 'Ally · Studio A');
+    await ui.back(owner);
+    await tab(owner, 'Accounts');
+    await see(owner, 'Alice · @alice');
+    await shot(owner, 'accounts-nickname');
+
+    step('owner has one too, and takes hers away');
+    await tap(owner, 'Ally');
+    await fill(owner, 'Nickname', '');
+    await shot(owner, 'account-nickname');
+    await tap(owner, 'Save Changes');
+    await see(owner, 'Saved.');
+    await ui.back(owner);
+    await tap(owner, 'Settings');
+    await nickname(owner, 'The Boss');
+    await see(owner, 'Nickname saved');
+    current = alice;
+    await alice.goto(`${ui.BASE}/`);
+    await see(alice, 'Hi, Alice', 30000);
+    await tab(alice, 'Meetings');
+    await see(alice, 'Meet with The Boss');
+
+    step('a new version is published, and GitHub still builds its APK');
+    if (!alice.askedGitHub) throw new Error('the app did not look for a new version');
+    const page = 'https://github.com/ZodiaCALs/Pizzicato/releases/tag/v9.1.0';
+    const release = {
+      tag_name: 'v9.1.0',
+      html_url: page,
+      body: '**New**\n\n- **Colors**: the app has more of them.\n- See [the plan](https://example.com/plan).\n\n**Install it**\n\nOpen the file on the phone.',
+      assets: [{ name: 'pizzicato-9.1.0.apk', size: 48_000_000, digest: `sha256:${'a'.repeat(64)}`, browser_download_url: `${page}/pizzicato-9.1.0.apk` }],
+    };
+    alice.release = { ...release, assets: [] };
+    await tap(alice, 'Settings');
+    await tap(alice, 'Software Update');
+    await see(alice, `Pizzicato ${version}`);
+    await see(alice, 'This is the newest version.');
+    await shot(alice, 'update-none');
+    await tap(alice, 'Check Now');
+    await see(alice, 'Version 9.1.0 is almost ready. Check again in a few minutes.');
+    await shot(alice, 'update-coming');
+
+    step('an hour later the app looks again by itself and finds it; a mark on the settings says so');
+    alice.release = release;
+    await ui.leave(alice, 3700);
+    await see(alice, 'Version 9.1.0 is available.');
+    await see(alice, 'Colors: the app has more of them.');
+    await see(alice, 'See the plan.');
+    if (await alice.getByText('Open the file on the phone.').count()) throw new Error('it explains how to install the app inside the app');
+    await see(alice, 'Last checked just now.');
+    await shot(alice, 'update-found');
+    await ui.back(alice);
+    await see(alice, '9.1.0 available');
+    await ui.back(alice);
+    await ui.onTop(alice, alice.getByRole('button', { name: 'Settings, update available' }), 'the mark');
+    await shot(alice, 'update-mark');
+
+    step('the next day it looks again by itself, but not once that is turned off');
+    const asked = alice.askedGitHub;
+    await ui.leave(alice);
+    await alice.waitForTimeout(500);
+    if (alice.askedGitHub !== asked) throw new Error('it looks each time that the app is opened');
+    await ui.leave(alice, 13 * 3600);
+    await alice.waitForTimeout(1000);
+    if (alice.askedGitHub !== asked + 1) throw new Error(`it has looked ${alice.askedGitHub - asked} times`);
+    await tap(alice, 'Settings, update available');
+    await tap(alice, 'Software Update');
+    await check(alice, 'switch', 'Check Automatically');
+    await ui.leave(alice, 13 * 3600);
+    await alice.waitForTimeout(1000);
+    if (alice.askedGitHub !== asked + 1) throw new Error('it has looked although that is turned off');
+  } catch (e) {
+    console.log(`FAILED: ${e.message.split('\n')[0]}`);
+    console.log(`screenshot: ${await shot(current, 'failure')}`);
+    console.log(`page: ${current.url()}`);
+    throw e;
+  } finally {
+    await admin.from('profiles').update({ nickname: null }).not('id', 'is', null);
+    for (const page of [owner, alice]) await page.context().close();
+  }
+}
+
 // All parts on a fresh database, or one of them on what the last run left:
 //   npm run test:web -- 3
 (async () => {
@@ -1214,6 +1633,9 @@ async function lockPerAccount(browser) {
     messages,
     placesOfMembers,
     lockPerAccount,
+    endsAndMoreTime,
+    hiddenFilesAndDownloads,
+    nicknamesAndUpdates,
   ];
   const only = parts[Number(process.argv[2]) - 1];
   const { count } = await admin.from('profiles').select('id', { count: 'exact', head: true });
