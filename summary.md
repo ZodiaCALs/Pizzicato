@@ -1,0 +1,7 @@
+- Android 14 (API 34), 720 x 1560 pixels
+- **FAILED: a message arrives while the app is closed** (picture 02-FAILED): AssertionError: Android has the check on its list, once (set())
+- On the screen: Wed, Dec 30 | Gmail | Photos | YouTube | Home | Phone | Messages | Chrome | Pizzicato | Search | Google app | Voice search | Google Lens
+- The rest of messages was not tried, because it needs "a message arrives while the app is closed"
+- **messages: 1 failed** after 32 s
+- Open in Maps leads to com.google.android.apps.maps/com.google.android.maps.MapsActivity
+- **location: passed** after 177 s
