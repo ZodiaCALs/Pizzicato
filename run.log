@@ -1,0 +1,36 @@
+   Android 16 (API 36), 720 x 1560 pixels
+
+######## films
+
+== pages, forms, tabs
+   page-open-first: 24 pictures in 2.811922 s
+   page-close-first: 28 pictures in 2.880944 s
+   page-open-second: 29 pictures in 2.861922 s
+   page-close-second: 26 pictures in 2.875522 s
+   tab: 32 pictures in 2.795700 s
+   form-open: 31 pictures in 2.993778 s
+   form-close: 29 pictures in 2.854589 s
+   tab-back: 32 pictures in 2.819956 s
+   segments: 18 pictures in 1.519578 s
+
+== a message comes and goes
+   message-open: 42 pictures in 4.525833 s
+   message-close: 18 pictures in 1.464089 s
+
+== the lock opens
+   unlock: 43 pictures in 2.571667 s
+
+- Android 16 (API 36), 720 x 1560 pixels
+- page-open-first: 24 pictures in 2.811922 s
+- page-close-first: 28 pictures in 2.880944 s
+- page-open-second: 29 pictures in 2.861922 s
+- page-close-second: 26 pictures in 2.875522 s
+- tab: 32 pictures in 2.795700 s
+- form-open: 31 pictures in 2.993778 s
+- form-close: 29 pictures in 2.854589 s
+- tab-back: 32 pictures in 2.819956 s
+- segments: 18 pictures in 1.519578 s
+- message-open: 42 pictures in 4.525833 s
+- message-close: 18 pictures in 1.464089 s
+- unlock: 43 pictures in 2.571667 s
+- **films: passed** after 112 s
