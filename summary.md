@@ -1,0 +1,8 @@
+- Android 13 (API 33), 720 x 1560 pixels
+- **FAILED: Ned has a meeting in ten minutes, and chooses when his phone reminds him** (picture 03-FAILED): AssertionError: Android wakes the app at both times: [], not [1798625040, 1798625340]
+- On the screen: Meeting Request | Back | Meeting in Person | With Olivia | Approved · upcoming | DETAILS | Your time | Wed 30 Dec, 19:09–19:39 (30 min) | Olivia's time (New York) | Wed 30 Dec, 05:09–05:39 | Place | Studio A | Topic | Recording | Change Time | REMIND ME | At the start | 5 min before | 10 min before | 15 min before | 30 min before | 1 h before | 2 h before | 1 day before
+- The rest of reminders was not tried, because it needs "Ned has a meeting in ten minutes, and chooses when his phone reminds him"
+- **reminders: 1 failed** after 56 s
+- **ends_early: passed** after 66 s
+- Installed: 1.0.2 -> 9.9.9
+- **update: passed** after 125 s
