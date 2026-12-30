@@ -1,0 +1,7 @@
+- Android 16 (API 36), 720 x 1560 pixels
+- The calendar: com.google.android.gms/.auth.uiflows.addaccount.PreAddAccountActivity, which says: 
+- Reminder: "Meeting in 5 min" / "With Olivia: Wed 30 Dec, 18:27–18:57.", 1 s after its minute began
+- **reminders: passed** after 409 s
+- **ends_early: passed** after 99 s
+- Installed: 1.0.2 -> 9.9.9
+- **update: passed** after 132 s
