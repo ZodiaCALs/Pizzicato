@@ -1,0 +1,3 @@
+- Android 8.0.0 (API 26), 720 x 1560 pixels
+- **accounts: passed** after 120 s
+- **messages: passed** after 112 s
