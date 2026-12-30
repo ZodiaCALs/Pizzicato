@@ -1,0 +1,51 @@
+   Android 15 (API 35), 720 x 1560 pixels
+
+######## by_hand
+
+== the published 1.0.1 is on the phone, and opens
+   ok: Android installs it: Performing Streamed Install
+Success
+   Published before: 1.0.1 versionCode=2
+
+== the published 1.0.2 goes over it, and opens
+   ok: Android installs it: Performing Streamed Install
+Success
+   ok: the phone says 1.0.2
+   ok: it is the file on GitHub
+   Installed by hand over it: 1.0.2 versionCode=3
+
+== a wrong password gets an answer from the real server
+   The real server answers: "Wrong username or password."
+
+######## from_inside
+   ok: the older copy is installed: Performing Streamed Install
+Success
+   The copy calls itself 1.0.1 versionCode=2
+
+== Pat signs in, and the app finds the real release by itself
+   It is there without a tap on "Check Now": yes
+
+== half a day later, a notification says so, and leads to the page
+   ok: none so far: Pat could not allow notifications before the first look
+   ok: the notification comes
+   The notification "Pizzicato 1.0.2 is available" comes at the next look, and leads to the page
+
+== the app loads the real file from GitHub, and Android installs it
+   ok: Android takes over
+   29244297 bytes came from GitHub within 4 s
+   ok: it is exactly the file on GitHub
+   Installed from inside the app: 1.0.1 -> 1.0.2 versionCode=3, exactly the file on GitHub
+
+== the published version opens
+
+- Android 15 (API 35), 720 x 1560 pixels
+- Published before: 1.0.1 versionCode=2
+- Installed by hand over it: 1.0.2 versionCode=3
+- The real server answers: "Wrong username or password."
+- **by_hand: passed** after 30 s
+- The copy calls itself 1.0.1 versionCode=2
+- It is there without a tap on "Check Now": yes
+- The notification "Pizzicato 1.0.2 is available" comes at the next look, and leads to the page
+- 29244297 bytes came from GitHub within 4 s
+- Installed from inside the app: 1.0.1 -> 1.0.2 versionCode=3, exactly the file on GitHub
+- **from_inside: passed** after 85 s
