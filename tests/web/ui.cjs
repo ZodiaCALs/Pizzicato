@@ -12,6 +12,35 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
 const SCHEME = process.env.SCHEME === 'dark' ? 'dark' : 'light';
 let shotNo = 0;
 
+// The map and its search are public servers, which tests leave alone. These are all the places that there are here.
+const TOWN_HALL = { latitude: 40.7128, longitude: -74.006 };
+const PLACES = [
+  { name: 'Town Hall', housenumber: '12', street: 'Main St', at: TOWN_HALL },
+  { name: 'Central Station', housenumber: '1', street: 'Station Sq', at: { latitude: 40.7188, longitude: -74.001 } },
+];
+const placeAnswer = ({ at, ...properties }) => ({
+  type: 'Feature',
+  geometry: { type: 'Point', coordinates: [at.longitude, at.latitude] },
+  properties: { type: 'house', city: 'Springfield', country: 'United States', ...properties },
+});
+async function drawMaps(context) {
+  await context.route('https://tile.openstreetmap.org/**', (route) => {
+    const [, zoom, x, y] = /\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(route.request().url());
+    const body = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#F2EEE6"/>
+      <path d="M0 90H256M150 0V256" stroke="#DED8CD" stroke-width="16"/><path d="M0 90H256M150 0V256" stroke="#FFF" stroke-width="12"/>
+      <text x="12" y="240" font-family="sans-serif" font-size="13" fill="#999">${zoom}/${x}/${y}</text></svg>`;
+    return route.fulfill({ contentType: 'image/svg+xml', body });
+  });
+  await context.route('https://photon.komoot.io/**', (route) => {
+    const { pathname, searchParams } = new URL(route.request().url());
+    const text = searchParams.get('q')?.toLowerCase();
+    const [north, east] = [searchParams.get('lat'), searchParams.get('lon')].map(Number);
+    const near = ({ at }) => Math.abs(at.latitude - north) < 0.001 && Math.abs(at.longitude - east) < 0.001;
+    const found = PLACES.filter(pathname === '/reverse' ? near : ({ name }) => name.toLowerCase().includes(text));
+    return route.fulfill({ json: { type: 'FeatureCollection', features: found.map(placeAnswer) }, headers: { 'access-control-allow-origin': '*' } });
+  });
+}
+
 async function phone(browser, name, options = {}) {
   const context = await browser.newContext({
     viewport: { width: Number(process.env.WIDTH ?? 412), height: 860 },
@@ -19,8 +48,11 @@ async function phone(browser, name, options = {}) {
     acceptDownloads: true,
     colorScheme: SCHEME,
     timezoneId: 'America/New_York',
+    geolocation: TOWN_HALL,
+    permissions: ['geolocation'],
     ...options,
   });
+  await drawMaps(context);
   const page = await context.newPage();
   page.name = name;
   page.on('pageerror', (e) => console.log(`[${name}] PAGE ERROR:`, e.message));
@@ -238,6 +270,17 @@ async function seePhoto(page, pixels) {
     });
 }
 
+// Moves the map under the pin, as with a finger. The distances are pixels.
+async function dragMap(page, dx, dy) {
+  const map = await onTop(page, page.getByTestId('map'), 'the map');
+  const box = await map.boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (const part of [0.1, 0.4, 0.7, 1]) await page.mouse.move(x + dx * part, y + dy * part);
+  await page.mouse.up();
+}
+
 async function back(page) {
   await (await onTop(page, page.getByRole('button', { name: 'Back', exact: true }), 'the Back button')).click();
 }
@@ -272,5 +315,6 @@ module.exports = {
   addScreenLock,
   makePhoto,
   seePhoto,
+  dragMap,
   BASE,
 };

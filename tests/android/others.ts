@@ -139,6 +139,50 @@ const things: Record<string, (...details: string[]) => Promise<unknown>> = {
     await rpc(owner, "share_with", { p_user_ids: [await idOf("profiles", "username", username)], p_file_id: file });
   },
 
+  // A message that the member has to confirm.
+  async writes(username, body) {
+    return rpc(await as("owner"), "send_message", { p_user_ids: [await idOf("profiles", "username", username)], p_body: body });
+  },
+
+  // How many of the messages that a member has got are confirmed, as far as the server knows.
+  async confirmed(username) {
+    const user = await idOf("profiles", "username", username);
+    const { data, error } = await admin.from("message_recipients").select("confirmed_at").eq("user_id", user);
+    if (error) throw error;
+    return data.filter((r) => r.confirmed_at).length;
+  },
+
+  async deletesMessage(id) {
+    await rpc(await as("owner"), "delete_message", { p_message_id: id });
+  },
+
+  // The place that a member shares with the owner, and whether the owner still waits for one.
+  async placeOf(username) {
+    const user = await idOf("profiles", "username", username);
+    const { data: place } = await admin.from("member_locations").select("label, address, latitude, longitude").eq("user_id", user).maybeSingle();
+    const { count } = await admin.from("location_asks").select("user_id", { count: "exact", head: true }).eq("user_id", user);
+    return { place, asked: count === 1 };
+  },
+
+  async asksWhere(username, message) {
+    await rpc(await as("owner"), "ask_for_location", { p_user_ids: [await idOf("profiles", "username", username)], p_message: message });
+  },
+
+  async needsLock(username, answer) {
+    await rpc(await as("owner"), "owner_set_lock", { p_user_id: await idOf("profiles", "username", username), p_needs_lock: answer === "yes" });
+  },
+
+  async canSignIn(username, password) {
+    return signIn(username, password).then(() => true, () => false);
+  },
+
+  // The owner's username and password as the other parts of the test need them.
+  async ownerAsBefore() {
+    const { data } = await admin.from("profiles").select("id").eq("role", "owner").single();
+    const { error } = await admin.auth.admin.updateUserById(data!.id, { email: emailFor("owner"), password: passwordOf("owner"), email_confirm: true });
+    if (error) throw error;
+  },
+
   // Compares a file in the database with the one that went into the phone.
   async stored(path) {
     const { data: file, error } = await admin.from("files").select("id, size_bytes, mime_type").eq("name", basename(path)).single();

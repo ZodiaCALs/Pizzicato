@@ -84,15 +84,15 @@ jobs:
       fail-fast: false
       matrix:
         include: # Android 16, 13, 10, 8 and 7. The part "lock" comes first: Android 7 cannot lose its PIN again.
-          - { api: 36, parts: lock languages first_day icons as_released }
+          - { api: 36, parts: lock languages first_day accounts messages icons as_released }
           - { api: 36, parts: meetings files_and_photos big_file location bad_days }
-          - { api: 33, parts: lock languages first_day icons }
+          - { api: 33, parts: lock languages first_day accounts messages icons }
           - { api: 33, parts: meetings files_and_photos location bad_days }
-          - { api: 29, parts: lock languages first_day icons }
+          - { api: 29, parts: lock languages first_day accounts messages icons }
           - { api: 29, parts: meetings files_and_photos location bad_days }
-          - { api: 26, parts: lock languages first_day icons }
+          - { api: 26, parts: lock languages first_day accounts messages icons }
           - { api: 26, parts: meetings files_and_photos location bad_days }
-          - { api: 24, parts: lock languages first_day icons }
+          - { api: 24, parts: lock languages first_day accounts messages icons }
           - { api: 24, parts: meetings files_and_photos location bad_days }
           - { api: 36, parts: on_its_own }
           - { api: 24, parts: on_its_own }
@@ -149,10 +149,11 @@ jobs:
           config=$ANDROID_AVD_HOME/phone.avd/config.ini
           sed -i -E '/^(hw\.lcd|hw\.ramSize|hw\.keyboard|hw\.gpu|hw\.cpu\.ncore|skin\.|disk\.dataPartition|showDeviceFrame)/d' "$config"
           printf '%s\n' hw.lcd.width=720 hw.lcd.height=1560 hw.lcd.density=280 hw.ramSize=3072 hw.keyboard=no \
-            hw.gpu.enabled=yes hw.gpu.mode=swiftshader_indirect hw.cpu.ncore="$(nproc)" skin.name=720x1560 \
+            hw.gpu.enabled=yes hw.gpu.mode=swangle_indirect hw.cpu.ncore="$(nproc)" skin.name=720x1560 \
             skin.path=720x1560 disk.dataPartition.size=6G showDeviceFrame=no >> "$config"
+          # The emulator's usual graphics without a screen (swiftshader_indirect) leave out every name on a map.
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -camera-back none -camera-front none -accel on > "$OUT/emulator.log" 2>&1 &
+            -gpu swangle_indirect -camera-back none -camera-front none -accel on > "$OUT/emulator.log" 2>&1 &
 
           wait $server || { tail -n 40 "$OUT/server.log"; exit 1; }
           wait $python || { cat "$OUT/python.log"; exit 1; }

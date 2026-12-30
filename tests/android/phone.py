@@ -251,10 +251,10 @@ class Phone:
                     time.sleep(1)
                     found = self.read()
                     break
-        # The lock covers everything that the app has drawn before it.
-        lock = next((n for n in found if APP in n.package and n.text in (self.lock['title'], self.lock['noScreenLock'])), None)
+        # The lock covers the whole app, and so does a message under it. Android lists what is below them all the same.
+        cover = next((n for name in ('lock', 'message') for n in found if n.id == name), None)
         return [n for n in found if n.size[0] > 2 and n.size[1] > 2 and (package is None or package in n.package)
-                and not (lock and APP in n.package and n.order < lock.order)]
+                and not (cover and APP in n.package and not cover.order <= n.order <= cover.end)]
 
     def words(self):
         """All that can be read on the screen, without Android's own bars and the keyboard."""
@@ -476,7 +476,7 @@ class Phone:
 
     def at_home(self):
         """Whether one of the app's main screens shows, with the bar of tabs."""
-        return any(re.fullmatch(r'(Requests|Rooms|Meetings|Files|Location|Items|Rent|People)(, \d+ new)?', n.desc)
+        return any(re.fullmatch(r'(Requests|Rooms|Meetings|Files|Location|Items|Rent|Accounts)(, \d+ new)?', n.desc)
                    and n.middle[1] > self.height * 0.85 for n in self.nodes())
 
     def recover(self):

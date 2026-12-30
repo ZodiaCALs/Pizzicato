@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 import traceback
+import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -197,6 +198,30 @@ def lock(p):
             p.touch()
             check(p.until(p.at_home, 20), 'her finger opens the app')
 
+    with step(p, 'the owner turns the lock off for her account, and on again'):
+        others('needsLock', 'ida', 'no')
+        time.sleep(5)
+        p.home()
+        p.end()
+        p.launch(unlock=False)
+        p.until(p.asks, 10)  # this start may still have the old answer
+        if p.asks():
+            p.confirm()
+        p.see('Rooms', 30)
+        time.sleep(3)
+        p.home()
+        p.end()
+        p.launch(unlock=False)
+        check(p.until(p.at_home, 45) and not p.until(p.asks, 5), 'nobody asks at the next start')
+        p.tap('Settings')
+        p.see('Fingerprint, Face or PIN')
+        p.shot('without-the-lock')
+        p.key(4)
+        others('needsLock', 'ida', 'yes')
+        check(p.until(p.asks, 90), 'it is on again: Android asks at once')
+        p.confirm()
+        check(p.until(p.at_home, 20), 'the PIN opens the app')
+
     with step(p, 'she signs out while the app is locked'):
         p.home()
         p.end()
@@ -333,7 +358,7 @@ def first_day(p):
         check(contrast is None or contrast > 60, f"Android's own buttons can be seen ({contrast})")
 
     with step(p, 'the owner creates an account', needed=True):
-        p.tab('People')
+        p.tab('Accounts')
         p.tap('New account')
         p.fill('Username', 'alice')
         p.fill('Password', 'alice-password-1')
@@ -346,7 +371,7 @@ def first_day(p):
         p.see('@alice')
         p.back()
         p.see('Alice')
-        p.shot('people')
+        p.shot('accounts')
 
     with step(p, 'the owner adds a room', needed=True):
         p.tab('Rooms')
@@ -724,35 +749,193 @@ def big_file(p):
         p.shot('big-file-opened')
 
 
+def accounts(p):
+    """The owner's own account, and the password of another one."""
+    others('member', 'joy', 'Joy')
+    try:
+        with step(p, 'the owner takes another username and another password', needed=True):
+            p.launch()
+            p.sign_in('owner')
+            p.answer('Allow')
+            p.see('Nothing to Decide', 30)
+            p.tap('Settings')
+            p.tap('Your Account')
+            p.fill('Username', 'the.boss')
+            p.shot('own-account')
+            p.tap('Save Changes')
+            p.see('@the.boss', 30)
+            p.tap('Change Password')
+            p.fill('Current password', 'owner-password-1')
+            p.fill('New password', 'the.boss-password-1')
+            p.shot('own-password')
+            p.tap('Set')
+            p.see('Password changed', 30)
+            p.back()
+            p.back()
+
+        with step(p, 'they open the account'):
+            p.sign_out()
+            p.sign_in('the.boss')
+            p.see('Nothing to Decide', 30)
+            check(not others('canSignIn', 'owner', 'owner-password-1'), 'the old ones do not')
+
+        with step(p, 'the owner chooses a new password for Joy'):
+            p.tab('Accounts')
+            p.shot('accounts')
+            p.tap('Joy')
+            p.tap('Set a New Password')
+            p.fill('New password', 'joy-password-2')
+            p.tap('Set')
+            p.see('joy-password-2', 30)
+            p.shot('new-password')
+            p.tap('Done')
+            check(others('canSignIn', 'joy', 'joy-password-2'), 'it opens her account')
+            check(not others('canSignIn', 'joy', 'joy-password-1'), 'the old one does not')
+    finally:
+        others('ownerAsBefore')
+
+
+def messages(p):
+    """What the owner writes covers the app until it is confirmed."""
+    others('member', 'noa', 'Noa')
+    with step(p, 'a message arrives while the app is closed', needed=True):
+        p.launch()
+        p.sign_in('noa')
+        p.answer('Allow')
+        p.see('Rooms', 30)
+        check(p.until(lambda: planned(p), 30), 'Android has the check on its list')
+        p.home()
+        p.end()
+        others('writes', 'noa', 'The studio is closed on Friday.')
+        news = background_check(p, 'New message', seconds=60)
+        check(news and 'closed on Friday' in news[0]['text'], f'the notification says what it is about: {news}')
+        p.open_notifications('New message')
+        p.shot('message-notification')
+        p.home()
+
+    with step(p, 'she opens the app without a connection: the message covers all of it'):
+        p.end()
+        p.connection(False)
+        time.sleep(3)
+        p.launch()
+        p.see('Message from Olivia', 45)
+        time.sleep(20)  # by now, the app knows that nobody answers
+        p.see('Message from Olivia', 45)
+        p.see('The studio is closed on Friday.')
+        p.shot('message')
+        check(not p.at_home(), 'nothing else can be reached')
+        p.key(4)
+        check(p.until(lambda: not p.front().startswith(APP + '/'), 10), 'Back leaves the app')
+        p.launch()
+        p.see('Message from Olivia', 20)
+
+    with step(p, 'she confirms it: the app is free, now and at the next start'):
+        p.tap('I Have Read This')
+        check(p.until(p.at_home, 10), 'the app is free')
+        p.home()
+        p.end()
+        p.launch()
+        check(p.until(p.at_home, 45) and not p.sees('Message from Olivia'), 'it is still free after a new start')
+        check(others('confirmed', 'noa') == 0, 'the server cannot know yet')
+
+    p.connection(True)
+    with step(p, 'the connection is back, and the server hears of it'):
+        check(p.until(lambda: others('confirmed', 'noa') == 1, 90, every=3), 'the server knows')
+
+    with step(p, 'two more come while she is using the app'):
+        p.tab('Rooms')
+        others('writes', 'noa', 'Bring your key.')
+        p.see('Bring your key.', 90)
+        others('writes', 'noa', 'And a warm coat.')
+        p.see('1 more message after this one', 90)
+        p.shot('two-messages')
+        p.tap('I Have Read This')
+        p.see('And a warm coat.')
+        p.tap('I Have Read This')
+        check(p.until(p.at_home, 10), 'both are confirmed')
+        check(p.until(lambda: others('confirmed', 'noa') == 3, 60, every=3), 'the server knows')
+
+    with step(p, 'she taps the notification of the next one, which goes away with it'):
+        p.home()
+        time.sleep(2)
+        others('writes', 'noa', 'Come at three.')
+        check(p.until(lambda: any(n['title'] == 'New message' for n in p.notifications()), 90), 'the notification arrives')
+        p.ui.click(*p.open_notifications('New message').middle)
+        p.unlock()
+        p.see('Come at three.', 30)
+        p.tap('I Have Read This')
+        check(p.until(lambda: not any(n['title'] == 'New message' for n in p.notifications()), 15), 'the notification is gone')
+        p.shot('after-the-message')
+
+    with step(p, 'the owner takes one back before she has confirmed it'):
+        wrong = others('writes', 'noa', 'This was meant for somebody else.')
+        p.see('This was meant for somebody else.', 90)
+        others('deletesMessage', wrong)
+        check(p.until(p.at_home, 90), 'it goes away by itself')
+
+
 def location(p):
+    """Both ways: what the owner shares, and what a member shares. The map and the search are public servers."""
+    name, note_field, search = 'Name, e.g. Home or Studio', 'Note (optional)', 'Search for a place or an address'
     others('member', 'cal', 'Cal')
     with step(p, 'the owner uses the position of the phone'):
-        here = ('emu', 'geo', 'fix', '-0.1246', '51.5007')
-        p.adb(*here)
         p.launch()
         p.sign_in('owner')
         p.answer('Allow')
         p.tab('Location')
         p.tap('Set Location')
-        p.tap('Use Where I Am Now')
-        asked = p.answer('While using the app', 'Allow only while using the app', 'Allow', timeout=15)
-        check(asked and p.may('ACCESS_FINE_LOCATION'), f'Android asks first, and has understood the answer ({asked})')
-        for _ in range(15):  # the position comes with the next fix
-            p.adb(*here)
-            if p.until(lambda: '51.5' in p.field('Latitude').text, 3):
-                break
-        p.shot('position')
-        check('51.5' in p.field('Latitude').text and '-0.12' in p.field('Longitude').text, 'the coordinates are filled in')
-        if not p.field('Name, e.g. Home or Studio').text.strip() or p.field('Name, e.g. Home or Studio').text.startswith('Name'):
-            p.fill('Name, e.g. Home or Studio', 'Studio')
-        p.fill('Note for members (optional)', 'Ring the bell twice')
+        where_i_am(p, name)
+        p.fill(note_field, 'Ring the bell twice')
         p.tap('Share this location')
         p.see('Ring the bell twice', 30)
-        p.shot('owner-location')
+        map_shows(p, 'Show the large map', 'owner-location')
         place = others('place')
-        check(round(place['latitude'], 2) == 51.5, f'the server has the place: {place}')
+        check(round(place['latitude'], 2) == 51.5 and round(place['longitude'], 2) == -0.12, f'the server has the place: {place}')
+
+    with step(p, 'the owner moves the map to another place'):
+        p.tap('Set Location')
+        p.tap('Choose on the Map or Search')
+        p.see('Choose This Place')
+        map_shows(p, None, 'map')
+        x, y = p.width // 2, int(p.height * 0.4)
+        p.ui.swipe(x, y, x - int(60 * p.dp), y - int(110 * p.dp), duration=0.6)
+        time.sleep(1)
+        p.until(lambda: not p.sees('Finding the address'), 15)
+        p.shot('map-moved')
+        p.tap('Choose This Place')
+        now = p.field(name).text
+        p.shot('place-from-the-map')
+        p.tap('Share this location')
+        moved = p.until(lambda: (others('place') or place)['latitude'] != place['latitude'] and others('place'), 20, every=2)
+        check(moved, 'the server has another place')
+        north, east = moved['latitude'] - place['latitude'], moved['longitude'] - place['longitude']
+        # The finger went up and to the left, so the middle of the map is now further south and east.
+        check(-0.01 < north < -0.0003 and 0.0002 < east < 0.01, f'it is where the pin was: "{now}", {north:.5f} north, {east:.5f} east')
+
+    with step(p, 'the owner searches for a place'):
+        p.tap('Set Location')
+        p.tap('Choose on the Map or Search')
+        p.see('Choose This Place')
+        p.fill(search, 'Tower Bridge')
+        row = lambda n: 'EditText' not in n.kind and (n.text or n.desc).startswith('Tower Bridge')
+        found = p.until(lambda: next(filter(row, p.nodes()), None) or p.sees('Could not load this'), 25)
+        p.shot('place-search')
+        if not found or found is True:
+            note(f'Nobody could be asked for a place: {p.words()[:300]}')
+        else:
+            # Android lists the map behind the results after them, as if it lay on top.
+            p.ui.click(*p.still(lambda: next(filter(row, p.nodes()), None)).middle)
+            p.see('Choose This Place')
+            time.sleep(2.5)
+            p.shot('place-found')
+            p.tap('Choose This Place')
+            p.tap('Share this location')
+            bridge = p.until(lambda: round(others('place')['longitude'], 2) == -0.08 and others('place'), 20, every=2)
+            check(bridge and round(bridge['latitude'], 1) == 51.5, f'the server has the bridge: {others("place")}')
 
     with step(p, 'Cal asks, the owner approves on the phone'):
+        if not p.at_home():
+            p.recover()
         others('wantsLocation', 'cal', 'Dropping off the amplifier')
         p.tab('Requests')
         p.tap_part('Location for', timeout=75)
@@ -763,13 +946,17 @@ def location(p):
         p.shot('location-approved')
         p.back()
 
-    with step(p, 'Cal sees the place and opens it in a maps app'):
+    with step(p, 'Cal sees the place, on a map as well, and opens it in a maps app'):
         p.sign_out()
         p.sign_in('cal')
         p.see('Rooms', 30)
         p.tab('Location')
-        p.see('Ring the bell twice', 30)
-        p.shot('member-location')
+        p.see('Open in Maps', 30)
+        map_shows(p, 'Show the large map', 'member-location')
+        p.tap('Show the large map')
+        p.see('Olivia')
+        map_shows(p, None, 'large-map')
+        p.back()
         p.tap('Open in Maps')
         left = p.until(lambda: not p.front().startswith(APP + '/'), 10)
         time.sleep(2)
@@ -782,6 +969,77 @@ def location(p):
             time.sleep(1.5)
         p.launch()
         check(p.in_front(), 'the app is there again')
+
+    with step(p, 'Cal shares his own place with the owner'):
+        p.tap('My Location')
+        p.tap('Share My Location')
+        where_i_am(p, name)
+        p.fill(name, 'The bench by the bridge')
+        p.tap('Share this location')
+        p.see('Olivia can see this until', 30)
+        p.shot('member-shares')
+        shared = others('placeOf', 'cal')['place']
+        check(shared and round(shared['latitude'], 2) == 51.5 and 'by the bridge' in shared['label'], f'the server has it: {shared}')
+        p.tap('Stop Sharing')
+        p.see('will no longer see your location')
+        p.tap('Stop', last=True)
+        check(p.until(lambda: others('placeOf', 'cal')['place'] is None, 20, every=2), 'and has it no longer when he stops')
+
+    with step(p, 'the owner asks where he is while the app is closed, and he would rather not say'):
+        p.home()
+        p.end()
+        others('asksWhere', 'cal', 'Are you close?')
+        news = background_check(p, 'Where are you?', seconds=60)
+        check(news and 'Are you close?' in news[0]['text'], f'the question arrives: {news}')
+        p.ui.click(*p.open_notifications('Where are you?').middle)
+        p.unlock()
+        p.see('OLIVIA ASKS WHERE YOU ARE', 45)
+        p.shot('asked')
+        p.tap('Do Not Share')
+        p.fill('Reason (optional)', 'I am at the doctor')
+        p.tap('Do Not Share', last=True)
+        p.see('The owner has been told.', 20)
+        check(not others('placeOf', 'cal')['asked'], 'the question is answered')
+
+
+def where_i_am(p, name):
+    """Fills in the position of the phone, which is on Westminster Bridge."""
+    here = ('emu', 'geo', 'fix', '-0.1219', '51.5009')
+    p.adb(*here)
+    first = not p.may('ACCESS_FINE_LOCATION')
+    p.tap('Use Where I Am Now')
+    if first:
+        asked = p.answer('While using the app', 'Allow only while using the app', 'Allow', timeout=15)
+        check(asked and p.may('ACCESS_FINE_LOCATION'), f'Android asks first, and has understood the answer ({asked})')
+    for _ in range(15):  # the position comes with the next fix
+        p.adb(*here)
+        if p.until(lambda: p.field(name).text not in ('', name), 3):
+            break
+    p.shot('position')
+    check(p.field(name).text not in ('', name), f'the place has a name: "{p.field(name).text}"')
+
+
+def map_shows(p, name, picture):
+    """Waits until a map is drawn: the one with this name, or the large one that fills the page."""
+    def colors():
+        """How many there are, without those of single points. The pin on an empty map has three."""
+        node = p.find(named(name), f'"{name}"', scroll=False) if name else None
+        box = node.box if node else (0, int(p.height * 0.12), p.width, int(p.height * 0.6))
+        part = p.ui.screenshot().convert('RGB').crop(box).resize((100, 100), 0)
+        return sum(count >= 25 for count, _ in part.getcolors(10_000))
+
+    if name:
+        p.find(named(name), f'"{name}"')
+    time.sleep(2)
+    drawn = p.until(lambda: colors() >= 6, 40, every=1)
+    p.shot(picture)
+    if not drawn:
+        try:
+            request = urllib.request.Request('https://tiles.openfreemap.org/planet', headers={'User-Agent': 'Mozilla/5.0'})
+            urllib.request.urlopen(request, timeout=20).close()
+        except OSError as problem:
+            return note(f'No map, because its server does not answer: {problem}')
+    check(drawn, f'the map is drawn, in {colors()} colors')
 
 
 def shown(moment, zone, form='%a %-d %b{year}, %H:%M'):
@@ -1242,7 +1500,8 @@ def brightness(p):
     return max(ImageStat.Stat(edge).median[0] for edge in edges)
 
 
-PARTS = {part.__name__: part for part in (lock, languages, first_day, meetings, files_and_photos, big_file, location, icons, bad_days, as_released, on_its_own)}
+PARTS = {part.__name__: part for part in (lock, languages, first_day, accounts, messages, meetings, files_and_photos, big_file, location, icons,
+                                          bad_days, as_released, on_its_own)}
 
 
 def trouble(p):
@@ -1271,6 +1530,7 @@ def main():
     for name in parts:
         print(f'\n######## {name}', flush=True)
         started = time.time()
+        p.connection(True)  # the part before may have ended without one
         p.screen_lock(name != 'lock')
         p.lock = dict(ENGLISH)
         p.sh(f'pm clear {APP}')

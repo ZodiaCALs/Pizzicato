@@ -87,7 +87,7 @@ async function roomsAndDevices(browser) {
     await shot(owner, 'inbox');
 
     step('owner creates an account for Alice');
-    await tab(owner, 'People');
+    await tab(owner, 'Accounts');
     await tap(owner, 'New account');
     await fill(owner, 'Username', 'alice');
     await fill(owner, 'Password', 'alice-password-1');
@@ -100,7 +100,7 @@ async function roomsAndDevices(browser) {
     await shot(owner, 'account');
     await ui.back(owner);
     await see(owner, 'Alice');
-    await shot(owner, 'people');
+    await shot(owner, 'accounts');
 
     step('owner adds a room');
     await tab(owner, 'Rooms');
@@ -178,14 +178,23 @@ async function locationRentalsFiles(browser) {
     await ui.signIn(alice, 'alice', 'alice-password-1');
     await alice.waitForURL('**/member');
 
-    step('owner sets the location to share');
+    step('owner searches for the place to share');
     await tab(owner, 'Location');
     await tap(owner, 'Set Location');
+    await tap(owner, 'Share this location');
+    await see(owner, 'Choose a place first.');
+    await tap(owner, 'Choose on the Map or Search');
+    await fill(owner, 'Search for a place or an address', 'nowhere');
+    await see(owner, 'Nothing was found for “nowhere”.');
+    await fill(owner, 'Search for a place or an address', 'hall');
+    await see(owner, '12 Main St, Springfield');
+    await shot(owner, 'place-search');
+    await tap(owner, 'Town Hall');
+    await see(owner, 'Town Hall');
+    await shot(owner, 'place-found');
+    await tap(owner, 'Choose This Place');
     await fill(owner, 'Name, e.g. Home or Studio', 'Studio');
-    await fill(owner, 'Address (optional)', '12 Main St, Springfield');
-    await fill(owner, 'Latitude', '40.7128');
-    await fill(owner, 'Longitude', '-74.006');
-    await fill(owner, 'Note for members (optional)', 'Ring the bell twice');
+    await fill(owner, 'Note (optional)', 'Ring the bell twice');
     await shot(owner, 'set-location');
     await tap(owner, 'Share this location');
     await see(owner, '12 Main St');
@@ -219,6 +228,10 @@ async function locationRentalsFiles(browser) {
     await see(alice, '12 Main St', 70000);
     await see(alice, 'Ring the bell twice');
     await shot(alice, 'location-visible');
+    await tap(alice, 'Show the large map');
+    await see(alice, 'Open in Maps');
+    await shot(alice, 'location-on-the-map');
+    await ui.back(alice);
 
     step('her phone keeps the main lists for the next start, but not the location');
     const saved = await ui.leave(alice);
@@ -481,7 +494,7 @@ async function meetings(browser) {
     step('owner creates an account for Mei, whose phone is in Tokyo');
     await ui.signIn(owner, 'owner', 'owner-password-1');
     await owner.waitForURL('**/owner');
-    await tab(owner, 'People');
+    await tab(owner, 'Accounts');
     await tap(owner, 'New account');
     await fill(owner, 'Username', 'mei');
     await fill(owner, 'Password', 'mei-password-1');
@@ -785,10 +798,423 @@ async function lockAndLanguage(browser) {
   }
 }
 
+// The owner's own account, and everything that can be changed about another one.
+async function accounts(browser) {
+  const owner = await ui.phone(browser, 'owner');
+  const alice = await ui.phone(browser, 'alice');
+  let current = owner;
+  const openOwn = async () => {
+    await tap(owner, 'Settings');
+    await tap(owner, 'Your Account');
+  };
+  const signedOutFrom = async (page) => see(page, 'Sign in with the account you were given.', 70000);
+  try {
+    step('owner takes another name to sign in with, and another password');
+    await ui.signIn(owner, 'owner', 'owner-password-1');
+    await owner.waitForURL('**/owner');
+    await openOwn();
+    await fill(owner, 'Username', 'O');
+    await see(owner, 'Usernames are 3-32 characters');
+    await fill(owner, 'Username', 'the.boss');
+    await fill(owner, 'Name shown in the app', 'Olivia Boss');
+    await see(owner, 'You sign in with this name from now on.');
+    await tap(owner, 'Save Changes');
+    await see(owner, 'Saved. The username is now the.boss.');
+    await see(owner, '@the.boss');
+    await shot(owner, 'own-account');
+    await tap(owner, 'Change Password');
+    await fill(owner, 'Current password', 'something else');
+    await fill(owner, 'New password', 'owner-password-2');
+    await tap(owner, 'Set');
+    await see(owner, 'The current password is wrong.');
+    await shot(owner, 'own-password');
+    await fill(owner, 'Current password', 'owner-password-1');
+    await tap(owner, 'Set');
+    await see(owner, 'Password changed');
+
+    step('only the new ones open the account');
+    await owner.goto(`${ui.BASE}/`);
+    await tap(owner, 'Settings');
+    await see(owner, '@the.boss');
+    await tap(owner, 'Sign Out');
+    await tapLast(owner, 'Sign Out');
+    await signedOutFrom(owner);
+    await ui.signIn(owner, 'the.boss', 'owner-password-1');
+    await see(owner, 'Wrong username or password.');
+    await ui.signIn(owner, 'owner', 'owner-password-2');
+    await see(owner, 'Wrong username or password.');
+    await ui.signIn(owner, 'the.boss', 'owner-password-2');
+    await owner.waitForURL('**/owner');
+
+    step('owner gives Alice another username; one that is taken is refused');
+    current = alice;
+    await ui.signIn(alice, 'alice', 'alice-password-1');
+    await alice.waitForURL('**/member');
+    current = owner;
+    await tab(owner, 'Accounts');
+    await shot(owner, 'accounts');
+    await tap(owner, 'Alice');
+    await fill(owner, 'Username', 'the.boss');
+    await tap(owner, 'Save Changes');
+    await see(owner, 'This username is already used.');
+    await fill(owner, 'Username', 'alice.m');
+    await see(owner, 'They sign in with this name from now on.');
+    await tap(owner, 'Save Changes');
+    await see(owner, 'Saved. The username is now alice.m.');
+    current = alice;
+    await ui.leave(alice); // coming back asks the server who this is
+    await tap(alice, 'Settings');
+    await see(alice, '@alice.m');
+
+    step('owner chooses a new password for her; her phone is signed out');
+    current = owner;
+    await tap(owner, 'Set a New Password');
+    await fill(owner, 'New password', 'short');
+    await tap(owner, 'Set');
+    await see(owner, 'Passwords are 8-72 characters.');
+    await fill(owner, 'New password', 'alice-password-2');
+    await shot(owner, 'member-password');
+    await tap(owner, 'Set');
+    await see(owner, 'alice-password-2');
+    await tap(owner, 'Done');
+    current = alice;
+    await ui.leave(alice);
+    await signedOutFrom(alice);
+    await ui.signIn(alice, 'alice.m', 'alice-password-2');
+    await alice.waitForURL('**/member');
+
+    step('everything goes back to what it was');
+    current = owner;
+    await fill(owner, 'Username', 'alice');
+    await tap(owner, 'Save Changes');
+    await see(owner, 'Saved. The username is now alice.');
+    await tap(owner, 'Set a New Password');
+    await fill(owner, 'New password', 'alice-password-1');
+    await tap(owner, 'Set');
+    await tap(owner, 'Done');
+    await ui.back(owner);
+    await openOwn();
+    await fill(owner, 'Username', 'owner');
+    await fill(owner, 'Name shown in the app', 'Olivia');
+    await tap(owner, 'Save Changes');
+    await see(owner, 'Saved. The username is now owner.');
+    await tap(owner, 'Change Password');
+    await fill(owner, 'Current password', 'owner-password-2');
+    await fill(owner, 'New password', 'owner-password-1');
+    await tap(owner, 'Set');
+    await see(owner, 'Password changed');
+  } catch (e) {
+    console.log(`FAILED: ${e.message.split('\n')[0]}`);
+    console.log(`screenshot: ${await shot(current, 'failure')}`);
+    console.log(`page: ${current.url()}`);
+    throw e;
+  } finally {
+    for (const page of [owner, alice]) await page.context().close();
+  }
+}
+
+// Messages from the owner cover the app until they are confirmed.
+async function messages(browser) {
+  const owner = await ui.phone(browser, 'owner');
+  const alice = await ui.phone(browser, 'alice');
+  const mei = await ui.phone(browser, 'mei', { timezoneId: 'Asia/Tokyo' });
+  let current = owner;
+  const write = async (text, choose) => {
+    await tap(owner, 'New message');
+    await fill(owner, 'Write a message', text);
+    await choose();
+    await shot(owner, 'message-new');
+    await tap(owner, 'Send');
+    await see(owner, 'Message sent');
+  };
+  const isCovered = async (page) => {
+    await page.waitForTimeout(700); // the message slides in
+    const free = await ui.onTop(page, page.getByRole('tab', { name: /^Home/, includeHidden: true }), 'the tabs', { timeout: 1000 }).catch(() => null);
+    if (free) throw new Error(`${page.name} can use the app under the message`);
+  };
+  await admin.from('messages').delete().not('id', 'is', null); // what the last run of this part may have left
+  try {
+    step('owner writes to everybody; it covers the app of Alice, who is using it');
+    current = alice;
+    await ui.signIn(alice, 'alice', 'alice-password-1');
+    await alice.waitForURL('**/member');
+    await tab(alice, 'Rooms');
+    current = owner;
+    await ui.signIn(owner, 'owner', 'owner-password-1');
+    await owner.waitForURL('**/owner');
+    await see(owner, 'Send a text that members have to confirm');
+    await tap(owner, 'Messages');
+    await see(owner, 'No Messages');
+    await shot(owner, 'messages-none');
+    await write('The studio is closed on Friday.\nPlease read this: https://example.com/friday', () => tap(owner, 'Choose All'));
+    await see(owner, '0 of 2 confirmed');
+    current = alice;
+    await see(alice, 'Message from Olivia', 30000);
+    await see(alice, 'The studio is closed on Friday.');
+    await see(alice, 'Confirm this message to go on.');
+    await see(alice, 'Open Link');
+    await isCovered(alice);
+    await shot(alice, 'message');
+
+    step('a second one waits behind the first; both can be confirmed without a connection');
+    current = owner;
+    await write('The new key is in the box.', () => check(owner, 'checkbox', 'Alice, @alice'));
+    current = alice;
+    await see(alice, '1 more message after this one', 30000);
+    await ui.goOffline(alice);
+    await ui.tapTwice(alice, 'I Have Read This'); // too often: the second tap was not for the next one
+    await alice.waitForTimeout(1000);
+    await see(alice, 'The new key is in the box.');
+    await isCovered(alice);
+    await tap(alice, 'I Have Read This');
+    await tab(alice, 'Home');
+    await alice.reload(); // the server has not heard of it, but this phone has
+    await see(alice, 'Still waiting for the server', 30000);
+    await isFree(alice);
+
+    step('the connection is back, and owner sees who has confirmed');
+    await ui.goOnline(alice);
+    await ui.leave(alice);
+    current = owner;
+    await see(owner, '1 of 2 confirmed', 30000);
+    await see(owner, '1 of 1 confirmed');
+    await shot(owner, 'messages');
+    await tap(owner, 'The studio is closed on Friday.', false);
+    await see(owner, 'Not Confirmed Yet (1)');
+    await see(owner, 'Confirmed (1)');
+    await shot(owner, 'message-confirmed');
+
+    step('Alice can read them again');
+    current = alice;
+    await tab(alice, 'Home');
+    await tap(alice, 'Message from Olivia', false);
+    await tap(alice, 'The new key is in the box.');
+    await see(alice, 'You confirmed it');
+    await shot(alice, 'message-again');
+
+    step('Mei opens the app later and finds it; owner deletes it, and it is gone');
+    current = mei;
+    await ui.signIn(mei, 'mei', 'mei-password-1');
+    await see(mei, 'Message from Olivia', 30000);
+    await isCovered(mei);
+    current = owner;
+    await tap(owner, 'Delete Message');
+    await see(owner, 'Delete This Message?');
+    await tapLast(owner, 'Delete');
+    await see(owner, 'Message deleted');
+    current = mei;
+    await ui.visibleText(mei, 'Message from Olivia').waitFor({ state: 'hidden', timeout: 70000 });
+    await isFree(mei);
+  } catch (e) {
+    console.log(`FAILED: ${e.message.split('\n')[0]}`);
+    console.log(`screenshot: ${await shot(current, 'failure')}`);
+    console.log(`page: ${current.url()}`);
+    throw e;
+  } finally {
+    for (const page of [owner, alice, mei]) await page.context().close();
+  }
+}
+
+const isFree = (page) => ui.onTop(page, page.getByRole('tab', { name: /^Home/ }), 'the tabs');
+
+// Members share places with the owner, who can ask for them.
+async function placesOfMembers(browser) {
+  const owner = await ui.phone(browser, 'owner');
+  const alice = await ui.phone(browser, 'alice');
+  let current = owner;
+  const ask = async (text) => {
+    await tap(owner, 'Ask for a Location');
+    await check(owner, 'checkbox', 'Alice, @alice');
+    await fill(owner, 'Message (optional)', text);
+    await shot(owner, 'location-ask');
+    await tap(owner, 'Ask');
+    await see(owner, 'They have been asked');
+  };
+  const place = async () => (await admin.from('member_locations').select('label, address, latitude, longitude').maybeSingle()).data;
+  // What the last run of this part may have left.
+  for (const table of ['member_locations', 'location_asks', 'saved_places']) await admin.from(table).delete().not('user_id', 'is', null);
+  try {
+    step('owner asks Alice where she is; she does not say');
+    await ui.signIn(owner, 'owner', 'owner-password-1');
+    await owner.waitForURL('**/owner');
+    await tab(owner, 'Location');
+    await tap(owner, 'Members');
+    await see(owner, 'Nobody Shares a Location');
+    await shot(owner, 'members-none');
+    await ask('Are you close?');
+    await see(owner, 'Asked just now');
+    current = alice;
+    await ui.signIn(alice, 'alice', 'alice-password-1');
+    await alice.waitForURL('**/member');
+    await tab(alice, 'Location');
+    await see(alice, 'Olivia asks where you are');
+    await see(alice, 'Are you close?');
+    await shot(alice, 'location-asked');
+    await tap(alice, 'Do Not Share');
+    await fill(alice, 'Reason (optional)', 'I am at the doctor.');
+    await tapLast(alice, 'Do Not Share');
+    await see(alice, 'The owner has been told.');
+    current = owner;
+    await ui.visibleText(owner, 'Asked just now').waitFor({ state: 'hidden', timeout: 30000 });
+    await tap(owner, /^Notifications/);
+    await see(owner, 'Alice does not share a location with you now. I am at the doctor.');
+    await ui.back(owner);
+
+    step('owner asks again; she chooses a place by moving the map');
+    await ask('And now?');
+    current = alice;
+    await see(alice, 'And now?', 30000);
+    await tap(alice, 'Share My Location');
+    await tap(alice, 'Choose on the Map or Search');
+    await see(alice, 'Choose This Place');
+    await tap(alice, 'Use Where I Am Now');
+    await see(alice, '12 Main St');
+    await ui.dragMap(alice, 100, 240);
+    await see(alice, 'Place on the map');
+    await see(alice, 'No address known');
+    await shot(alice, 'place-on-the-map');
+    await tap(alice, 'Choose This Place');
+    await fill(alice, 'Name, e.g. Home or Studio', 'The café');
+    await check(alice, 'switch', 'Save to My Places');
+    await shot(alice, 'send-location');
+    await tap(alice, 'Share this location');
+    await see(alice, 'Location shared');
+    await see(alice, 'The café');
+    await see(alice, 'Olivia can see this until');
+    await shot(alice, 'location-mine');
+    const { label, address, latitude, longitude } = await place();
+    // To the north-west of where she is: the map was pulled down and to the right.
+    if (label !== 'The café' || address || !(latitude > 40.7135) || !(longitude < -74.0065)) {
+      throw new Error(`the server has ${label} ${address} ${latitude} ${longitude}`);
+    }
+
+    step('owner sees it on the map');
+    current = owner;
+    await see(owner, 'Members (1)', 30000);
+    await tap(owner, 'The café', false);
+    await see(owner, 'Open in Maps');
+    await see(owner, 'Me'); // the owner's own place is on it, too
+    await shot(owner, 'member-place');
+    await ui.back(owner);
+    await shot(owner, 'members');
+
+    step('she shares a saved place instead, and stops');
+    current = alice;
+    await tapLast(alice, 'The café'); // below the one that she shares now
+    await tap(alice, 'Cancel');
+    await tap(alice, 'Share Another Place');
+    await tap(alice, 'Use Where I Am Now');
+    const name = await ui.field(alice, 'Name, e.g. Home or Studio');
+    await alice.waitForFunction((node) => node.value === 'Town Hall', await name.elementHandle());
+    await tap(alice, 'Share this location');
+    await see(alice, '12 Main St');
+    current = owner;
+    await see(owner, 'Town Hall', 30000);
+    current = alice;
+    await tap(alice, 'Stop Sharing');
+    await see(alice, 'Olivia will no longer see your location.');
+    await tapLast(alice, 'Stop');
+    await see(alice, 'Stopped sharing');
+    if (await place()) throw new Error('the server still has the place');
+    current = owner;
+    await see(owner, 'Nobody Shares a Location', 75000); // the page looks every minute
+
+    step('she types another address over the one from the map, which takes the old position away');
+    current = alice;
+    await tap(alice, 'Share My Location');
+    await tap(alice, 'Use Where I Am Now');
+    await see(alice, 'Choose Another Place');
+    await fill(alice, 'Address (optional)', '12 Main St, Springfield, United States, 3rd floor');
+    await see(alice, 'Choose Another Place'); // it is still the same house
+    await fill(alice, 'Name, e.g. Home or Studio', 'At my aunt');
+    await fill(alice, 'Address (optional)', '5 Oak Lane, Shelbyville');
+    await see(alice, 'Choose on the Map or Search');
+    await tap(alice, 'Share this location');
+    await see(alice, 'Location shared');
+    const typed = await place();
+    if (typed.address !== '5 Oak Lane, Shelbyville' || typed.latitude !== null) throw new Error(`the server has ${JSON.stringify(typed)}`);
+    current = owner;
+    await see(owner, '5 Oak Lane, Shelbyville', 30000); // there is no map to open, so all of it is here
+    await see(owner, 'Open in Maps');
+    await shot(owner, 'member-without-a-map');
+  } catch (e) {
+    console.log(`FAILED: ${e.message.split('\n')[0]}`);
+    console.log(`screenshot: ${await shot(current, 'failure')}`);
+    console.log(`page: ${current.url()}`);
+    throw e;
+  } finally {
+    for (const page of [owner, alice]) await page.context().close();
+  }
+}
+
+// Owner decides which accounts have the lock.
+async function lockPerAccount(browser) {
+  const owner = await ui.phone(browser, 'owner');
+  const alice = await ui.phone(browser, 'alice');
+  const lock = await ui.addScreenLock(alice);
+  let current = owner;
+  const isOn = async () => admin.from('profiles').update({ needs_lock: true }).eq('username', 'alice');
+  await isOn();
+  try {
+    step('owner turns the lock off for Alice; her phone does not ask any more');
+    current = alice;
+    await ui.signIn(alice, 'alice', 'alice-password-1');
+    await alice.waitForURL('**/member');
+    lock.answer = 'dismissed';
+    await alice.reload();
+    await see(alice, 'Pizzicato Is Locked', 30000);
+    current = owner;
+    await ui.signIn(owner, 'owner', 'owner-password-1');
+    await owner.waitForURL('**/owner');
+    await tab(owner, 'Accounts');
+    await tap(owner, 'Alice');
+    await check(owner, 'switch', 'Ask for Fingerprint, Face or PIN');
+    await see(owner, 'The app no longer asks.');
+    current = alice;
+    await ui.leave(alice);
+    await ui.visibleText(alice, 'Pizzicato Is Locked').waitFor({ state: 'hidden', timeout: 30000 });
+    lock.asked = 0;
+    await alice.reload();
+    await tap(alice, 'Settings');
+    await see(alice, 'Off');
+    await ui.leave(alice, 70);
+    await see(alice, 'Off');
+    if (lock.asked) throw new Error(`the app has asked ${lock.asked} times`);
+
+    step('owner turns it on again; she has to confirm at once');
+    current = owner;
+    await check(owner, 'switch', 'Ask for Fingerprint, Face or PIN');
+    await see(owner, 'The app asks from now on.');
+    current = alice;
+    await see(alice, 'Pizzicato Is Locked', 75000); // her phone looks for changes every minute
+    lock.answer = 'passed';
+    await tap(alice, 'Unlock');
+    await see(alice, 'At every start');
+  } catch (e) {
+    console.log(`FAILED: ${e.message.split('\n')[0]}`);
+    console.log(`screenshot: ${await shot(current, 'failure')}`);
+    console.log(`page: ${current.url()}`);
+    throw e;
+  } finally {
+    await isOn();
+    for (const page of [owner, alice]) await page.context().close();
+  }
+}
+
 // All parts on a fresh database, or one of them on what the last run left:
 //   npm run test:web -- 3
 (async () => {
-  const parts = [roomsAndDevices, locationRentalsFiles, declineAndSignOut, meetings, lockAndLanguage];
+  const parts = [
+    roomsAndDevices,
+    locationRentalsFiles,
+    declineAndSignOut,
+    meetings,
+    lockAndLanguage,
+    accounts,
+    messages,
+    placesOfMembers,
+    lockPerAccount,
+  ];
   const only = parts[Number(process.argv[2]) - 1];
   const { count } = await admin.from('profiles').select('id', { count: 'exact', head: true });
   if (!only || !count) await createOwner();
