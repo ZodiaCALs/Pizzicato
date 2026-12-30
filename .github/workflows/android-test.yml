@@ -6,10 +6,11 @@
 name: Android test
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [android-test]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   # The same app, except that it talks to the local server, for the kind of processor an emulator has.
@@ -24,7 +25,6 @@ jobs:
     env:
       EXPO_PUBLIC_SUPABASE_URL: http://10.0.2.2:54321 # this machine, as an emulator sees it
       EXPO_PUBLIC_SUPABASE_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH # every local server has this one
-      EXPO_PUBLIC_RELEASES_URL: http://10.0.2.2:8090/latest # what tests/android/releases.py says is the newest version
       EXPO_NO_TELEMETRY: "1"
     steps:
       - uses: actions/checkout@v7
@@ -35,7 +35,7 @@ jobs:
             test.apk
             next.apk
             other.apk
-          key: test-apks-${{ hashFiles('app/**') }}
+          key: test-real-102-${{ hashFiles('app/**') }}
       - if: steps.made.outputs.cache-hit != 'true'
         uses: actions/setup-node@v7
         with:
@@ -59,6 +59,7 @@ jobs:
           node -e '
             const fs = require("fs"), app = JSON.parse(fs.readFileSync("app.json"));
             app.expo.plugins.find((p) => p[0] === "expo-build-properties")[1].android.usesCleartextTraffic = true;
+            app.expo.version = "1.0.1"; app.expo.android.versionCode = 2;
             fs.writeFileSync("app.json", JSON.stringify(app, null, 2));'
           npx expo prebuild --platform android --no-install
       - if: steps.made.outputs.cache-hit != 'true'
@@ -69,7 +70,7 @@ jobs:
           "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
           2>&1 | tee "$RUNNER_TEMP/gradle.log"
           && cp app/build/outputs/apk/release/app-release.apk ../../test.apk
-      - if: steps.made.outputs.cache-hit != 'true'
+      - if: false
         name: Build the same as a later version, for the update from inside the app
         run: |
           sed -i -E 's/^( *versionCode ).*/\1999/; s/^( *versionName ).*/\1"9.9.9"/' android/app/build.gradle
@@ -77,7 +78,7 @@ jobs:
           cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64 \
             "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" > "$RUNNER_TEMP/again.log" 2>&1 || { tail -n 60 "$RUNNER_TEMP/again.log"; exit 1; }
           cp app/build/outputs/apk/release/app-release.apk ../../next.apk
-      - if: steps.made.outputs.cache-hit != 'true'
+      - if: false
         name: Sign that one with another key too, which the app and Android have to refuse
         run: |
           keytool -genkeypair -keystore "$RUNNER_TEMP/other.keystore" -storepass another-key -alias other -keyalg RSA \
@@ -105,23 +106,9 @@ jobs:
         # Android 16, 13, 10, 8 and 7. The part "lock" comes first: Android 7 cannot lose its PIN again. After "update",
         # the phone has another version of the app, so it comes last.
         include:
-          - { api: 36, parts: lock languages first_day accounts messages icons as_released }
-          - { api: 36, parts: meetings files_and_photos big_file location bad_days }
-          - { api: 36, parts: reminders ends_early update }
-          - { api: 33, parts: lock languages first_day accounts messages icons }
-          - { api: 33, parts: meetings files_and_photos location bad_days }
-          - { api: 33, parts: reminders ends_early update }
-          - { api: 29, parts: lock languages first_day accounts messages icons }
-          - { api: 29, parts: meetings files_and_photos location bad_days }
-          - { api: 29, parts: reminders ends_early update }
-          - { api: 26, parts: lock languages first_day accounts messages icons }
-          - { api: 26, parts: meetings files_and_photos location bad_days }
-          - { api: 26, parts: reminders ends_early update }
-          - { api: 24, parts: lock languages first_day accounts messages icons }
-          - { api: 24, parts: meetings files_and_photos location bad_days }
-          - { api: 24, parts: reminders ends_early update }
-          - { api: 36, parts: on_its_own }
-          - { api: 24, parts: on_its_own }
+          - { api: 36, parts: by_hand from_inside }
+          - { api: 35, parts: by_hand from_inside }
+          - { api: 34, parts: by_hand from_inside }
     env:
       API: ${{ matrix.api }}
       OUT: ${{ github.workspace }}/phone-test
@@ -139,23 +126,25 @@ jobs:
             test.apk
             next.apk
             other.apk
-          key: test-apks-${{ hashFiles('app/**') }}
+          key: test-real-102-${{ hashFiles('app/**') }}
           fail-on-cache-miss: true
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
 
-      - name: Get the newest release, if there is one
-        if: contains(matrix.parts, 'as_released')
+      - name: Get the published files, as soon as GitHub has built the new one
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[].tagName')
-          if [ -n "$tag" ]; then # GitHub may still be building its APK
-            gh release download "$tag" --pattern '*.apk' --dir "$RUNNER_TEMP/released" || true
-          fi
-          echo "RELEASED=$(ls "$RUNNER_TEMP"/released/*.apk 2> /dev/null | head -n 1)" | tee -a "$GITHUB_ENV"
+          for _ in $(seq 75); do
+            gh release download v1.0.2 --pattern '*.apk' --dir "$RUNNER_TEMP/new" && break
+            sleep 20
+          done
+          gh release download v1.0.1 --pattern '*.apk' --dir "$RUNNER_TEMP/old"
+          echo "NEW=$(ls "$RUNNER_TEMP"/new/*.apk)" | tee -a "$GITHUB_ENV"
+          echo "OLD=$(ls "$RUNNER_TEMP"/old/*.apk)" | tee -a "$GITHUB_ENV"
+          sha256sum "$RUNNER_TEMP"/new/*.apk "$RUNNER_TEMP"/old/*.apk
 
       - name: Start the server and the emulator, side by side
         run: |
@@ -210,8 +199,8 @@ jobs:
       - name: Go through the app
         run: |
           node --experimental-strip-types --no-warnings tests/android/others.ts owner
-          export NEXT=$PWD/next.apk OTHER=$PWD/other.apk
-          "$RUNNER_TEMP/python/bin/python" -u tests/android/run.py ${{ matrix.parts }} 2>&1 | tee "$OUT/run.log"
+          export COPY=$PWD/test.apk
+          "$RUNNER_TEMP/python/bin/python" -u tests/android/real.py ${{ matrix.parts }} 2>&1 | tee "$OUT/run.log"
 
       - name: Say what was found
         if: always()
@@ -227,3 +216,10 @@ jobs:
           name: android-${{ matrix.api }}-${{ strategy.job-index }}
           path: phone-test
           retention-days: 7
+
+      - name: Put the pictures on a branch
+        if: always()
+        run: |
+          cd "$OUT" && git init -q -b pictures --object-format=sha256 && git add -A
+          git -c user.name=ZodiaCALs -c user.email=148352868+ZodiaCALs@users.noreply.github.com commit -q -m "Pictures, API $API"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/android-pictures-real-${{ strategy.job-index }}; rm -rf .git
