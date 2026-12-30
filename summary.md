@@ -1,0 +1,4 @@
+- Android 11 (API 30), 720 x 1560 pixels
+- **messages: passed** after 126 s
+- Open in Maps leads to com.google.android.apps.maps/com.google.android.maps.MapsActivity
+- **location: passed** after 155 s
