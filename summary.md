@@ -1,0 +1,20 @@
+- Android 8.0.0 (API 26), 720 x 1560 pixels
+- **lock: passed** after 352 s
+- Notification: "入室申請が承認されました" / "Studio Kが解錠される時間：12月31日(木) 21:28～23:28。Come in by the side door."
+- **languages: passed** after 113 s
+- First start: 1261 ms until Android showed the first picture
+- Notification: "Room request approved" / "Studio A is unlocked Wed 30 Dec, 20:04–22:04. The key is in the box by the door.", color 0xff8a6a1f
+- **first_day: passed** after 129 s
+- **accounts: passed** after 79 s
+- **FAILED: she opens the app without a connection: the message covers all of it** (picture 47-FAILED): Missing: "Message from Olivia" is not there. On the screen:  | Message from The Boss | Wed 30 Dec, 19:34 | The studio is closed on Friday. | Confirm this message to go on. | I Have Read This | 
+- **FAILED: she confirms it: the app is free, now and at the next start** (picture 48-FAILED): Missing: "I Have Read This" is not there (com.google.android.apps.nexuslauncher/.NexusLauncherActivity is in front). On the screen: 
+- **FAILED: the connection is back, and the server hears of it** (picture 49-FAILED): AssertionError: the server knows
+- On the screen: December 30 | WEDNESDAY, 2026 | Maps | Search | Apps list | Phone | Messages | Gmail | Chrome
+- **FAILED: two more come while she is using the app** (picture 50-FAILED): Missing: the tab Rooms is not there (com.google.android.apps.nexuslauncher/.NexusLauncherActivity is in front). On the screen: 
+- **FAILED: she taps the notification of the next one, which goes away with it** (picture 51-FAILED): Missing: "Come at three." is not there. On the screen:  | Message from The Boss | Wed 30 Dec, 19:34 | The studio is closed on Friday. | 1 more message after this one | I Have Read This | 
+- **FAILED: the owner takes one back before she has confirmed it** (picture 52-FAILED): Missing: "This was meant for somebody else." is not there (com.google.android.apps.nexuslauncher/.NexusLauncherActivity is in front). On the screen: 
+- **messages: 6 failed** after 472 s
+- The app is now on the home screen
+- After the change: the app is still running, cards among the recent apps: 1
+- The icon that was on the home screen is gone
+- **icons: passed** after 135 s
