@@ -1,8 +1,8 @@
 # Pizzicato project plan
 
-**Where things stand:** version 1.0.1 is released, and the server is up to date. It adds messages from you
-that have to be confirmed, locations in both directions with a map, everything about accounts in the app,
-a lock that you can turn off for each account, and smoother movements. GitHub builds the APK (**Actions >
+**Where things stand:** version 1.0.2 is ready. It adds meeting times that both sides have to agree on,
+reminders and the phone's calendar, ending visits and rentals early or asking for more time, a list of all
+downloads, hidden files, nicknames, and updates from inside the app. GitHub builds the APK (**Actions >
 Android APK**). What remains (section 13):
 
 - more testing on real phones (phase 4)
@@ -22,7 +22,12 @@ What you decided:
   ways: you share yours with members, and they share theirs with you.
 - No separate file host.
 - The look follows iOS and iPhone apps.
-- Members can book a time to meet you, also from another time zone.
+- Members can book a time to meet you, also from another time zone. If it does not suit one of you, that
+  one suggests another, until both agree. Phones remind before a meeting.
+- Members can end a visit or a rental early, or ask for more time.
+- You see who downloads what, when and on which phone, and can hide files from all but chosen people.
+- Everybody can have a nickname.
+- New versions are installed from the app's settings, by hand or with an automatic check.
 - The phone's own fingerprint, face or screen lock check at every start of the app. You decide for which
   accounts.
 - Messages from you, which members have to confirm before they can go on.
@@ -47,18 +52,21 @@ approval only sends a notification.
 
 ```
 Android phones (you and members)
-  Pizzicato app: screens, phone notifications, background check every ~15 min
+  Pizzicato app: screens, phone notifications, reminders, background check every ~15 min
         │  HTTPS: sign-in, data, live updates
         ▼
 Supabase Free plan
   ├─ Sign-in ......... usernames, passwords, sessions
-  ├─ Database ........ 24 tables, a security rule on each, 85 server functions
+  ├─ Database ........ 25 tables, a security rule on each, 106 server functions
   ├─ Live updates .... sends new notifications, request changes and confirmations to open apps
   ├─ Scheduled jobs .. reminders, and deleting shared places whose time is over, every 15 minutes
   └─ admin-accounts .. server function: create and delete accounts, usernames, passwords
 
 OpenFreeMap and Photon (public, free)
   the map and its search; they never learn who asks
+
+GitHub (public, free)
+  new versions of the app
 ```
 
 ## 4. Design
@@ -101,6 +109,8 @@ system keyboard.
   account, or delete it.
 - **Your own name, username and password** are changed in the app too. A new password needs the current
   one.
+- **Nicknames:** everybody can choose one, and you can change them all. It takes the place of the name in
+  requests, notifications and messages. You still see both. Nobody can take somebody else's name.
 - **One phone per account:** the newest sign-in wins. The server ends every other session, so the
   old phone loses access at once. It shows "signed in on another phone" at its next check: every
   minute while open, or when reopened.
@@ -124,7 +134,11 @@ system keyboard.
 - **The member is told:** the unlock time and your message, or your reason.
 - **Reminder:** the member gets one in the hour before the visit.
 - **Cancelling:** members can withdraw a pending request, or cancel an approved visit until it
-  ends.
+  begins.
+- **Ending early:** while the visit goes on, the member can complete it, with a note. The room is free at
+  once. You can end it as well.
+- **More time:** the member asks for a later end. You approve it, also with less time, or decline it. You
+  are warned if somebody else has the room then.
 
 **Meetings**
 
@@ -134,11 +148,18 @@ system keyboard.
   for or booked is no longer offered.
 - **Member fills in:** the time, in person, by phone or by video, a place, number or link if they have
   one, and the topic. A member can have up to 5 meetings waiting for an answer.
-- **You decide:** approve, optionally at another time or with another length, or decline with a
-  reason. If it overlaps another approved meeting, you're warned and asked to confirm.
-- **Afterwards:** you can move an approved meeting, or cancel it with a reason. Members can cancel it
-  too, until it ends.
-- **Reminder:** both of you get one in the hour before it starts.
+- **You decide:** approve, suggest another time or length, or decline with a reason. If it overlaps
+  another approved meeting, you're warned and asked to confirm.
+- **Agreeing on a time:** the member confirms your suggestion, or suggests another free time, back and
+  forth. The meeting is booked once one of you confirms what the other has suggested. A suggested time is
+  not offered to anybody else, and can be withdrawn. If the member does not answer before your time has
+  passed, the request waits for you again.
+- **Afterwards:** both of you can suggest another time for a booked meeting. It stays where it is until the
+  other one confirms. You can cancel it with a reason, and members can cancel it too, until it ends.
+- **Reminders:** each phone plans them itself: at the start, 5, 10, 15 or 30 minutes, 1 or 2 hours or 1
+  day before, as many as you like, usually and for each meeting. They come on the minute, also while the
+  app is closed and without a connection.
+- **Calendar:** a booked meeting can be put into the phone's calendar with two taps.
 
 **Meetings across time zones**
 
@@ -160,9 +181,14 @@ system keyboard.
   - create folders and upload files of up to 25 MB each
   - share a file or a whole folder with chosen people: with no end, for 1 day, 1 week or 30 days,
     or until a date
-  - stop a share at any time, and see who opened what
+  - stop a share at any time
+  - hide a file or a folder in a shared folder: only people with whom it is shared itself see it. A new
+    file can be hidden from the start
+  - see every download: who, which file, when, on which phone, since when that person has been signed in on
+    it, and whether it was finished
   - watch a meter of the 500 MB storage
-- **Members:** see only what's shared with them, and open it in their phone's apps.
+- **Members:** see only what's shared with them, and open it in their phone's apps. They are told that you
+  see their downloads.
 - **Storage:** files are kept in the database in 512 KB parts. A file counts as uploaded only once
   every part has arrived.
 
@@ -200,6 +226,8 @@ system keyboard.
   - must tick "I agree to the rules"
 - **You decide:** approve (with a warning if not enough are free) or decline. Then you mark the
   item picked up, and returned with an optional note on its condition.
+- **Ending early and more time:** as for rooms. If a member says that an item is back and it is not, you
+  say so, and the rental goes on.
 - **Reminders:** the member is told when the return is due within a day. Both of you are told
   when it's overdue.
 
@@ -210,21 +238,22 @@ system keyboard.
 - While the app is open, updates arrive instantly and also show as phone notifications.
 - While it's closed, the app checks about every 15 minutes. Android decides the exact timing: two
   checks can be half an hour apart, and further when the phone saves battery.
+- Reminders before a meeting do not wait for that check. The phone has them planned like an alarm clock.
 - Tapping a notification opens what it is about. Newer versions of Android bundle several of them, and
   tapping the bundle opens the app.
 - Notifications are in the language of the app that shows them, with the times on that phone's clock.
   If your meeting hours are on another clock, the text says which one it is.
 
-## 8. Screens (39)
+## 8. Screens (43)
 
 | Who | Screens |
 |---|---|
 | You, tabs | Requests (To decide / Approved / All), Rooms, Items, Files, Location (My Location / Members), Accounts |
-| You, more | Meetings and Messages, opened from Requests because the tab bar is full |
+| You, more | Meetings and Messages, opened from Requests because the tab bar is full; Downloads, opened from Files |
 | You, forms | Room, Meeting hours, Item, Share a file or folder, Your location, Share your location, Ask for a location, New message, New account, Account, New password |
 | Members, tabs | Home (shortcuts and my requests), Rooms, Meetings, Rent, Files, Location. Tabs for functions they don't have are hidden. |
-| Members, forms | Request a room, Book a meeting, Share my location. They apply for an item on the item's own screen. |
-| Everyone | Sign in, Request details, Item, Folder, Choose a place on the map, Places on the map, Messages, Message, Notifications, Settings, App icon, Language |
+| Members, forms | Request a room, Book a meeting, Another time for a meeting, Share my location. They apply for an item on the item's own screen. |
+| Everyone | Sign in, Request details, Item, Folder, Choose a place on the map, Places on the map, Messages, Message, Notifications, Settings, App icon, Language, Meeting reminders, Software update |
 
 On top of them come the lock and, for members, a message that has to be confirmed.
 
@@ -233,13 +262,13 @@ On top of them come the lock and, for members, a message that has to be confirme
 | Area | Tables |
 |---|---|
 | Accounts | profiles, device_sessions |
-| Requests | requests (shared fields), plus room_requests, meeting_requests, location_requests, rental_requests |
+| Requests | requests (shared fields), plus room_requests, meeting_requests, location_requests, rental_requests, and request_changes (suggested times, and wishes for more time) |
 | Rooms | rooms |
 | Meetings | meeting_settings (your hours, days off and rules) |
 | Locations | owner_location, member_locations, location_asks, saved_places |
 | Messages | messages, message_recipients |
 | Rentals | items, item_photos |
-| Files | folders, files, file_chunks, file_grants, file_views |
+| Files | folders, files, file_chunks, file_grants, file_views (the downloads) |
 | System | notifications, audit_log |
 
 ## 10. Security
@@ -260,6 +289,9 @@ On top of them come the lock and, for members, a message that has to be confirme
   is typed into the search, but not who asks.
 - The lock keeps others out of the app on a phone that is not locked itself. Android checks the
   fingerprint or face and only gives the app its answer.
+- A new version comes from this project's releases on GitHub. The app checks that it is Pizzicato and
+  complete, and Android only installs it if it is signed with the same key. So whoever can publish releases
+  here, or has the key, decides what runs on the phones: protect your GitHub account with a second factor.
 - Decisions and sensitive actions are recorded in an audit log.
 
 ## 11. Speed and lost connections
@@ -307,7 +339,7 @@ other numbers; that test is part of phase 4.
 
 - [x] Database, security rules, server functions and reminders
 - [x] Server function for managing accounts
-- [x] Android app: 39 screens, notifications, background checks
+- [x] Android app: 43 screens, notifications, reminders, background checks
 - [x] iOS-style design kit, every screen redesigned, light and dark
 - [x] Black and gold piggy icons: the Note as the app's icon, and 12 to choose from in Settings
 - [x] Tuned for Android phones, and made to cope with lost connections (section 11)
@@ -316,9 +348,14 @@ other numbers; that test is part of phase 4.
 - [x] Messages from you that have to be confirmed
 - [x] Locations in both directions, with a map and a search
 - [x] Everything about accounts in the app, also your own name, username and password
+- [x] Meeting times that both sides agree on, reminders, and the phone's calendar
+- [x] Ending visits and rentals early, and asking for more time
+- [x] Downloads that you can follow, and hidden files
+- [x] Nicknames
+- [x] Updates from inside the app
 - [x] The movements of an iPhone, for pages, forms, tabs, buttons and lists
 - [x] Six languages, for the app, its notifications and the server's answers
-- [x] 66 server tests, 182 app tests, type and lint checks, all passing
+- [x] 86 server tests, 211 app tests, type and lint checks, all passing
 - [x] Browser run-through of every flow with two "phones", including lost connections and a paused
   server, in light and dark mode, all passing
 - [x] Setup guide (`README.md`) and the GitHub workflow that builds the APK
@@ -351,6 +388,8 @@ The times are rough estimates.
 - [x] Publish version 1.0.0 on the Releases page. GitHub builds the APK and adds it there. It needs no
   signing key yet. If the build fails, the run's page says why.
 - [x] Update the server (section 14), then publish version 1.0.1 in the same way.
+- [ ] The same for version 1.0.2. Everybody installs this one by hand once more; later ones come from
+  Settings > Software Update.
 
 **Phase 4: test on your phone (1 to 2 hours)**
 
@@ -360,6 +399,8 @@ The times are rough estimates.
   - how quickly it opens, how smoothly it scrolls, and how the time wheels feel under a finger
   - whether your phone asks for your finger or your face when the app starts
   - how late notifications come while the app is closed: some phone makers save battery strictly
+  - whether a reminder before a meeting comes on time after the phone has been lying around for hours
+  - whether GitHub answers where you are, and how quickly the phone loads a new version from it
   - what your phone's home screen does after you change the app icon
   - GPS, indoors and outdoors
   - how quickly the map loads where you are, and whether the search knows your places
@@ -380,8 +421,9 @@ The times are rough estimates.
 - Check the storage meter now and then, and delete old files to stay under 500 MB.
 - **Backups:** don't rely on the Free plan for these. A one-command backup script would be worth
   adding before the pilot.
-- **Updates:** update the server first (README, "Update to a new version"). Then raise the version in
-  `app/app.json`, run the workflow, and send the new APK. Always sign it with the same key.
+- **Updates:** update the server first (README, "Update to a new version"). Then raise the version and the
+  `versionCode` in `app/app.json`, and publish a release with the new version as its tag. Phones find it
+  within half a day. Always sign it with the same key.
 - If nobody uses the app for about a week, Supabase pauses the project. Restore it from the
   dashboard; phones stay signed in.
 - **Forgotten passwords:** you reset members' passwords in the app; the README has the SQL to
@@ -398,6 +440,8 @@ The times are rough estimates.
 | The project pauses after a week unused | Restore it in the dashboard |
 | Notifications and messages arrive late while the app is closed | They're instant while it is open; a connection that stays open could be added later |
 | The map or the search is slow, or stops being free | Both are used through one small file each (`app/src/map/style.ts`, `app/src/lib/place-search.ts`), so another service can take their place. A place can always be typed by hand |
+| GitHub is slow or blocked where somebody is | The download goes on where it stopped. The APK can also be sent to the phone as a file |
+| Certified Android phones only take apps from developers whom Google knows, also from outside its store: since 30 September 2026 in Brazil, Indonesia, Singapore and Thailand, and in 2027 everywhere | Register with Google before that ([developer.android.com/developer-verification](https://developer.android.com/developer-verification)); there is an account for apps that only a small group gets. Until then, people there need Android's advanced way of installing. Phones without Google's services are not affected |
 | The iOS look feels unfamiliar to Android users | The Android back gesture still works everywhere; adjust after the pilot |
 
 ## 16. Possible later additions (not built)
@@ -406,11 +450,9 @@ The times are rough estimates.
   (needs a permanent notification and some battery), or with Firebase Cloud Messaging (free, but it only
   reaches phones with Google's services)
 - A map service from China, such as Amap or Tianditu, which knows more places there (needs a free key)
-- A "new version available" notice in the app
 - A calendar view of room bookings
 - Opening a smart lock automatically during the approved time
 - Exporting history to a spreadsheet
-- Adding an approved meeting to the phone's calendar
 - Another function; the per-person switches make that straightforward
 - Another language: one more file in `app/src/text`
 

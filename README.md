@@ -9,28 +9,33 @@ The owner gives out accounts. People with an account (members) can:
 1. **Ask to enter a room.** They pick the room, the start and end time, the purpose, how many
    visitors come (and who), and any items moved in or out. The owner approves it, can change the
    unlock time, and adds a message, or declines it with a reason. The member is told the result
-   and when the room is unlocked.
+   and when the room is unlocked. They can complete the visit early, or ask for more time.
 2. **See files the owner shares with them.** The owner chooses who sees each file or folder, and
-   for how long.
+   for how long, can hide single files from everybody but chosen people, and sees who has downloaded
+   what, when and on which phone.
 3. **Share where they are, both ways.** The owner chooses a place on a map or by searching, and
    decides who sees it and for how long. Members ask to see it, and share places of their own with
    the owner in the same way. Nobody is ever tracked.
 4. **Borrow items.** Members browse a list of items, apply for one with dates and a purpose, and
-   agree to its rules. The owner approves or declines, then marks it picked up and returned.
+   agree to its rules. The owner approves or declines, then marks it picked up and returned. Members
+   can say themselves that it is back, or ask to keep it for longer.
 5. **Book a meeting with the owner.** Members see when the owner has time, pick a free time and say
-   whether to meet in person, by phone or by video. The owner approves it, chooses another time, or
-   declines it with a reason. People in different time zones each see their own time, with the other
-   person's next to it.
+   whether to meet in person, by phone or by video. If a time does not suit one of the two, that one
+   suggests another, back and forth, and the meeting is booked once both agree. Their phones remind
+   them before it starts, and it can go into the phone's calendar. People in different time zones each
+   see their own time, with the other person's next to it.
 6. **Get messages from the owner.** A message comes as a notification, and then covers the whole app
    until the member has confirmed it. The owner sees who has.
 
 The owner manages all accounts in the app: names, usernames, passwords and what each person can use.
+Everybody can choose a nickname, which the others then see.
 
 Each account can be signed in on **one phone at a time**. Signing in on a new phone signs the old
 one out. At every start, the app asks for the phone's **fingerprint, face or screen lock**, unless the
 owner has turned that off for the account.
 
 It speaks **English, Spanish, Japanese, Chinese, Korean and Russian**, and follows the phone's language.
+New versions are installed **from the app's own settings**.
 
 ## How it looks
 
@@ -114,8 +119,9 @@ select cron.schedule('pizzicato-old-places', '*/15 * * * *', 'delete from public
 ```
 
 The reminders tell members in the hour before an approved visit starts and when a borrowed item
-is due back soon. In the hour before a meeting, and when an item is overdue, they tell both the
-member and you. The second line deletes the places that members have shared, once their time is over.
+is due back soon. When an item is overdue, they tell both the member and you. Before a meeting, each
+phone reminds its person itself. The second line deletes the places that members have shared, once
+their time is over.
 
 ### 4. Create your owner account
 
@@ -165,9 +171,10 @@ variables > Actions > Variables**), or the ones in `app/.env.example` on your ow
    under the run's **Artifacts**.
 
 To give a version a page and a lasting download link, make a release instead: **Releases > Draft a
-new release**, type a new tag with the version from `app/app.json`, such as `v1.0.1`, and publish
+new release**, type a new tag with the version from `app/app.json`, such as `v1.0.2`, and publish
 it. GitHub builds the APK and adds it to the release about 15 minutes later, as
-`pizzicato-1.0.1.apk`.
+`pizzicato-1.0.2.apk`. If the tag and the version differ, it stops and says so. Phones that have the
+app already find the new version there (see [Update to a new version](#update-to-a-new-version)).
 
 Your own signing key (next section) can wait until you give the app to other people. Android
 refuses an APK with no signature at all, so without your key the build uses the test signature
@@ -237,8 +244,8 @@ developer; choose to install anyway.
 
 ## Update to a new version
 
-There is no app store, so you send new APKs yourself. Update the server first: a new app may need
-something that the old server does not have, and then says that the server is older than the app.
+Update the server first: a new app may need something that the old server does not have, and then says
+that the server is older than the app.
 
 From the repository folder, get the newest code and put it on the server. Both `supabase` commands
 do nothing if the server is up to date already:
@@ -259,8 +266,25 @@ npx supabase db push
 npx supabase functions deploy admin-accounts --no-verify-jwt
 ```
 
-Then build the APK again (step 6) and install it over the old one, first on your phone, then on the
-others. The app keeps its data and stays signed in.
+Then make a release on GitHub (step 6, option A), with what is new in its text. After changes of your
+own, first make `version` and `versionCode` in `app/app.json` higher. From version 1.0.2 on,
+phones find it by themselves: a mark on the settings button and one notification say that there is a new
+version, and **Settings > Software Update** shows what is new, downloads it and hands it to Android,
+which asks before it installs it. The first time, Android also wants to know whether Pizzicato may
+install apps. A download that stops goes on later where it was. The app keeps its data and stays signed
+in.
+
+Everybody decides for their own phone whether the app looks for new versions by itself (**Check
+Automatically**, twice a day), or only after a tap on **Check Now**. Under **Accounts** you see which
+version each person uses.
+
+Phones with an older version, or without a connection to GitHub, get the new APK as described in step 7.
+It is installed over the old one. Version 1.0.1 goes on working with the new server, but it cannot answer when
+somebody suggests another meeting time or asks for more time. An APK that is signed with another key cannot replace the old one: the
+app then says that it has to be uninstalled first.
+
+A copy of this project looks for its own releases once `RELEASES_URL` and `RELEASES_PAGE` in
+`app/src/lib/config.ts` name it. They have to be public: phones ask without an account.
 
 ## Using Pizzicato
 
@@ -272,7 +296,7 @@ others. The app keeps its data and stays signed in.
    app shows the username and password once, ready to copy and send.
 3. **Rooms** and **Items**: the **+** button at the top adds a room, or an item with an optional
    photo, quantity and rules. In **Files**, **+** adds folders and uploads files, and the **•••**
-   button next to a file or folder shares it.
+   button next to a file or folder shares it (see [Files](#files)).
 4. **Location > Set Location**: choose a place on the map, search for it, or use where you are at
    that moment. Members only see it after you approve their request, or after you share it with them
    yourself (**Share**), and only for the time you choose. **Stop**, next to each person under **Who
@@ -285,12 +309,28 @@ New requests appear under **Requests > To decide**. Open one to approve it, with
 decline it, with a reason. Pizzicato warns you if a room is already booked for that time, if you
 already have a meeting then, or if not enough items are free, and asks before approving anyway.
 
-### Meetings and time zones
+### Meetings
 
 Members see your free times for the next 60 days. A time that someone has asked for, or that is
-booked, is no longer offered, without saying who has it. When you answer, you can change the time or
-the length before you approve. You can still move an approved meeting (**Change Time**) or call it off
-(**Cancel Meeting**), and the member is told.
+booked, is no longer offered, without saying who has it.
+
+A meeting is booked once both of you agree on its time:
+
+- You approve the time that the member has asked for, or suggest another one (**Other Time**).
+- The member confirms it (**Confirm This Time**), or suggests another one of your free times. That can
+  go back and forth. Whoever has suggested something can also withdraw it.
+- A booked meeting is moved in the same way (**Change Time**). It stays where it is until the other one
+  has confirmed the new time.
+- Both of you can call it off (**Cancel Meeting**).
+
+**Remind Me**, on the page of a meeting, says when your phone reminds you: at the start, or 5, 10, 15 or
+30 minutes, 1 or 2 hours or 1 day before. Several can be on. **Settings > Meeting Reminders** has what
+is usual for you. The phone plans the reminders itself, so they come on the minute, also while the app is
+closed and without a connection. In the last three hours before one, Android may show an alarm clock at
+the top of the screen. **Add to Calendar** opens the phone's calendar with everything filled in. A
+meeting that is moved later has to be moved there as well.
+
+### Time zones
 
 Nobody has to work out the time difference:
 
@@ -303,6 +343,31 @@ Nobody has to work out the time difference:
   were at home. The Meetings page tells you so, and **Change Hours** can move them to where you are.
 - When a phone changes its time zone while the app is open, the app starts again by itself, so that no
   time on the screen is out of date.
+
+### Ending early, and more time
+
+While a visit goes on, or while a member has an item, the page of the request has two buttons:
+
+- **Complete Visit** or **Complete Rental** ends it before its time. The room or the item is free for
+  others at once, and you get a notification. If an item is not back although a member says so, tap **It
+  Is Not Back Yet** on the page of the request, and the rental goes on.
+- **Ask for More Time** asks you for a later end. You approve it, also with less time, or decline it. You
+  are warned if somebody else has the room or the item then.
+
+You can end a visit yourself as well (**End Visit Now**).
+
+### Files
+
+Share a file or a folder with the people who should see it, for as long as you like. A folder shares
+everything in it, also what you add later. For something in a shared folder that not everybody should
+see, tap the **•••** button next to it and **Hide**. Then only people with whom you share the file or
+folder itself can see it, and the page that opens lets you choose them. **Upload a file for chosen
+people only** hides a new file from the start.
+
+**Files > Downloads** lists what members have downloaded: who, which file, when, on which phone, since
+when they have been signed in on that phone, and whether the download was finished. You can also look at
+one person, or at one file (on its sharing page). Opening a file again that is still on the phone is not
+a new download. Members are told on their Files page that you see this.
 
 ### Places
 
@@ -344,6 +409,10 @@ turn the lock off (see [below](#fingerprint-face-or-pin)), to disable the accoun
 Your own account is at the top of that page, and under **Settings > Your Account**. You can change your
 name, your username and your password there. Members cannot change theirs, so if they forget a password,
 set a new one for them.
+
+Everybody can choose a nickname under **Settings > Nickname**. Requests, notifications and messages then
+show it instead of the name. You still see the name behind it under **Accounts**, and can change or
+remove a nickname there. Nobody can take a name that somebody else has.
 
 If you forget the owner password yourself, set a new one in the Supabase SQL Editor (put in your own
 username and password):
@@ -405,8 +474,10 @@ opens, and in Android's own settings, you always see the Note.
 While the app is open, news shows at once. While it is closed, the app looks for news about every 15
 minutes. Android decides the exact timing: two checks can be half an hour apart, and further when
 the phone saves battery, for example while it lies unused for hours. Some phone makers stop apps in
-the background altogether. If news never comes on such a phone while the app is closed, open
-Pizzicato's page in the phone's app settings and set its battery use to **Unrestricted**.
+the background altogether. If news never comes on such a phone while the app is closed, or reminders
+before a meeting do not come, open Pizzicato's page in the phone's app settings and set its battery use to
+**Unrestricted**. Phones of OnePlus, OPPO, Xiaomi and some others also have a switch for apps that start by
+themselves, **Auto launch** or **Autostart**: turn it on for Pizzicato.
 
 So a message or a question from the owner can take a quarter of an hour, and sometimes longer, to reach a
 phone on which the app is closed.
@@ -425,8 +496,9 @@ notification is also listed under the bell button at the top of each tab.
 - **Inactivity**: Supabase pauses free projects that go unused for about a week. If that happens,
   open the project in the dashboard and restore it; nothing is lost. Until then the app says that
   the server is not answering, and phones stay signed in.
-- **Updates**: there is no app store, so you
-  [update the server and send new APKs yourself](#update-to-a-new-version).
+- **Updates**: there is no app store. You
+  [update the server and publish new versions yourself](#update-to-a-new-version), and phones get them
+  from GitHub.
 
 Check [supabase.com/pricing](https://supabase.com/pricing) for the current Free plan limits.
 
@@ -435,12 +507,12 @@ Check [supabase.com/pricing](https://supabase.com/pricing) for the current Free 
 | Folder | What is in it |
 | --- | --- |
 | `app/src/app` | The screens (Expo Router: every file is a screen; `_layout.tsx` files hold the navigation) |
-| `app/src/lib` | Sign-in and the one-phone rule (`session.tsx`), server calls (`api.ts`), what is kept on the phone (`last-visit.ts`, `photo-cache.ts`), the lock (`lock.ts`, `phone-check.ts`), time zones and languages (`zones.ts`, `language.ts`, `phone-watch.ts`), files, notifications |
+| `app/src/lib` | Sign-in and the one-phone rule (`session.tsx`), server calls (`api.ts`), what is kept on the phone (`last-visit.ts`, `photo-cache.ts`), the lock (`lock.ts`, `phone-check.ts`), time zones and languages (`zones.ts`, `language.ts`, `phone-watch.ts`), files, notifications, reminders (`reminders.ts`), new versions of the app (`update.ts`) |
 | `app/src/text` | Every text of the app, one file for each language |
 | `app/src/ui` | The iOS-style design kit: colors and type, lists, buttons, switches, date and time pickers, alerts, sheets, the tab bar, and how things move (`motion.tsx`) |
 | `app/src/map` | The map: its look (`style.ts`), and views for the phone and for a browser |
 | `app/src/components` | Shared pieces of the screens |
-| `app/modules` | The app's own Android code: `app-icon` changes the icon on the home screen (the images are there too), `background-check` has Android start the app every 15 minutes or so to look for news while it is closed, `dark-mode` keeps the colors right after a change of Android's text size, `language` keeps the language chosen for the app, `map-picture` draws the small maps, `open-file` opens a shared file in another app even when Android has lost track of which apps there are, `phone-check` has Android ask for the fingerprint, the face or the screen lock, `place-lookup` asks the phone for places and addresses, `splash-end` keeps the app in its place after a slow start, `time-zone` says where the phone is without slowing the start down |
+| `app/modules` | The app's own Android code: `app-icon` changes the icon on the home screen (the images are there too), `app-update` looks into a downloaded version of the app and opens Android's installer, `background-check` has Android start the app every 15 minutes or so to look for news while it is closed, `calendar` opens the phone's calendar with a meeting filled in, `dark-mode` keeps the colors right after a change of Android's text size, `language` keeps the language chosen for the app, `map-picture` draws the small maps, `open-file` opens a shared file in another app even when Android has lost track of which apps there are, `phone-check` has Android ask for the fingerprint, the face or the screen lock, `place-lookup` asks the phone for places and addresses, `splash-end` keeps the app in its place after a slow start, `time-zone` says where the phone is without slowing the start down |
 | `app/plugins` | Changes to the Android project that Expo makes, such as how pages slide in (`withTransitions.js`) |
 | `design/icons` | The paintings of the icons, as Python scripts. `python3 design/icons/make.py` makes every image again; it needs numpy and Pillow |
 | `supabase/migrations` | The whole database: tables, security rules and functions |
@@ -479,8 +551,9 @@ repository folder runs the browser test. It needs [Playwright](https://playwrigh
 Chromium installed.
 
 What a browser cannot show is tested on Android 7, 8, 10, 13 and 16: the phone's own question for a
-fingerprint or PIN, its file and photo pickers, GPS, the map, notifications while the app is closed, a phone
-that moves to another time zone or gets another language, the icon on the home screen, and more. On
+fingerprint or PIN, its file and photo pickers, GPS, the map, notifications and reminders while the app is
+closed, a phone that moves to another time zone or gets another language, the icon on the home screen, an
+update from inside the app, and more. On
 GitHub, open **Actions > Android test > Run workflow**. Most of it takes about half an hour, and its
 pictures are under the run's **Artifacts**. Two of the phones only wait for the background check that
 Android starts by itself, which can take an hour.
@@ -491,16 +564,23 @@ Android starts by itself, which can take an hour.
   only their own requests, the files shared with them, the messages to them, the owner's name and free
   times for meetings, and the owner's location while they are allowed to. Nobody but the owner sees the
   place that a member shares, and it is deleted when its time is over.
-- Each phone tells the server its time zone. The owner sees it on the person's page. Members see only
-  the time zone of the owner's meeting hours, so they cannot tell from it that the owner travels.
+- Each phone tells the server its time zone and the version of the app. The owner sees both on the
+  person's page. Members see only the time zone of the owner's meeting hours, so they cannot tell from it
+  that the owner travels.
+- The owner sees each download of a shared file, with the phone and the time. Only the owner can read that
+  list.
+- For a new version, the app asks GitHub which release is the newest one. GitHub learns the phone's
+  internet address from that, as from every visit to a website, but nothing about the account. Before
+  Android gets the new version, the app checks that it is Pizzicato and that every byte is as GitHub says.
+  Android itself only takes it if it is signed with the same key.
 - Members change data only through server-side functions that check every input. The owner edits
   rooms, items and folders directly, under the same security rules.
 - The map and the search are public servers. They learn which part of the world a phone looks at and what
   is typed into the search, but not who asks. Nothing about accounts goes there. The phone's own address
   lookup is asked too; it belongs to the maker of the phone's system.
 - Decisions and sensitive actions are written to an audit log (the `audit_log` table): approvals,
-  moved and cancelled meetings, sharing, messages, each time someone views your location, sign-ins and
-  account changes.
+  suggested, moved and cancelled meetings, sharing and hiding, messages, each time someone views your
+  location, sign-ins, nicknames and other account changes.
 - A signed-out or replaced phone keeps no access, even while its old sign-in token has not
   expired.
 - The lock at every start is for a phone that lies around unlocked or is lent to someone. It comes on top
