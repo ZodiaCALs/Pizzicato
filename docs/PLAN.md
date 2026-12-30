@@ -1,6 +1,6 @@
 # Pizzicato project plan
 
-**Where things stand:** version 1.0.2 is ready. It adds meeting times that both sides have to agree on,
+**Where things stand:** version 1.0.2 is released. It adds meeting times that both sides have to agree on,
 reminders and the phone's calendar, ending visits and rentals early or asking for more time, a list of all
 downloads, hidden files, nicknames, and updates from inside the app. GitHub builds the APK (**Actions >
 Android APK**). What remains (section 13):
@@ -364,7 +364,7 @@ other numbers; that test is part of phase 4.
 - [x] Run-through on every Android version from 7 to 16, in emulators on GitHub (`tests/android`)
 - [x] Supabase project set up, and the app connected to it: all server tests and the browser
   run-through also pass there
-- [x] Versions 1.0.0 and 1.0.1 released on GitHub
+- [x] Versions 1.0.0, 1.0.1 and 1.0.2 released on GitHub
 - [ ] Tested on real phones
 
 ## 13. Steps to launch
@@ -388,7 +388,7 @@ The times are rough estimates.
 - [x] Publish version 1.0.0 on the Releases page. GitHub builds the APK and adds it there. It needs no
   signing key yet. If the build fails, the run's page says why.
 - [x] Update the server (section 14), then publish version 1.0.1 in the same way.
-- [ ] The same for version 1.0.2. Everybody installs this one by hand once more; later ones come from
+- [x] The same for version 1.0.2. Everybody installs this one by hand once more; later ones come from
   Settings > Software Update.
 
 **Phase 4: test on your phone (1 to 2 hours)**
