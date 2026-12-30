@@ -1,0 +1,6 @@
+- Android 13 (API 33), 720 x 1560 pixels
+- **meetings: passed** after 257 s
+- **files_and_photos: passed** after 190 s
+- Open in Maps leads to com.google.android.apps.maps/com.google.android.maps.MapsActivity
+- **location: passed** after 207 s
+- **bad_days: passed** after 240 s
