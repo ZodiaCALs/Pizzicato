@@ -1,0 +1,64 @@
+   Android 7.0 (API 24), 720 x 1560 pixels
+
+######## reminders
+
+== Ned has a meeting in ten minutes, and chooses when his phone reminds him
+   ok: Android wakes the app at both times: [1798622520, 1798622820], not [1798622520, 1798622820]
+
+== he adds it to his calendar
+   The calendar: com.google.android.calendar/.timely.WhatsNewFullScreenImpl, which says: Google Calendar | Make the most of every day. | next page
+
+== Android closes the app and the phone sleeps; the reminder comes on the minute
+   ok: "Meeting in 5 min" comes. The phone still has planned [1798622820], and it is 1798622578
+   Reminder: "Meeting in 5 min" / "With Olivia: Wed 30 Dec, 18:27–18:57.", 35 s after its minute began
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 1283, in reminders
+    check(-2 <= late <= 30, 'it comes on time')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 63, in check
+    raise AssertionError(what)
+AssertionError: it comes on time
+    (no picture of FAILED: adb read timeout)
+    (reading the screen again: AdbTimeout)
+    (no answer from the phone, connecting again)
+   On the screen: 
+    (no answer from the phone, connecting again)
+
+== the meeting is moved while the app is closed, and so are its reminders
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the app looks for news
+   ok: the phone has planned them anew: [1798623720, 1798624320, 1798624620], not [1798623720, 1798624320, 1798624620]
+
+== he taps the reminder, and the meeting opens
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 1297, in reminders
+    p.see(shown(begins, zone), 45)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 391, in see
+    return self.find(lambda n: containing(words)(n), f'"{words}"', timeout, package=package, scroll=scroll)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 366, in find
+    raise Missing(f'{what} is not there{f" (only under {over[0]})" if hits else ""}{where}. On the screen: {seen[:900]}')
+phone.Missing: "Wed 30 Dec, 18:57" is not there ( is in front). On the screen: 
+
+== he takes one of them back, and then signs out
+Traceback (most recent call last):
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 42, in step
+    yield
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/run.py", line 1301, in reminders
+    p.tap('5 min before')
+    ~~~~~^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 374, in tap
+    node = self.find(test, f'"{name}"', timeout, last, package, scroll)
+  File "/home/runner/work/Pizzicato/Pizzicato/tests/android/phone.py", line 366, in find
+    raise Missing(f'{what} is not there{f" (only under {over[0]})" if hits else ""}{where}. On the screen: {seen[:900]}')
+phone.Missing: "5 min before" is not there ( is in front). On the screen: 
+
+######## ends_early
+
+== Uma is in the room and asks for more time
