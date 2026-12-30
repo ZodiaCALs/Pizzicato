@@ -1,0 +1,5 @@
+- Android 13 (API 33), 720 x 1560 pixels
+- Old version: versionName=1.0.0
+- New version: versionName=1.0.1
+- Checks on the list of Android after the update: 1
+- **update: passed** after 77 s

@@ -1,0 +1,36 @@
+   Android 13 (API 33), 720 x 1560 pixels
+
+######## update
+   ok: the old version is installed: Performing Streamed Install
+Success
+   Old version: versionName=1.0.0
+
+== Uma signs in to the old version on the new server, and chooses another icon
+   ok: the home screen has the Face: ['com.pizzicato.app/.icon.face_gold_on_black']
+
+== the owner writes to her: the old version shows it as a notification
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the notification is there: [{'title': 'New message', 'text': 'Please install the new version.', 'color': '0xff8a6a1f'}]
+
+== the new version goes over it
+   ok: Android installs it: Performing Streamed Install
+Success
+   New version: versionName=1.0.1
+   ok: the icon is still the one she chose: ['com.pizzicato.app/.icon.face_gold_on_black']
+   Checks on the list of Android after the update: 1
+
+== it asks who it is, shows the message, and then what was there
+   ok: Android asks
+   ok: she is still signed in
+
+== an answer arrives while the app is closed
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the notification is there
+
+- Android 13 (API 33), 720 x 1560 pixels
+- Old version: versionName=1.0.0
+- New version: versionName=1.0.1
+- Checks on the list of Android after the update: 1
+- **update: passed** after 77 s
