@@ -1,0 +1,165 @@
+   Android 16 (API 36), 720 x 1560 pixels
+
+######## meetings
+
+== the owner sets the meeting hours in New York
+
+== the phone is in Tokyo now, and Mei books a time that suits both clocks
+   ok: the server has the time she tapped: 23:30, 09:30 in New York
+
+== she lands in New York with the app still in memory, and finds the meeting on the new clock before there is a connection
+   ok: the app says that the time zone has changed
+   ok: she has the same clock as the owner now, so there is only one time
+   ok: the app was in memory all the time
+   ok: the server knows where she is
+
+== she flies back with the app closed, which reports it when it looks for news
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the suggestion arrives
+   ok: the meeting is not moved before both agree
+   ok: the server knows that the phone is in Tokyo
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the next one is written on her clock: "Olivia suggests Thu 31 Dec, 01:30–02:00, Tokyo time instead of Thu 31 Dec, 00:30. I teach until then. Join here: https://meet.example.com/mei"
+
+== she opens the suggestion and confirms it, and only now the meeting is booked
+   ok: the server has the new time
+
+== she suggests another time herself
+   ok: the meeting stays where it is
+
+== she opens the link to the call
+   ok: another app opens the link: com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity
+
+== the phone moves on while the app only runs in the background, and then she taps the notification
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: Android has started the app, without showing it
+   ok: the app says that the time zone has changed
+   ok: the meeting she tapped is open, on the new clock
+   ok: it is the same process, which began on the old clock
+   ok: the texts from before are on the new clock as well
+
+######## files_and_photos
+
+== the owner picks a file on the phone and uploads it
+   ok: the server has the same 600084 bytes, as text/html
+
+== the owner shares it with Bea
+
+== the owner adds an item with a photo from the phone
+   ok: the button for cutting is below the status bar
+   ok: the item is saved with a photo and its small version: {'name': 'Cello', 'quantity': 2, 'rules': 'Return it in its case.', 'photo': {'item_id': 36, 'mime_type': 10, 'updated_at': 29, 'data_base64': 17088, 'thumb_base64': 3256}}
+
+== Bea opens the file
+   ok: another app opens: android/com.android.internal.app.ResolverActivity
+   ok: and can read the file: com.android.htmlviewer/.HTMLViewerActivity
+   ok: Back leads to Pizzicato again
+   ok: the server knows of it: [{'file_name': 'setlist.html', 'device_name': 'sdk_gphone64_x86_64 (Google sdk_gphone64_x86_64)', 'signed_in_at': '2026-12-30T10:03:31.790399+00:00', 'finished_at': '2026-12-30T10:03:34.294974+00:00'}]
+
+== Bea sends a file on that no app of the phone can open
+   ok: Android asks where to: com.android.intentresolver/.ChooserActivityLauncher
+   ok: Back leads to Pizzicato again
+
+== Bea applies to borrow the cello
+
+== the owner sees who has downloaded what, and on which phone
+
+== a file for Bea alone in a folder that others see, too
+
+######## big_file
+
+== the owner uploads a file of 24 MB
+   Sending 24 MB took 8 s
+   ok: the server has the same 24000009 bytes, as application/pdf
+   ok: no copy of it stays on the phone 
+
+== Gil opens it on his phone
+   ok: his phone has the same file
+   Getting 24 MB took 6 s
+
+######## location
+
+== the owner uses the position of the phone
+   ok: Android asks first, and has understood the answer (While using the app)
+   ok: the place has a name: "Westminster Pier"
+   ok: the map is drawn, in 26 colors
+   ok: the server has the place: {'label': 'Westminster Pier', 'address': 'SW1A 2JH Greater London, United Kingdom', 'latitude': 51.5009, 'longitude': -0.1219}
+
+== the owner moves the map to another place
+   ok: the map is drawn, in 20 colors
+   ok: the server has another place
+   ok: it is where the pin was: "St Thomas' Hospital / County Hall (Stop D)", -0.00049 north, 0.00043 east
+
+== the owner searches for a place
+   ok: the server has the bridge: {'label': 'Tower Bridge', 'address': 'Tower Bridge Road, SE1 2UP Greater London, United Kingdom', 'latitude': 51.505456, 'longitude': -0.075356}
+
+== Cal asks, the owner approves on the phone
+
+== Cal sees the place, on a map as well, and opens it in a maps app
+   ok: the map is drawn, in 14 colors
+   ok: the map is drawn, in 20 colors
+   Open in Maps leads to com.google.android.apps.maps/com.google.android.maps.MapsActivity
+   ok: the app is there again
+
+== Cal shares his own place with the owner
+   ok: the place has a name: "Westminster Pier"
+   ok: the server has it: {'label': 'The bench by the bridge', 'address': 'SW1A 2JH Greater London, United Kingdom', 'latitude': 51.5009, 'longitude': -0.1219}
+   ok: and has it no longer when he stops
+
+== the owner asks where he is while the app is closed, and he would rather not say
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the question arrives: [{'title': 'Where are you?', 'text': 'Olivia asks for your location. Are you close?', 'color': '0xff8a6a1f'}]
+   ok: the question is answered
+
+######## bad_days
+
+== Eve sees her requests
+
+== without a connection the app opens with what it showed last
+
+== the connection is back, and with it the answer
+
+== the server is silent when Android looks for news, and the app asks it again
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the notification arrives all the same
+
+== dark mode, and the largest text
+   ok: the app is dark
+   ok: it stays open
+   ok: the app is light again
+
+== the app follows dark mode and the size of the text, and three buttons at the bottom stand out
+   ok: the app is light at first
+   ok: and asks for dark buttons
+   ok: the app is dark after the change
+   ok: and asks for white buttons
+   ok: the app is light after a change in the settings (text 1.15)
+   ok: and asks for dark buttons
+   ok: the app is dark after a change in the settings (text 1.0)
+   ok: and asks for white buttons
+   ok: the app is light after a change in the settings (text 1.0)
+   ok: and asks for dark buttons
+   ok: the app is dark after a change in the settings (text 1.3)
+   ok: and asks for white buttons
+   ok: the app is dark after another size of the text
+   ok: and asks for white buttons
+   ok: the app is light after a change of both before her eyes
+   ok: and asks for dark buttons
+   ok: the app is dark after one more change
+   ok: and asks for white buttons
+
+== she signs in on another phone; this one is signed out
+
+- Android 16 (API 36), 720 x 1560 pixels
+- **meetings: passed** after 242 s
+- **files_and_photos: passed** after 174 s
+- Sending 24 MB took 8 s
+- Getting 24 MB took 6 s
+- **big_file: passed** after 83 s
+- Open in Maps leads to com.google.android.apps.maps/com.google.android.maps.MapsActivity
+- **location: passed** after 177 s
+- **bad_days: passed** after 215 s
