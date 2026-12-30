@@ -1,0 +1,7 @@
+- Android 8.0.0 (API 26), 720 x 1560 pixels
+- **meetings: passed** after 206 s
+- **files_and_photos: passed** after 197 s
+- Open in Maps leads to com.google.android.apps.maps/com.google.android.maps.MapsActivity
+- **location: passed** after 140 s
+- This Android has no dark mode
+- **bad_days: passed** after 157 s
