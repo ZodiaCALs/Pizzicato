@@ -1,0 +1,5 @@
+- Android 16 (API 36), 720 x 1560 pixels
+- Old version: 1.0.1
+- New version: 1.0.2
+- Checks on the list of Android after the update: 1
+- **upgrade: passed** after 118 s
