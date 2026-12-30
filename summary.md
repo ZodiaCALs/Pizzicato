@@ -1,0 +1,7 @@
+- Android 13 (API 33), 720 x 1560 pixels
+- The calendar: com.google.android.calendar/.launch.oobe.WhatsNewFullScreen, which says: Google Calendar | Make the most of every day. | next page
+- Reminder: "Meeting in 5 min" / "With Olivia: Wed 30 Dec, 18:28–18:58.", 0 s after its minute began
+- **reminders: passed** after 410 s
+- **ends_early: passed** after 66 s
+- Installed: 1.0.2 -> 9.9.9
+- **update: passed** after 100 s
