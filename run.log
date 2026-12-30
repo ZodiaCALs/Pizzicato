@@ -1,0 +1,129 @@
+   Android 7.0 (API 24), 720 x 1560 pixels
+
+######## lock
+
+== a password opens the app, also on a phone without a screen lock
+   ok: the app is open
+
+== at the next start, the app wants a screen lock, and leads to where one is set up
+   ok: it leads to the settings: com.android.settings/.ChooseLockGeneric
+
+== she comes back with a PIN, and Android asks for it without a tap
+   ok: Android asks
+   ok: the PIN opens the app
+
+== she does not answer: the app stays locked, and does not ask again by itself
+   ok: Android asks at the start
+   ok: there is no other question
+   ok: nothing else can be reached
+   ok: the button asks again
+   ok: a wrong PIN opens nothing
+   ok: the right one does
+
+== away for a moment, the app stays open; for more than a minute, it is locked again
+   ok: nobody asks after 15 seconds
+   ok: Android asks after 65 seconds
+   ok: Back leaves the app
+   ok: and Android asks when she comes back
+   ok: the app is where she left it
+
+== she leaves while Android asks, and comes back
+   ok: Android asks
+   ok: it asks again
+   ok: the PIN opens the app
+
+== Android builds the window of the app anew while it asks
+   ok: Android asks
+   ok: the PIN opens the app
+   ok: nobody asks twice
+   ok: a new window later on is a new start, and Android asks
+   ok: the PIN opens it, too
+
+== a fingerprint opens the app
+   ok: Android asks
+   ok: the finger of somebody else does nothing
+   ok: her finger opens the app
+
+== the owner turns the lock off for her account, and on again
+   ok: nobody asks at the next start
+   ok: it is on again: Android asks at once
+   ok: the PIN opens the app
+
+== she signs out while the app is locked
+   ok: Android asks
+
+######## messages
+
+== a message arrives while the app is closed
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the notification says what it is about: [{'title': 'New message', 'text': 'The studio is closed on Friday.', 'color': '0xff8a6a1f'}]
+
+== she opens the app without a connection: the message covers all of it
+   ok: nothing else can be reached
+   ok: Back leaves the app
+
+== she confirms it: the app is free, now and at the next start
+   ok: the app is free
+   ok: it is still free after a new start
+   ok: the server cannot know yet
+
+== the connection is back, and the server hears of it
+   ok: the server knows
+
+== two more come while she is using the app
+   ok: both are confirmed
+   ok: the server knows
+
+== she taps the notification of the next one, which goes away with it
+   ok: the notification arrives
+   ok: the notification is gone
+
+== the owner takes one back before she has confirmed it
+   ok: it goes away by itself
+
+######## location
+
+== the owner uses the position of the phone
+   ok: Android asks first, and has understood the answer (ALLOW)
+   ok: the place has a name: "Westminster Pier"
+   ok: the map is drawn, in 35 colors
+   ok: the server has the place: {'label': 'Westminster Pier', 'address': 'SW1A 2JH Greater London, United Kingdom', 'latitude': 51.5009, 'longitude': -0.1219}
+
+== the owner moves the map to another place
+   ok: the map is drawn, in 7 colors
+   ok: the server has another place
+   ok: it is where the pin was: "St Thomas' Hospital / County Hall (Stop D)", -0.00049 north, 0.00043 east
+
+== the owner searches for a place
+   ok: the server has the bridge: {'label': 'Tower Bridge', 'address': 'Tower Bridge Road, SE1 2UP Greater London, United Kingdom', 'latitude': 51.505456, 'longitude': -0.075356}
+
+== Cal asks, the owner approves on the phone
+
+== Cal sees the place, on a map as well, and opens it in a maps app
+   ok: the map is drawn, in 21 colors
+   ok: the map is drawn, in 20 colors
+   Open in Maps leads to com.google.android.apps.maps/com.google.android.maps.MapsActivity
+   ok: the app is there again
+
+== Cal shares his own place with the owner
+   ok: the place has a name: "Westminster Pier"
+   ok: the server has it: {'label': 'The bench by the bridge', 'address': 'SW1A 2JH Greater London, United Kingdom', 'latitude': 51.5009, 'longitude': -0.1219}
+   ok: and has it no longer when he stops
+
+== the owner asks where he is while the app is closed, and he would rather not say
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the question arrives: [{'title': 'Where are you?', 'text': 'Olivia asks for your location. Are you close?', 'color': '0xff8a6a1f'}]
+   ok: the question is answered
+
+- Android 7.0 (API 24), 720 x 1560 pixels
+- **lock: passed** after 306 s
+- **messages: passed** after 132 s
+- Open in Maps leads to com.google.android.apps.maps/com.google.android.maps.MapsActivity
+- **location: passed** after 143 s
+- location: Android wrote down 2 problem(s):
+```
+12-30 04:55:19.517 E/ReactNativeJS( 7910): MapLibre Native [ERROR] [Mbgl-MapRenderer] std::bad_alloc
+12-30 04:55:19.870 E/ReactNativeJS( 7910): MapLibre Native [ERROR] [Mbgl-MapRenderer] std::bad_alloc
+```
