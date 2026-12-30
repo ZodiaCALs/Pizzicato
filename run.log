@@ -1,0 +1,38 @@
+   Android 7.0 (API 24), 720 x 1560 pixels
+
+######## upgrade
+   ok: the old version is installed: Performing Streamed Install
+Success
+   Old version: 1.0.1
+
+== Uma signs in to the old version on the new server, and chooses another icon
+   ok: the home screen has the Face: ['com.pizzicato.app/.icon.face_gold_on_black']
+
+== the owner suggests another time for the meeting: the old version shows it as a notification, and opens the request
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the notification is there: [{'title': 'New time for a meeting', 'text': 'Olivia would like to move the meeting from Wed 30 Dec, 19:48, Tokyo time to Wed 30 Dec, 20:48–21:18. I teach until then.', 'color': '0xff8a6a1f'}]
+
+== the new version goes over it
+   ok: Android installs it: Performing Streamed Install
+Success
+   New version: 1.0.2
+   ok: the icon is still the one she chose: ['com.pizzicato.app/.icon.face_gold_on_black']
+   Checks on the list of Android after the update: 1
+
+== it asks who it is, and then what was there is there, with the suggestion on top
+   ok: Android asks
+   ok: she is still signed in
+   ok: the meeting is moved
+   ok: the phone reminds her by itself now: [1798630380]
+
+== an answer arrives while the app is closed
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the notification is there
+
+- Android 7.0 (API 24), 720 x 1560 pixels
+- Old version: 1.0.1
+- New version: 1.0.2
+- Checks on the list of Android after the update: 1
+- **upgrade: passed** after 122 s
