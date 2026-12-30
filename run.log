@@ -1,0 +1,49 @@
+   Android 13 (API 33), 720 x 1560 pixels
+
+######## accounts
+
+== the owner takes another username and another password
+
+== they open the account
+   ok: the old ones do not
+
+== the owner chooses a nickname
+
+== the owner chooses a new password for Joy
+   ok: it opens her account
+   ok: the old one does not
+
+######## messages
+
+== a message arrives while the app is closed
+   ok: Android has the check on its list
+   ok: Android has the check on its list, once ({'15000015'})
+   Running job [FORCED]
+   ok: the notification says what it is about: [{'title': 'New message', 'text': 'The studio is closed on Friday.', 'color': '0xff8a6a1f', 'at': 1798627631}]
+
+== she opens the app without a connection: the message covers all of it
+   ok: nothing else can be reached
+   ok: Back leaves the app
+
+== she confirms it: the app is free, now and at the next start
+   ok: the app is free
+   ok: it is still free after a new start
+   ok: the server cannot know yet
+
+== the connection is back, and the server hears of it
+   ok: the server knows
+
+== two more come while she is using the app
+   ok: both are confirmed
+   ok: the server knows
+
+== she taps the notification of the next one, which goes away with it
+   ok: the notification arrives
+   ok: the notification is gone
+
+== the owner takes one back before she has confirmed it
+   ok: it goes away by itself
+
+- Android 13 (API 33), 720 x 1560 pixels
+- **accounts: passed** after 113 s
+- **messages: passed** after 130 s

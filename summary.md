@@ -1,0 +1,3 @@
+- Android 13 (API 33), 720 x 1560 pixels
+- **accounts: passed** after 113 s
+- **messages: passed** after 130 s
