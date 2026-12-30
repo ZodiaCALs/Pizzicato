@@ -1,0 +1,26 @@
+Success
+I probe   : Android Emulator OpenGL ES Translator (Google SwiftShader) | OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)
+I probe   : start: no error
+I probe   : ALPHA, empty first (the map's letters): wrote 128, reads alpha 128, red 0 (no error, no error)
+I probe   : ALPHA, at once: wrote 128, reads alpha 128, red 0 (no error, no error)
+I probe   : LUMINANCE, at once: wrote 128, reads alpha 255, red 128 (no error, no error)
+I probe   : R8 with swizzle, empty first: wrote 128, reads alpha 128, red 128 (no error, no error)
+I probe   : R8, at once: wrote 128, reads alpha 255, red 128 (no error, no error)
+I probe   : RGBA, empty first: wrote 128, reads alpha 128, red 128 (no error, no error)
+I probe   : end
+Success
+1-large-en v1361: 2 bad_alloc, I maptest : drawn
+12-30 04:33:15.819  4192  4221 E Mbgl-MapRenderer: std::bad_alloc
+12-30 04:33:16.347  4192  4221 E Mbgl-MapRenderer: std::bad_alloc
+2-still-en v1361: 0 bad_alloc, I maptest : drawn
+3-large-zh v1361: 2 bad_alloc, I maptest : drawn
+12-30 04:33:28.498  4396  4425 E Mbgl-MapRenderer: std::bad_alloc
+12-30 04:33:29.465  4396  4425 E Mbgl-MapRenderer: std::bad_alloc
+5-liberty v1361: 2 bad_alloc, I maptest : drawn
+12-30 04:33:35.716  4516  4545 E Mbgl-MapRenderer: std::bad_alloc
+12-30 04:33:36.240  4516  4545 E Mbgl-MapRenderer: std::bad_alloc
+Success
+1-large-en v1231: 0 bad_alloc, I maptest : drawn
+2-still-en v1231: 0 bad_alloc, I maptest : drawn
+3-large-zh v1231: 0 bad_alloc, I maptest : drawn
+5-liberty v1231: 0 bad_alloc, I maptest : drawn
