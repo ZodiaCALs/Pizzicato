@@ -1463,6 +1463,7 @@ def as_released(p):
     if not os.environ.get('RELEASED'):
         return note('There is no released APK yet')
     with step(p, 'the released APK installs and opens', needed=True):
+        p.adb('uninstall', APP)  # Android takes no older version in place of a newer one
         said = p.adb('install', '-r', os.environ['RELEASED'], timeout=300)
         if 'NO_MATCHING_ABIS' in said:
             return note('This emulator cannot run an APK made for phones')

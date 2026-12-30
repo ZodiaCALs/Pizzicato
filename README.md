@@ -314,7 +314,7 @@ The **Location** page has two halves:
 
 - For the owner, **My Location** is the place to share, and **Members** shows what members share now,
   one by one or all on one map. **Ask for a Location** asks some of them for a place. They can also say
-  no.
+  no, and then a place that they shared before is gone too.
 - For members, the first half is the owner's place, and **My Location** is their own. They choose how
   long the owner sees it, and can stop earlier.
 
