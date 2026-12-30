@@ -1,0 +1,11 @@
+- Android 14 (API 34), 720 x 1560 pixels
+- Published before: 1.0.1 versionCode=2
+- Installed by hand over it: 1.0.2 versionCode=3
+- The real server answers: "Wrong username or password."
+- **by_hand: passed** after 38 s
+- The copy calls itself 1.0.1 versionCode=2
+- It is there without a tap on "Check Now": yes
+- The notification "Pizzicato 1.0.2 is available" comes at the next look, and leads to the page
+- 29244297 bytes came from GitHub within 1 s
+- Installed from inside the app: 1.0.1 -> 1.0.2 versionCode=3, exactly the file on GitHub
+- **from_inside: passed** after 90 s
