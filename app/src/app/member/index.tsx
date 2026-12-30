@@ -5,6 +5,7 @@ import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { HeaderActions } from '@/components/HeaderActions';
 import { RequestRow } from '@/components/RequestCard';
 import { FEATURE_SYMBOL, featureColor } from '@/components/symbols';
+import { nameOf } from '@/lib/account-text';
 import { keys, listMessages, listMyRequests } from '@/lib/api';
 import { dayOf, fmtAgo } from '@/lib/format';
 import { openScreen } from '@/lib/open-screen';
@@ -51,7 +52,7 @@ export default function MemberHome() {
   return (
     <Screen
       title={t.tabs.home}
-      largeTitle={t.home.hello(profile.display_name)}
+      largeTitle={t.home.hello(nameOf(profile))}
       eyebrow={t.dates.today(dayOf(now))}
       tabs
       headerRight={<HeaderActions />}
@@ -94,7 +95,9 @@ export default function MemberHome() {
       <Swap id={show}>
         <QueryView query={requests}>
           {(list) => {
-            const shown = list.filter((r) => requestState(r, now).active === (show === 'active'));
+            const shown = list
+              .filter((r) => requestState(r, now, 'member').active === (show === 'active'))
+              .sort((a, b) => Number(b.waits_for === 'member') - Number(a.waits_for === 'member')); // those to answer first
             if (!shown.length) {
               return (
                 <Empty

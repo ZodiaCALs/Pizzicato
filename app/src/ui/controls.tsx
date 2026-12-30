@@ -57,7 +57,8 @@ export function Switch({
       disabled={disabled}
       accessibilityRole="switch"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ checked: value, disabled: Boolean(disabled) }}
+      aria-checked={value}
+      aria-disabled={Boolean(disabled)}
       hitSlop={8}
       style={{ opacity: disabled ? 0.45 : 1 }}
     >

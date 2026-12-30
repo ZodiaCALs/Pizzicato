@@ -72,8 +72,11 @@ export function fmtRangeAndLength(from: DateInput, until: DateInput): string {
   return t.dates.withLength(dayPerLine(fmtRange(from, until)), unbroken(fmtDuration(from, until)));
 }
 
-// Keeps a few words on one line, so that no "h" stands alone on the next one.
-export const unbroken = (words: string) => words.replace(/ /g, '\u00a0');
+// Keeps a few words on one line, so that no "h" stands alone on the next one. A line can also end next to any Japanese,
+// Chinese or Korean character.
+const EAST = '[\\u3040-\\u30ff\\u4e00-\\u9fff\\uac00-\\ud7a3]';
+const NEXT_TO_EAST = new RegExp(`(?<=\\S)(?=${EAST})|(?<=${EAST})(?=\\S)`, 'g');
+export const unbroken = (words: string) => words.replace(/ /g, '\u00a0').replace(NEXT_TO_EAST, '\u2060');
 
 // What is said here changes all the time, so screens pass the time of useNow().
 export function fmtAgo(value: DateInput, now: DateInput): string {

@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { fmtAgo } from '@/lib/format';
 import { openScreen } from '@/lib/open-screen';
+import { useProfile } from '@/lib/session';
 import { requestElsewhere, requestState, requestTitle, requestWhen } from '@/lib/status';
 import type { RequestRow as Request } from '@/lib/types';
 import { useNow } from '@/lib/use-now';
@@ -13,7 +14,7 @@ import { KIND_SYMBOL, kindColor } from './symbols';
 export function RequestRow({ request, showRequester }: { request: Request; showRequester?: boolean }) {
   const c = useColors();
   const now = useNow();
-  const state = requestState(request, now);
+  const state = requestState(request, now, useProfile().role);
   const who = showRequester ? request.requester?.display_name : null;
   const when = requestWhen(request);
   const elsewhere = requestElsewhere(request);

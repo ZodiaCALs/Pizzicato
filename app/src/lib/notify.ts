@@ -28,12 +28,13 @@ Notifications.setNotificationHandler({
   }),
 });
 
+// Android shows it in its settings for the app.
+const makeChannel = () =>
+  Notifications.setNotificationChannelAsync(CHANNEL, { name: t.notifications.channel, importance: AndroidImportance.HIGH });
+
 export async function setupNotifications(): Promise<boolean> {
   try {
-    await Notifications.setNotificationChannelAsync(CHANNEL, {
-      name: t.notifications.channel,
-      importance: AndroidImportance.HIGH,
-    });
+    await makeChannel();
     const current = await Notifications.getPermissionsAsync();
     if (current.granted) return true;
     if (!current.canAskAgain) return false;
@@ -42,6 +43,13 @@ export async function setupNotifications(): Promise<boolean> {
     return false;
   }
 }
+
+/** Whether the person lets the app show anything, without asking. */
+export const mayNotify = (): Promise<boolean> =>
+  Notifications.getPermissionsAsync().then(
+    ({ granted }) => granted,
+    () => true,
+  );
 
 export async function showNewNotifications(): Promise<number> {
   const list = await takeNewNotifications();
@@ -56,6 +64,25 @@ export async function showNewNotifications(): Promise<number> {
     }).catch(() => undefined);
   }
   return list.length;
+}
+
+/** A new version of the app is there, or loaded already (update.ts). False if the person cannot see that yet. */
+export async function tellAboutUpdate(version: string, isLoaded: boolean): Promise<boolean> {
+  try {
+    if (!(await mayNotify())) return false;
+    await makeChannel();
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: t.update.newsTitle(version),
+        body: isLoaded ? t.update.newsLoaded : t.update.newsText,
+        data: { page: 'update' },
+      },
+      trigger: { channelId: CHANNEL },
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // Android does this when it gets to it, which can take a minute right after the phone was switched on.
@@ -77,6 +104,7 @@ function open({ requestId, messageId, page }: Tapped): void {
   // Not push: the app may have been left on this very page, which would then be there twice.
   if (requestId) router.navigate({ pathname: '/request/[id]', params: { id: requestId } });
   else if (page === 'location') openLocation(role);
+  else if (page === 'update') router.navigate('/update');
   // A message that waits to be confirmed covers the app by itself.
   else if (messageId) {
     if (isConfirmed(messageId)) router.navigate({ pathname: '/message/[id]', params: { id: messageId } });

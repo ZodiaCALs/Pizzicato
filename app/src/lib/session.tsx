@@ -28,6 +28,7 @@ import { clearPhotoCache } from './photo-cache';
 import { keepArea } from './pick-place';
 import { queryClient } from './query';
 import { registerDevice } from './register-device';
+import { forgetReminders } from './reminders';
 import { forgetSignIn, supabase } from './supabase';
 import type { Profile } from './types';
 
@@ -72,6 +73,7 @@ async function clearLocalData(): Promise<void> {
   forgetMessages();
   keepArea(null);
   clearShownNotifications();
+  void forgetReminders();
   await Promise.allSettled([clearFileCache(), clearPhotoCache(), clearWatermark(), stopBackgroundChecks()]);
 }
 
@@ -183,7 +185,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // Still signed in, but the sign-in could not be renewed.
     else if (isAuthRetryableFetchError(saved.error)) offline(errorMessage(saved.error));
     else if (saved.error || stateRef.current.status === 'signed_in') await end(t.signIn.ended, false);
-    else show({ status: 'signed_out', notice: null });
+    else {
+      void forgetReminders(); // of somebody whose sign-in ended while the app was closed
+      show({ status: 'signed_out', notice: null });
+    }
   }, [end, offline, register, show]);
 
   useEffect(() => void load(), [load]);

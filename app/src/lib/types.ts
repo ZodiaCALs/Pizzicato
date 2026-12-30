@@ -5,10 +5,14 @@ export type RequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
 
 export const FEATURES: Feature[] = ['rooms', 'meetings', 'rentals', 'files', 'location'];
 
+// Who does something about a request, or has to.
+export type Side = Role;
+
 export interface Profile {
   id: string;
   username: string;
-  display_name: string;
+  display_name: string; // the name that the owner has given
+  nickname?: string | null; // the one that the person has chosen
   role: Role;
   features: Feature[];
   // Both are missing from a server that is older than version 1.0.1.
@@ -17,7 +21,7 @@ export interface Profile {
 }
 
 export interface Person {
-  display_name: string;
+  display_name: string; // what this person is called: the nickname, if there is one
   username: string;
 }
 
@@ -25,6 +29,7 @@ export interface DeviceSession {
   device_name: string | null;
   signed_in_at: string;
   last_seen_at: string;
+  app_version: string | null; // not known before 1.0.2
 }
 
 export interface Account extends Profile {
@@ -51,6 +56,7 @@ export interface RoomDetails {
   items_moved: MovedItem[];
   unlock_from: string | null;
   unlock_until: string | null;
+  booked_until: string | null; // when it was to end, if it was completed before
 }
 
 export interface LocationDetails {
@@ -87,15 +93,34 @@ export interface MeetingDetails {
   there: { name: string | null; timezone: string; starts_at: ClockTime; ends_at: ClockTime } | null;
 }
 
+// What one side would like to change, until the other one has answered: another time for a meeting, or more time for a
+// visit or a rental.
+export interface RequestChange {
+  id: string;
+  by_owner: boolean;
+  starts_at: string | null; // only for meetings
+  ends_at: string;
+  instead_of: string; // the start of the meeting so far, or the end of the visit or the rental
+  note: string | null;
+  created_at: string;
+  answer: 'agreed' | 'declined' | 'replaced' | 'taken_back' | 'closed' | null;
+  answer_note: string | null;
+  agreed_until: string | null; // if the owner has given less time than asked for
+  there: MeetingDetails['there'];
+}
+
 export interface RequestRow {
   id: string;
   kind: RequestKind;
   requester_id: string;
   status: RequestStatus;
+  waits_for: Side | null; // who has to answer next
   purpose: string | null;
   response: string | null;
   decided_at: string | null;
   cancelled_at: string | null;
+  completed_at: string | null; // before its time was over
+  completed_by: Side | null;
   created_at: string;
   updated_at: string;
   requester: Person | null;
@@ -103,6 +128,7 @@ export interface RequestRow {
   location: LocationDetails | null;
   rental: RentalDetails | null;
   meeting: MeetingDetails | null;
+  changes: RequestChange[]; // the oldest first
 }
 
 // Part of the owner's week, such as Monday to Friday from "09:00" to "17:00". 1 is Monday.
@@ -153,6 +179,7 @@ export interface Folder {
   id: string;
   parent_id: string | null;
   name: string;
+  is_hidden: boolean; // only the people see it with whom it is shared itself
   created_at: string;
 }
 
@@ -164,7 +191,21 @@ export interface FileRow {
   size_bytes: number;
   chunk_count: number;
   is_complete: boolean;
+  is_hidden: boolean;
   created_at: string;
+}
+
+// A member has loaded a file onto a phone.
+export interface Download {
+  id: number;
+  file_id: string | null; // none once the file is deleted
+  file_name: string | null;
+  user_id: string;
+  device_name: string | null;
+  signed_in_at: string | null; // since when the account was signed in on that phone
+  viewed_at: string;
+  finished_at: string | null; // none if it was broken off
+  user: Person | null;
 }
 
 export interface FileGrant {

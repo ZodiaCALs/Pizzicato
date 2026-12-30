@@ -8,7 +8,7 @@ import { MEETING_LENGTH } from '@/lib/meetings';
 import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
 import { useProfile } from '@/lib/session';
-import { requestState } from '@/lib/status';
+import { meetingTime, requestState } from '@/lib/status';
 import { useNow } from '@/lib/use-now';
 import { clockDifference, clockHere, otherTime, zoneName } from '@/lib/zones';
 import { t } from '@/text';
@@ -23,7 +23,10 @@ export default function MemberMeetings() {
   const now = useNow();
   const requests = useScreenQuery({ queryKey: keys.myRequests, queryFn: () => listMyRequests(profile.id) });
   const open = (requests.data ?? [])
-    .flatMap((r) => (r.meeting && requestState(r, now).active ? [{ r, at: Date.parse(r.meeting.starts_at) }] : []))
+    .flatMap((r) => {
+      const meeting = meetingTime(r);
+      return meeting && requestState(r, now, 'member').active ? [{ r, at: Date.parse(meeting.starts_at) }] : [];
+    })
     .sort((a, b) => a.at - b.at);
 
   return (

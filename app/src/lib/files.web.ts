@@ -33,7 +33,7 @@ export async function pickFile(): Promise<PickedFile | null> {
   };
 }
 
-export async function uploadFile(picked: PickedFile, folderId: string | null, onProgress: Progress): Promise<string> {
+export async function uploadFile(picked: PickedFile, folderId: string | null, isHidden: boolean, onProgress: Progress): Promise<string> {
   const blob = picked.blob ?? (await (await fetch(picked.uri)).blob());
   if (blob.size < 1) throw new AppError('empty_file', t.files.empty);
   if (blob.size > MAX_FILE_BYTES) throw new AppError('file_too_large', t.files.tooLarge);
@@ -44,6 +44,7 @@ export async function uploadFile(picked: PickedFile, folderId: string | null, on
     p_size_bytes: blob.size,
     p_chunk_count: count,
     p_folder_id: folderId,
+    p_hidden: isHidden,
   });
   try {
     for (let idx = 0; idx < count; idx++) {

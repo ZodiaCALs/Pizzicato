@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { showCredentials } from '@/components/CredentialsDialog';
+import { nameOf } from '@/lib/account-text';
 import { getAccount, keys, resetPassword } from '@/lib/api';
 import { sayError } from '@/lib/attempt';
 import { MAX_PASSWORD, MIN_PASSWORD } from '@/lib/config';
@@ -61,7 +62,7 @@ function MemberPassword({ id }: { id: string }) {
         />
       }
     >
-      <ListSection header={account.data?.display_name} footer={t.password.memberText}>
+      <ListSection header={account.data ? nameOf(account.data) : undefined} footer={t.password.memberText}>
         <FieldRow
           placeholder={t.password.next}
           value={password}

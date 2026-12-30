@@ -79,13 +79,15 @@ function MoreButton({ name, onPress }: { name: string; onPress: () => void }) {
   );
 }
 
+// Only the owner sees that something is hidden: those who still see it need not know.
 export function FolderItem({ folder, subtitle, onMore }: { folder: Folder; subtitle?: string; onMore?: () => void }) {
   const c = useColors();
+  const isHidden = Boolean(onMore) && folder.is_hidden;
   return (
     <ListRow
       title={folder.name}
-      subtitle={subtitle}
-      leading={<Icon name="folder" size={34} color={c.blue} />}
+      subtitle={isHidden ? t.files.hidden : subtitle}
+      leading={<Icon name={isHidden ? 'folder-outline' : 'folder'} size={34} color={isHidden ? c.gray : c.blue} />}
       leadingWidth={36}
       accessory={onMore ? 'none' : 'chevron'}
       action={onMore ? <MoreButton name={folder.name} onPress={onMore} /> : undefined}
@@ -107,7 +109,9 @@ export function FileItem({
 }) {
   const c = useColors();
   const symbol = fileSymbol(c, fileKind(fileType(file.name, file.mime_type)));
+  const isHidden = Boolean(onMore) && file.is_hidden;
   const parts = file.is_complete ? [fmtBytes(file.size_bytes), fmtDay(file.created_at)] : [t.files.unfinished];
+  if (isHidden) parts.push(t.files.hidden);
   if (expiresAt) parts.push(t.files.sharedUntil(fmtDateTime(expiresAt)));
   return (
     <ListRow
@@ -117,7 +121,7 @@ export function FileItem({
           {parts.join(' · ')}
         </Text>
       }
-      leading={<Icon name={symbol.name} size={30} color={symbol.color} />}
+      leading={<Icon name={isHidden ? 'eye-off' : symbol.name} size={30} color={isHidden ? c.gray : symbol.color} />}
       leadingWidth={36}
       action={onMore ? <MoreButton name={file.name} onPress={onMore} /> : undefined}
       onPress={file.is_complete ? onPress : onMore}

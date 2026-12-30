@@ -1,45 +1,78 @@
-import * as Application from 'expo-application';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { AppIconImage } from '@/components/AppIconImage';
 import { Avatar } from '@/components/Avatar';
-import { featureText } from '@/lib/account-text';
+import { featureText, nameOf } from '@/lib/account-text';
+import { keys, setNickname } from '@/lib/api';
+import { attempt } from '@/lib/attempt';
 import { SUPABASE_URL } from '@/lib/config';
 import { getDeviceName } from '@/lib/device';
 import { setupNotifications } from '@/lib/notify';
 import { openScreen } from '@/lib/open-screen';
 import { phoneZone } from '@/lib/phone-zone';
+import { useLeads } from '@/lib/reminder-choices';
+import { leadsText } from '@/lib/reminders-core';
 import { useProfile, useSession } from '@/lib/session';
+import { useUpdate } from '@/lib/update';
 import { useAppIcon } from '@/lib/use-app-icon';
 import { useLanguage } from '@/lib/use-language';
+import { CURRENT } from '@/lib/version';
 import { zoneName } from '@/lib/zones';
 import { t } from '@/text';
-import { confirm, ListRow, ListSection, Screen, Text, toast, useColors } from '@/ui';
+import { confirm, ListRow, ListSection, prompt, Screen, Text, toast, useColors } from '@/ui';
 
 export default function SettingsScreen() {
   const c = useColors();
   const profile = useProfile();
-  const { signOut } = useSession();
+  const queryClient = useQueryClient();
+  const { signOut, checkNow } = useSession();
   const [signingOut, setSigningOut] = useState(false);
   const [icon] = useAppIcon();
   const language = useLanguage();
+  const leads = useLeads();
+  const { found } = useUpdate();
   const isOwner = profile.role === 'owner';
   const zone = phoneZone();
   const server = SUPABASE_URL.replace(/^https?:\/\//, '');
+
+  const changeNickname = async () => {
+    const nickname = await prompt({
+      title: t.nickname.title,
+      message: t.nickname.text,
+      placeholder: profile.display_name,
+      initial: profile.nickname ?? '',
+      confirmLabel: t.nickname.save,
+      allowEmpty: true,
+      isName: true,
+    });
+    if (nickname === null || nickname === (profile.nickname ?? '')) return;
+    if (!(await attempt(() => setNickname(nickname), nickname ? t.nickname.saved : t.nickname.removed))) return;
+    checkNow();
+    void queryClient.invalidateQueries({ queryKey: keys.accounts }); // the owner's list has it too
+  };
 
   return (
     <Screen title={t.settings.title}>
       <ListSection>
         <View style={styles.profile}>
-          <Avatar name={profile.display_name} size={60} />
+          <Avatar name={nameOf(profile)} size={60} />
           <View style={styles.flex}>
-            <Text variant="title3">{profile.display_name}</Text>
+            <Text variant="title3">{nameOf(profile)}</Text>
             <Text variant="subheadline" color="secondaryLabel">
               {`@${profile.username} · ${isOwner ? t.settings.owner : t.settings.member}`}
             </Text>
           </View>
         </View>
+        <ListRow
+          title={t.nickname.title}
+          value={profile.nickname || t.nickname.none}
+          icon="happy-outline"
+          iconColor={c.pink}
+          accessory="chevron"
+          onPress={() => void changeNickname()}
+        />
         <ListRow
           title={isOwner ? t.settings.ownerCan : t.settings.memberCan}
           subtitle={isOwner ? t.settings.ownerCanText : featureText(profile)}
@@ -80,6 +113,16 @@ export default function SettingsScreen() {
           accessory="chevron"
           onPress={() => openScreen('/language')}
         />
+        {isOwner || profile.features.includes('meetings') ? (
+          <ListRow
+            title={t.reminders.usual}
+            value={leadsText(leads)}
+            icon="alarm-outline"
+            iconColor={c.purple}
+            accessory="chevron"
+            onPress={() => openScreen('/reminders')}
+          />
+        ) : null}
         {Platform.OS !== 'web' ? (
           <ListRow
             title={t.settings.checkNotifications}
@@ -101,11 +144,14 @@ export default function SettingsScreen() {
       ) : null}
 
       <ListSection header={t.settings.about}>
+        <ListRow title={t.settings.version} value={CURRENT} icon="information-circle-outline" iconColor={c.gray} />
         <ListRow
-          title={t.settings.version}
-          value={Application.nativeApplicationVersion ?? '–'}
-          icon="information-circle-outline"
-          iconColor={c.gray}
+          title={t.update.title}
+          value={found ? t.update.available(found.version) : undefined}
+          icon="cloud-download-outline"
+          iconColor={found ? c.red : c.gray}
+          accessory="chevron"
+          onPress={() => openScreen('/update')}
         />
         {server ? <ListRow title={t.settings.server} value={server} icon="server-outline" iconColor={c.gray} /> : null}
       </ListSection>

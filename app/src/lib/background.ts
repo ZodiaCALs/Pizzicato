@@ -9,6 +9,8 @@ import { followLanguage } from './language';
 import { tellServer } from './messages';
 import { showNewNotifications } from './notify';
 import { reportMove } from './register-device';
+import { planRemindersInBackground } from './reminders';
+import { lookByItself } from './update';
 
 const CHECK_TASK = 'pizzicato-check-updates';
 
@@ -20,6 +22,8 @@ TaskManager.defineTask(CHECK_TASK, async () => {
       await showNewNotifications();
       await tellServer();
       await reportMove();
+      await planRemindersInBackground();
+      await lookByItself();
       return;
     } catch {
       if (pause) await new Promise((resolve) => setTimeout(resolve, pause));

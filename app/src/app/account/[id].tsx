@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { RequestRow } from '@/components/RequestCard';
 import { FEATURE_SYMBOL, featureColor } from '@/components/symbols';
-import { deviceText } from '@/lib/account-text';
+import { accountText, deviceText, nameOf } from '@/lib/account-text';
 import {
   changeUsername,
   deleteAccount,
@@ -15,6 +15,7 @@ import {
   listMemberRequests,
   setAccountActive,
   setAccountLock,
+  setNickname,
   signOutAccount,
   updateAccount,
 } from '@/lib/api';
@@ -68,6 +69,7 @@ function AccountForm({ account, query }: { account: Account; query: UseQueryResu
   const { checkNow } = useSession();
   const isOwn = account.role === 'owner';
   const [displayName, setDisplayName] = useState(account.display_name);
+  const [nickname, setNewNickname] = useState(account.nickname ?? '');
   const [username, setUsername] = useState(account.username);
   const [features, setFeatures] = useState<Feature[]>(account.features);
   // Newer values from the server replace those that were not changed here.
@@ -75,6 +77,7 @@ function AccountForm({ account, query }: { account: Account; query: UseQueryResu
   if (base !== account) {
     setBase(account);
     if (displayName === base.display_name) setDisplayName(account.display_name);
+    if (nickname === (base.nickname ?? '')) setNewNickname(account.nickname ?? '');
     if (username === base.username) setUsername(account.username);
     if (sameFeatures(features, base.features)) setFeatures(account.features);
   }
@@ -97,6 +100,7 @@ function AccountForm({ account, query }: { account: Account; query: UseQueryResu
   const newUsername = normalizeUsername(username);
   const renamed = newUsername !== account.username;
   const usernameInvalid = !USERNAME_PATTERN.test(newUsername);
+  const nicknamed = nickname.trim() !== (account.nickname ?? '');
   const edited = displayName.trim() !== account.display_name || !sameFeatures(features, account.features);
 
   const save = useMutation({
@@ -104,20 +108,21 @@ function AccountForm({ account, query }: { account: Account; query: UseQueryResu
       if (usernameInvalid) throw new AppError('invalid_username', t.accounts.usernameRule);
       if (renamed) await changeUsername(account.id, newUsername);
       if (edited) await updateAccount(account.id, displayName.trim(), isOwn ? null : features);
+      if (nicknamed) await setNickname(nickname, account.id);
     },
     onSuccess: () => toast(renamed ? t.accounts.usernameChanged(newUsername) : isOwn ? t.accounts.savedOwn : t.accounts.saved),
-    onSettled: refresh, // one of the two may have worked
+    onSettled: refresh, // some of it may have worked
   });
 
   return (
-    <Screen title={account.display_name} shows={isOwn ? [query] : [query, requests]}>
+    <Screen title={nameOf(account)} shows={isOwn ? [query] : [query, requests]}>
       <View style={styles.header}>
-        <Avatar name={account.display_name} size={84} dimmed={!account.is_active} />
+        <Avatar name={nameOf(account)} size={84} dimmed={!account.is_active} />
         <Text variant="title2" align="center">
-          {account.display_name}
+          {nameOf(account)}
         </Text>
         <Text variant="subheadline" color="secondaryLabel" align="center">
-          {`@${account.username} · ${deviceText(account)}`}
+          {`${accountText(account)} · ${deviceText(account)}`}
         </Text>
         {!account.is_active ? <StatusPill label={t.accounts.cannotSignIn} tone="danger" /> : null}
       </View>
@@ -143,6 +148,16 @@ function AccountForm({ account, query }: { account: Account; query: UseQueryResu
           autoCapitalize="words"
           autoCorrect={false}
           maxLength={80}
+        />
+        <FieldRow
+          label={t.nickname.title}
+          placeholder={t.nickname.optional}
+          accessibilityLabel={t.nickname.title}
+          value={nickname}
+          onChangeText={setNewNickname}
+          autoCapitalize="words"
+          autoCorrect={false}
+          maxLength={40}
         />
         <FieldRow
           label={t.signIn.username}
@@ -179,7 +194,7 @@ function AccountForm({ account, query }: { account: Account; query: UseQueryResu
       <FormError error={save.error} />
       <Button
         title={t.accounts.saveChanges}
-        disabled={!edited && !renamed}
+        disabled={!edited && !renamed && !nicknamed}
         loading={save.isPending}
         onPress={() => save.mutate()}
         style={styles.button}
@@ -206,6 +221,18 @@ function AccountForm({ account, query }: { account: Account; query: UseQueryResu
         </ListSection>
       )}
 
+      {!isOwn && account.features.includes('files') ? (
+        <ListSection>
+          <ListRow
+            title={t.downloads.title}
+            icon="cloud-download"
+            iconColor={c.indigo}
+            accessory="chevron"
+            onPress={() => openScreen({ pathname: '/downloads', params: { userId: account.id } })}
+          />
+        </ListSection>
+      ) : null}
+
       <ListSection header={t.accounts.signIn} footer={isOwn ? t.accounts.ownLockText : t.accounts.lockText}>
         {account.device && !isOwn ? (
           <ListRow
@@ -213,7 +240,7 @@ function AccountForm({ account, query }: { account: Account; query: UseQueryResu
             icon="log-out-outline"
             tint
             onPress={async () => {
-              if (await confirm(t.accounts.signOutQuestion, t.accounts.signOutText(account.display_name), t.accounts.signOutConfirm)) {
+              if (await confirm(t.accounts.signOutQuestion, t.accounts.signOutText(nameOf(account)), t.accounts.signOutConfirm)) {
                 await act(() => signOutAccount(account.id), t.accounts.signedOut);
               }
             }}
@@ -260,7 +287,7 @@ function AccountForm({ account, query }: { account: Account; query: UseQueryResu
               centered
               onPress={async () => {
                 const { deleteQuestion, deleteQuestionText, deleteConfirm, deleted } = t.accounts;
-                if (!(await confirm(deleteQuestion, deleteQuestionText(account.display_name), deleteConfirm, true))) return;
+                if (!(await confirm(deleteQuestion, deleteQuestionText(nameOf(account)), deleteConfirm, true))) return;
                 if (!(await attempt(() => deleteAccount(account.id), deleted))) return;
                 refresh();
                 if (navigation.isFocused()) router.back();

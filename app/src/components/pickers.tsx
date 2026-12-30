@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { accountText, nameOf } from '@/lib/account-text';
 import { fmtMinutes } from '@/lib/format';
 import type { Account, Feature } from '@/lib/types';
 import { t } from '@/text';
@@ -94,10 +95,10 @@ export function MemberRows({
         return (
           <CheckRow
             key={m.id}
-            title={m.display_name}
+            title={nameOf(m)}
             subtitle={
               allowed
-                ? `@${m.username}`
+                ? accountText(m)
                 : m.is_active && feature
                   ? t.accounts.functionOff(t.features[feature].label)
                   : t.accounts.accountDisabled

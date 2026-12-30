@@ -9,7 +9,11 @@ import { Empty, ListSection, QueryView, Screen } from '@/ui';
 
 export default function MemberFiles() {
   const profile = useProfile();
-  const shared = useScreenQuery({ queryKey: keys.shared, queryFn: () => listSharedWithMe(profile.id) });
+  const shared = useScreenQuery({
+    queryKey: keys.shared,
+    queryFn: () => listSharedWithMe(profile.id),
+    refetchInterval: 60_000, // nobody tells members when something is not shared any more
+  });
   const opener = useFileOpener();
   return (
     <Screen largeTitle={t.tabs.files} tabs headerRight={<HeaderActions />} shows={[shared]}>

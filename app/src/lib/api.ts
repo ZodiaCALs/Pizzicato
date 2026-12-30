@@ -9,6 +9,7 @@ import type {
   Account,
   AppNotification,
   ClockTime,
+  Download,
   Feature,
   FileGrant,
   FileRow,
@@ -24,6 +25,7 @@ import type {
   OwnerLocationResult,
   Person,
   Place,
+  RequestChange,
   RequestKind,
   RequestRow,
   Room,
@@ -74,7 +76,9 @@ export { keys } from './keys.ts';
 // Requests
 // ---------------------------------------------------------------------------
 
-const REQUEST_FIELDS = '*, requester:profiles!requester_id(display_name, username)';
+// What people are called: `called` is the nickname, or else the name.
+const PERSON = 'display_name:called, username';
+const REQUEST_FIELDS = `*, requester:profiles!requester_id(${PERSON}), changes:request_changes(*, there)`;
 const ROOM = 'room:room_requests(*)';
 const LOCATION = 'location:location_requests(*)';
 const RENTAL = 'rental:rental_requests(*)';
@@ -90,6 +94,7 @@ function normalizeRequest(row: Record<string, unknown>): RequestRow {
     location: one(row.location as RequestRow['location']),
     rental: one(row.rental as RequestRow['rental']),
     meeting: one(row.meeting as RequestRow['meeting']),
+    changes: [...((row.changes as RequestChange[] | null) ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at)),
   };
 }
 
@@ -119,14 +124,16 @@ export async function listMemberRequests(userId: string): Promise<RequestRow[]> 
   return rows.map(normalizeRequest);
 }
 
+// 'pending': whatever waits for the owner's answer, also more time or another time for something approved already.
 export async function listInbox(filter: InboxFilter): Promise<RequestRow[]> {
-  let query = supabase.from('requests').select(REQUEST_SELECT);
-  if (filter !== 'all') query = query.eq('status', filter);
-  const ordered =
+  const query = supabase.from('requests').select(REQUEST_SELECT);
+  const chosen =
     filter === 'pending'
-      ? query.order('created_at', { ascending: true })
-      : query.order(filter === 'approved' ? 'decided_at' : 'created_at', { ascending: false });
-  const rows = await run<Record<string, unknown>[]>(ordered.limit(200));
+      ? query.eq('waits_for', 'owner').order('updated_at', { ascending: true })
+      : filter === 'approved'
+        ? query.eq('status', 'approved').order('decided_at', { ascending: false })
+        : query.order('created_at', { ascending: false });
+  const rows = await run<Record<string, unknown>[]>(chosen.limit(200));
   return rows.map(normalizeRequest);
 }
 
@@ -192,6 +199,41 @@ export const rejectRequest = (id: string, reason: string) =>
   rpc('reject_request', { p_request_id: id, p_reason: reason });
 
 export const cancelRequest = (id: string) => rpc('cancel_request', { p_request_id: id });
+
+// ---------------------------------------------------------------------------
+// What both sides have to agree on, and ending early
+// ---------------------------------------------------------------------------
+
+export const suggestMeetingTime = (id: string, startsAt: string, minutes: number, note: string, force = false) =>
+  rpc<string>('suggest_meeting_time', {
+    p_request_id: id,
+    p_starts_at: startsAt,
+    p_minutes: minutes,
+    p_note: clean(note),
+    p_force: force,
+  });
+
+export const askForMoreTime = (id: string, until: Date, note: string) =>
+  rpc<string>('ask_for_more_time', { p_request_id: id, p_until: iso(until), p_note: clean(note) });
+
+export interface ChangeAnswer {
+  agree: boolean;
+  note?: string;
+  until?: Date; // less time than was asked for
+  force?: boolean; // although it overlaps something
+}
+
+export const answerChange = (changeId: string, { agree, note, until, force = false }: ChangeAnswer) =>
+  rpc('answer_change', { p_change_id: changeId, p_agree: agree, p_note: clean(note), p_until: iso(until), p_force: force });
+
+export const takeBackChange = (changeId: string) => rpc('take_back_change', { p_change_id: changeId });
+
+// A visit is over, or an item is back.
+export const completeRequest = (id: string, note: string) =>
+  rpc('complete_request', { p_request_id: id, p_note: clean(note) });
+
+// The member said that an item is back, but it is not.
+export const reopenRental = (id: string, note: string) => rpc('reopen_rental', { p_request_id: id, p_note: clean(note) });
 
 // ---------------------------------------------------------------------------
 // Rooms
@@ -296,7 +338,9 @@ export interface MeetingTimes {
   times: FreeTime[];
 }
 
-export const meetingTimes = (minutes: number) => rpc<MeetingTimes>('meeting_times', { p_minutes: minutes });
+// For another time of a meeting that is asked for or booked already, with its id.
+export const meetingTimes = (minutes: number, requestId: string | null = null) =>
+  rpc<MeetingTimes>('meeting_times', { p_minutes: minutes, p_request_id: requestId });
 
 export interface MeetingInput {
   startsAt: string;
@@ -324,15 +368,9 @@ export interface MeetingCheck {
 export const meetingCheck = (id: string, from: Date, minutes: number) =>
   rpc<MeetingCheck>('meeting_check', { p_request_id: id, p_starts_at: iso(from), p_minutes: minutes });
 
-// Also moves a meeting that is approved already.
-export const approveMeetingRequest = (id: string, from: Date, minutes: number, message: string, force: boolean) =>
-  rpc('approve_meeting_request', {
-    p_request_id: id,
-    p_starts_at: iso(from),
-    p_minutes: minutes,
-    p_message: clean(message),
-    p_force: force,
-  });
+// At the time that the member has asked for. For another one, see suggestMeetingTime().
+export const approveMeetingRequest = (id: string, message: string, force: boolean) =>
+  rpc('approve_meeting_request', { p_request_id: id, p_message: clean(message), p_force: force });
 
 export const cancelMeeting = (id: string, reason: string) => rpc('cancel_meeting', { p_request_id: id, p_reason: reason });
 
@@ -447,8 +485,9 @@ export const setItemPhoto = (itemId: string, photo: PhotoData & { thumb: string 
 
 export const removeItemPhoto = (itemId: string) => run(supabase.from('item_photos').delete().eq('item_id', itemId));
 
-export const itemAvailability = (itemId: string, from: Date, until: Date) =>
-  rpc<number>('item_availability', { p_item_id: itemId, p_from: iso(from), p_until: iso(until) });
+/** How many of an item are free. A request that is given does not count: it is the one that gets more time. */
+export const itemAvailability = (itemId: string, from: Date, until: Date, exceptId?: string) =>
+  rpc<number>('item_availability', { p_item_id: itemId, p_from: iso(from), p_until: iso(until), p_except_id: exceptId });
 
 export interface RentalInput {
   itemId: string;
@@ -516,7 +555,7 @@ export const addSavedPlace = (place: Place) => rpc<string>('save_place', placeVa
 export const deleteSavedPlace = (id: string) => rpc('delete_place', { p_id: id });
 
 // The other direction: members share a place with the owner.
-const MEMBER_PLACE = '*, user:profiles!user_id(display_name, username)';
+const MEMBER_PLACE = `*, user:profiles!user_id(${PERSON})`;
 
 export async function listMemberPlaces(): Promise<MemberPlace[]> {
   const rows = await run<MemberPlace[]>(
@@ -617,7 +656,7 @@ export async function listGrants(target: { folderId?: string; fileId?: string })
   const rows = await run<Record<string, unknown>[]>(
     supabase
       .from('file_grants')
-      .select('*, user:profiles!user_id(display_name, username)')
+      .select(`*, user:profiles!user_id(${PERSON})`)
       .eq(column, target.folderId ?? target.fileId ?? '')
       .order('created_at'),
   );
@@ -636,26 +675,41 @@ export const revokeGrant = (id: string) => rpc('revoke_file_grant', { p_grant_id
 
 export const storageUsage = () => rpc<StorageUsage>('storage_usage');
 
-export async function listFileViews(fileId: string): Promise<{ viewed_at: string; name: string }[]> {
-  const rows = await run<{ viewed_at: string; user: unknown }[]>(
-    supabase
-      .from('file_views')
-      .select('viewed_at, user:profiles!user_id(display_name)')
-      .eq('file_id', fileId)
-      .order('viewed_at', { ascending: false })
-      .limit(20),
-  );
-  return rows.map((r) => ({
-    viewed_at: r.viewed_at,
-    name: one(r.user as { display_name: string } | null)?.display_name ?? t.share.someone,
-  }));
+// Everybody who has downloaded this file, or everything that somebody has downloaded, the newest first.
+export async function listDownloads(of: { fileId?: string; userId?: string }): Promise<Download[]> {
+  let query = supabase
+    .from('file_views')
+    .select(`id, file_id, file_name, user_id, device_name, signed_in_at, viewed_at, finished_at, user:profiles!user_id(${PERSON})`);
+  if (of.fileId) query = query.eq('file_id', of.fileId);
+  if (of.userId) query = query.eq('user_id', of.userId);
+  const rows = await run<Download[]>(query.order('viewed_at', { ascending: false }).limit(200));
+  return rows.map((row) => ({ ...row, user: one(row.user) }));
 }
+
+type FileTarget = { folderId?: string; fileId?: string };
+const targetValues = (target: FileTarget) => ({ p_folder_id: target.folderId ?? null, p_file_id: target.fileId ?? null });
+
+// Whether only the people see it with whom it is shared itself, and not those with whom the folder around it is shared.
+export const setHidden = (target: FileTarget, hidden: boolean) =>
+  rpc('set_hidden', { p_hidden: hidden, ...targetValues(target) });
+
+export interface SeenThroughFolder {
+  user_id: string;
+  name: string;
+  folder_id: string;
+  folder_name: string;
+  expires_at: string | null;
+}
+
+// Who sees it because a folder around it is shared, or would, if it is hidden.
+export const seenThroughFolders = (target: FileTarget) =>
+  rpc<SeenThroughFolder[]>('seen_through_folders', targetValues(target));
 
 // ---------------------------------------------------------------------------
 // Accounts (owner)
 // ---------------------------------------------------------------------------
 
-const ACCOUNT_SELECT = '*, device:device_sessions(device_name, signed_in_at, last_seen_at)';
+const ACCOUNT_SELECT = '*, device:device_sessions(device_name, signed_in_at, last_seen_at, app_version)';
 
 function normalizeAccount(row: Record<string, unknown>): Account {
   return {
@@ -685,6 +739,10 @@ export async function listMembers(): Promise<Account[]> {
 
 export const updateAccount = (id: string, displayName: string | null, features: Feature[] | null) =>
   rpc('owner_update_account', { p_user_id: id, p_display_name: displayName, p_features: features });
+
+// Everybody chooses their own. The owner can also change those of others.
+export const setNickname = (nickname: string, userId: string | null = null) =>
+  rpc('set_nickname', { p_nickname: clean(nickname), p_user_id: userId });
 
 export const setAccountActive = (id: string, active: boolean) =>
   rpc('owner_set_active', { p_user_id: id, p_active: active });
@@ -731,7 +789,7 @@ export const deleteAccount = (userId: string) => accountsFunction({ action: 'del
 const messages = () =>
   supabase
     .from('messages')
-    .select('id, body, created_at, recipients:message_recipients(user_id, confirmed_at, user:profiles!user_id(display_name, username))');
+    .select(`id, body, created_at, recipients:message_recipients(user_id, confirmed_at, user:profiles!user_id(${PERSON}))`);
 
 const normalizeMessage = (row: Message): Message => ({
   ...row,

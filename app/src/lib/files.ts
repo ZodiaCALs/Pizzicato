@@ -32,16 +32,23 @@ export async function pickFile(): Promise<PickedFile | null> {
   return { uri: asset.uri, name: asset.name, size, mimeType: fileType(asset.name, asset.mimeType) };
 }
 
-export async function uploadFile(picked: PickedFile, folderId: string | null, onProgress: Progress): Promise<string> {
+/** isHidden: from the start, so that nobody sees it before the owner has chosen for whom it is. */
+export async function uploadFile(picked: PickedFile, folderId: string | null, isHidden: boolean, onProgress: Progress): Promise<string> {
   const copy = new File(picked.uri); // made by the file picker, in the app's cache
   try {
-    return await uploadCopy(copy, picked, folderId, onProgress);
+    return await uploadCopy(copy, picked, folderId, isHidden, onProgress);
   } finally {
     if (copy.exists) copy.delete();
   }
 }
 
-async function uploadCopy(copy: File, picked: PickedFile, folderId: string | null, onProgress: Progress): Promise<string> {
+async function uploadCopy(
+  copy: File,
+  picked: PickedFile,
+  folderId: string | null,
+  isHidden: boolean,
+  onProgress: Progress,
+): Promise<string> {
   if (picked.size < 1) throw new AppError('empty_file', t.files.empty);
   if (picked.size > MAX_FILE_BYTES) throw new AppError('file_too_large', t.files.tooLarge);
   const count = chunkCount(picked.size);
@@ -51,6 +58,7 @@ async function uploadCopy(copy: File, picked: PickedFile, folderId: string | nul
     p_size_bytes: picked.size,
     p_chunk_count: count,
     p_folder_id: folderId,
+    p_hidden: isHidden,
   });
   const handle = copy.open(FileMode.ReadOnly);
   try {

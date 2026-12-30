@@ -1,5 +1,6 @@
-// Tells the server which phone uses the account, and which time zone the phone is in.
+// Tells the server which phone uses the account, with which version of the app, and which time zone the phone is in.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Application from 'expo-application';
 
 import { rpc } from './api';
 import { getDeviceId, getDeviceName } from './device';
@@ -15,6 +16,7 @@ export async function registerDevice(): Promise<Profile> {
     p_device_id: await getDeviceId(),
     p_device_name: getDeviceName(),
     p_timezone: zone,
+    p_app_version: Application.nativeApplicationVersion,
   });
   if (zone) await AsyncStorage.setItem(ZONE_KEY, zone).catch(() => undefined);
   return profile;

@@ -357,8 +357,8 @@ describe('what the server says', () => {
 
   it('is known to the app: the notifications', () => {
     const [titles, texts] = [Object.values(en.news), withGaps(en.newsText)];
-    const calls = [...callsOf('notify'), ...callsOf('notify_owner')];
-    assert.ok(calls.length > 20);
+    const calls = [...callsOf('notify'), ...callsOf('notify_owner'), ...callsOf('notify_other')];
+    assert.ok(calls.length > 25);
     for (const call of calls) {
       // The kinds and states of requests in a "case" are not for people.
       const said = inSql(call.replace(/when '\w+' then|= '\w+' then/g, 'then'));

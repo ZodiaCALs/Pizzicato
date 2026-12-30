@@ -23,7 +23,7 @@ export default function OwnerInbox() {
   const messages = useScreenQuery({ queryKey: keys.messages, queryFn: listMessages });
   const now = useNow();
   const last = messages.data?.[0];
-  const next = meetings.data?.find((r) => requestState(r, now).active);
+  const next = meetings.data?.find((r) => requestState(r, now, 'owner').active);
   return (
     <Screen largeTitle={t.tabs.requests} tabs headerRight={<HeaderActions />} shows={[inbox, meetings, hours, messages]}>
       {/* The tab bar is full, so meetings and messages have their place here. */}

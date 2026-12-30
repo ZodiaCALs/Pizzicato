@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { deviceText, featureText } from '../src/lib/account-text.ts';
+import { accountText, deviceText, featureText, nameOf } from '../src/lib/account-text.ts';
 import { normalizeUsername, USERNAME_PATTERN, usernameToEmail } from '../src/lib/config.ts';
 import { AppError, errorCode, errorMessage, toAppError } from '../src/lib/errors.ts';
 import { passwordFromBytes } from '../src/lib/passwords.ts';
@@ -65,11 +65,17 @@ describe('account text', () => {
   it('describes the device and functions', () => {
     const now = new Date('2026-12-23T10:00:00Z');
     assert.equal(deviceText({ device: null }), 'Not signed in');
-    assert.equal(
-      deviceText({ device: { device_name: 'Pixel 9', signed_in_at: '2026-12-20T10:00:00Z', last_seen_at: '2026-12-23T09:55:00Z' } }, now),
-      'On Pixel 9 · seen 5 min ago',
-    );
+    const device = { device_name: 'Pixel 9', signed_in_at: '2026-12-20T10:00:00Z', last_seen_at: '2026-12-23T09:55:00Z', app_version: null };
+    assert.equal(deviceText({ device }, now), 'On Pixel 9 · seen 5 min ago');
+    assert.equal(deviceText({ device: { ...device, app_version: '1.0.2' } }, now), 'On Pixel 9 · seen 5 min ago · version\u00a01.0.2');
     assert.equal(featureText({ features: ['files', 'meetings', 'rooms'] }), 'Rooms, Meetings, Files');
     assert.equal(featureText({ features: [] }), 'No functions');
+  });
+
+  it('shows a nickname, and the name behind it to the owner', () => {
+    const alice = { display_name: 'Alice', username: 'alice' };
+    assert.deepEqual([nameOf(alice), accountText(alice)], ['Alice', '@alice']);
+    assert.deepEqual([nameOf({ ...alice, nickname: null }), accountText({ ...alice, nickname: null })], ['Alice', '@alice']);
+    assert.deepEqual([nameOf({ ...alice, nickname: 'Ally' }), accountText({ ...alice, nickname: 'Ally' })], ['Ally', 'Alice · @alice']);
   });
 });

@@ -54,3 +54,8 @@ export function normalizeUsername(username: string): string {
 export function usernameToEmail(username: string): string {
   return `${normalizeUsername(username)}@${LOGIN_DOMAIN}`;
 }
+
+// Where the app finds out about new versions: the newest release of this project. A copy of the project has its own.
+export const RELEASES_URL =
+  process.env.EXPO_PUBLIC_RELEASES_URL || 'https://api.github.com/repos/ZodiaCALs/Pizzicato/releases/latest';
+export const RELEASES_PAGE = 'https://github.com/ZodiaCALs/Pizzicato/releases/latest';

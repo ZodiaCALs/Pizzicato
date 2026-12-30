@@ -1,5 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useNavigation } from 'expo-router';
 import { useState, type ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 
 import {
   createFolder,
@@ -9,6 +11,7 @@ import {
   listFolder,
   renameFile,
   renameFolder,
+  setHidden,
   storageUsage,
 } from '@/lib/api';
 import { attempt } from '@/lib/attempt';
@@ -23,6 +26,7 @@ import {
   confirm,
   Empty,
   HeaderButton,
+  ListRow,
   ListSection,
   prompt,
   QueryView,
@@ -30,6 +34,7 @@ import {
   showActions,
   toast,
   type SheetAction,
+  useColors,
 } from '@/ui';
 
 import { FileItem, FolderItem, TransferBar, useFileOpener, type Transfer } from './FileList';
@@ -49,11 +54,17 @@ export function FolderBrowser({
   tabs?: boolean;
   headerRight?: ReactNode;
 }) {
+  const c = useColors();
   const queryClient = useQueryClient();
   const showUsage = canManage && folderId === null;
-  const listing = useScreenQuery({ queryKey: keys.folder(folderId), queryFn: () => listFolder(folderId) });
+  const listing = useScreenQuery({
+    queryKey: keys.folder(folderId),
+    queryFn: () => listFolder(folderId),
+    refetchInterval: canManage ? false : 60_000, // nobody tells members when something is hidden
+  });
   const usage = useScreenQuery({ queryKey: keys.usage, queryFn: storageUsage, enabled: showUsage });
   const opener = useFileOpener();
+  const navigation = useNavigation();
   const [upload, setUpload] = useState<Transfer | null>(null);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.files });
@@ -78,7 +89,32 @@ export function FolderBrowser({
     if (next) await act(() => save(id, next), done);
   };
 
-  const startUpload = async () => {
+  const share = (params: { folderId?: string; fileId?: string; name: string }) => openScreen({ pathname: '/share', params });
+
+  // Only in a folder: it could be shared with people who should not see everything in it.
+  const hiding = (target: { folderId?: string; fileId?: string }, name: string, isHidden: boolean): SheetAction[] =>
+    folderId === null
+      ? []
+      : [
+          isHidden
+            ? {
+                label: t.files.stopHiding,
+                icon: 'eye-outline',
+                onPress: () => void act(() => setHidden(target, false), t.files.noLongerHidden),
+              }
+            : {
+                label: t.files.hide,
+                icon: 'eye-off-outline',
+                onPress: async () => {
+                  if (!(await attempt(() => setHidden(target, true), t.files.nowHidden))) return;
+                  void refresh();
+                  share({ ...target, name });
+                },
+              },
+        ];
+
+  // forSome: the owner chooses at once who can see it, and nobody else ever does.
+  const startUpload = async (forSome: boolean) => {
     const picked = await pickFile().catch((e: unknown) => {
       toast(errorMessage(e));
       return null;
@@ -86,12 +122,17 @@ export function FolderBrowser({
     if (!picked) return;
     const label = t.files.uploading(picked.name);
     setUpload({ label, fraction: 0 });
-    await attempt(
-      () => uploadFile(picked, folderId, (fraction) => setUpload({ label, fraction })),
-      t.files.uploaded(picked.name),
+    let fileId = '';
+    const done = await attempt(
+      async () => {
+        const isHidden = forSome && folderId !== null;
+        fileId = await uploadFile(picked, folderId, isHidden, (fraction) => setUpload({ label, fraction }));
+      },
+      (forSome ? t.files.uploadedHidden : t.files.uploaded)(picked.name),
     );
     setUpload(null);
     void refresh();
+    if (done && forSome && navigation.isFocused()) share({ fileId, name: picked.name });
   };
 
   const newFolder = async () => {
@@ -111,8 +152,9 @@ export function FolderBrowser({
         {
           label: t.files.share,
           icon: 'person-add-outline',
-          onPress: () => openScreen({ pathname: '/share', params: { folderId: f.id, name: f.name } }),
+          onPress: () => share({ folderId: f.id, name: f.name }),
         },
+        ...hiding({ folderId: f.id }, f.name, f.is_hidden),
         { label: t.files.rename, icon: 'pencil-outline', onPress: () => void rename('folder', f.id, f.name) },
         {
           label: t.files.delete,
@@ -144,8 +186,9 @@ export function FolderBrowser({
             {
               label: t.files.share,
               icon: 'person-add-outline',
-              onPress: () => openScreen({ pathname: '/share', params: { fileId: f.id, name: f.name } }),
+              onPress: () => share({ fileId: f.id, name: f.name }),
             },
+            ...hiding({ fileId: f.id }, f.name, f.is_hidden),
             { label: t.files.send, icon: 'share-outline', onPress: () => opener.share(f) },
             { label: t.files.rename, icon: 'pencil-outline', onPress: () => void rename('file', f.id, f.name) },
             remove,
@@ -158,11 +201,12 @@ export function FolderBrowser({
     void showActions({
       actions: [
         { label: t.files.newFolder, icon: 'folder-outline', onPress: () => void newFolder() },
-        { label: t.files.upload, icon: 'cloud-upload-outline', onPress: () => void startUpload() },
+        { label: t.files.upload, icon: 'cloud-upload-outline', onPress: () => void startUpload(false) },
+        { label: t.files.uploadHidden, icon: 'eye-off-outline', onPress: () => void startUpload(true) },
       ],
     });
 
-  const storage = usage.data
+  const storage = showUsage && usage.data
     ? t.files.storage(usage.data.file_count, fmtBytes(usage.data.file_bytes), fmtBytes(usage.data.database_bytes))
     : undefined;
 
@@ -180,6 +224,18 @@ export function FolderBrowser({
       }
     >
       <TransferBar transfer={upload ?? opener.transfer} />
+      {showUsage ? (
+        <ListSection style={styles.downloads}>
+          <ListRow
+            title={t.downloads.title}
+            subtitle={t.downloads.text}
+            icon="cloud-download"
+            iconColor={c.indigo}
+            accessory="chevron"
+            onPress={() => openScreen('/downloads')}
+          />
+        </ListSection>
+      ) : null}
       <QueryView query={listing}>
         {({ folders, files }) =>
           folders.length + files.length === 0 ? (
@@ -208,3 +264,7 @@ export function FolderBrowser({
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  downloads: { marginTop: 12 },
+});

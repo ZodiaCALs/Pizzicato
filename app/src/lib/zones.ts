@@ -86,9 +86,10 @@ export function fmtClockRange(from: ClockTime, until: ClockTime, now: Date = new
     : `${fmtClock(from, now)}${t.dates.toDay}${fmtClock(until, now)}`;
 }
 
-// The time on the other clock, with the weekday if it is another day there. Null if both show the same.
-export function otherTime(here: ClockTime, there: ClockTime): string | null {
-  if (here === there) return null;
+// The time on the other clock, with the weekday if it is another day there. Null if both show the same, or if nobody
+// knows the other one.
+export function otherTime(here: ClockTime, there: ClockTime | null): string | null {
+  if (!there || here === there) return null;
   return day(here) === day(there) ? time(there) : t.dates.weekdayAndTime(dayOn(there).weekday, time(there));
 }
 

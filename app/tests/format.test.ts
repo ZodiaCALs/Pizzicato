@@ -16,6 +16,7 @@ import {
   overlaps,
   parseInputValue,
   toInputValue,
+  unbroken,
 } from '../src/lib/format.ts';
 
 const now = new Date(2026, 11, 23, 10, 0); // Wed 23 Dec 2026, 10:00 local time
@@ -100,6 +101,15 @@ describe('durations and sizes', () => {
     assert.equal(fmtBytes(1536), '1.5 KB');
     assert.equal(fmtBytes(1363149), '1.3 MB');
     assert.equal(fmtBytes(26214400), '25 MB');
+  });
+});
+
+describe('words that stay together', () => {
+  it('have no place where a line could end', () => {
+    assert.equal(unbroken('1 h 30 min'), '1\u00a0h\u00a030\u00a0min');
+    assert.equal(unbroken('45分'), '45\u2060分');
+    assert.equal(unbroken('2 小时'), '2\u00a0小\u2060时');
+    assert.equal(unbroken('1시간'), '1\u2060시\u2060간');
   });
 });
 

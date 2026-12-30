@@ -222,6 +222,53 @@ export const en = {
     signOutText: 'You can sign in again with your username and password.',
   },
 
+  // What somebody wants to be called, instead of the name that the owner has given the account.
+  nickname: {
+    title: 'Nickname',
+    none: 'None',
+    text: 'Requests, notifications and messages show it instead of your name. Leave it empty to use your name again.',
+    save: 'Save',
+    saved: 'Nickname saved',
+    removed: 'Your name is used again.',
+    optional: 'Optional', // in the empty field of the owner
+  },
+
+  // New versions of the app.
+  update: {
+    title: 'Software Update',
+    app: (version: string) => `Pizzicato ${version}`,
+    available: (version: string) => `${version} available`, // in the settings
+    isThere: (version: string) => `Version ${version} is available.`,
+    isNewest: 'This is the newest version.',
+    isComing: (version: string) => `Version ${version} is almost ready. Check again in a few minutes.`, // it is published, without its file
+    notChecked: 'Not checked yet.',
+    load: (size: string) => `Download and Install (${size})`,
+    loading: (version: string) => `Downloading ${version}…`,
+    stop: 'Stop',
+    goOn: 'Continue Download',
+    install: 'Install',
+    installText:
+      'Android asks before it installs the new version. The first time, you also have to allow Pizzicato to install apps. You stay signed in, and nothing is lost.',
+    installElsewhere: 'The new version can be downloaded from the release page.',
+    whatIsNew: 'What Is New',
+    auto: 'Check Automatically',
+    autoText: 'Pizzicato then looks for a new version twice a day, and tells you when there is one. It is only installed if you want it.',
+    check: 'Check Now',
+    checked: (ago: string) => `Last checked ${ago}.`, // "Last checked 5 min ago."
+    openPage: 'Open the Release Page',
+    noAnswer: 'GitHub did not answer. Check your connection, or try again later.',
+    damaged: 'The download was damaged. Please try again.',
+    unsuitable: 'The file of this version cannot be installed on this phone.',
+    otherKey:
+      'This version is signed with another key, so Android does not install it over this one. Uninstall Pizzicato, then install the new version from the release page. Your account and everything in it stay.',
+    noSpace: 'There is not enough free space on this phone.',
+    cannotInstall: 'This phone did not open the installer. Try the release page instead.',
+    newsTitle: (version: string) => `Pizzicato ${version} is available`, // the notification
+    newsText: 'Tap to see what is new, and to install it.',
+    newsLoaded: 'It is downloaded. Tap to install it.', // it was loaded while the app was not in front
+    inSettings: 'Settings, update available', // for screen readers: the button with a mark
+  },
+
   language: {
     title: 'Language',
     likePhone: 'Same as This Phone',
@@ -251,12 +298,17 @@ export const en = {
 
   status: {
     waiting: 'Waiting for approval',
+    yourAnswer: 'Waiting for your answer', // the owner has suggested another time for the meeting
+    theirAnswer: 'Waiting for the member',
     notAnswered: 'Not answered in time', // a meeting whose time has come without an answer
     approved: 'Approved',
     declined: 'Declined',
     cancelled: 'Cancelled',
     upcoming: 'Approved · upcoming', // a visit or a meeting
     unlocked: 'Unlocked now', // the room
+    newTime: 'Another time suggested', // for a meeting that is booked already
+    moreTime: 'More time requested', // for a visit or a rental
+    completed: 'Completed', // a visit that ended before its time
     visitOver: 'Visit over',
     happening: 'Happening now', // the meeting
     meetingOver: 'Meeting over',
@@ -303,6 +355,7 @@ export const en = {
     // On whose clock a time is. Without a name it is the other person's.
     timeOf: (name: string | null, city: string) => `${name ? `${name}'s` : 'Their'} time (${city})`,
     unlockedFor: 'Unlocked', // for the time that follows
+    bookedUntil: 'Booked until', // a visit that ended before that
     visitors: 'Visitors',
     visitorNames: (n: number, names: string | null) => (names ? `${n}: ${names}` : `${n}`),
     itemsMoved: 'Items moved',
@@ -325,6 +378,7 @@ export const en = {
     declinedAt: 'Declined',
     approvedAt: 'Approved',
     cancelledAt: 'Cancelled',
+    completedAt: 'Completed',
 
     openLink: 'Open Link',
     call: (number: string) => `Call ${number}`,
@@ -381,11 +435,10 @@ export const en = {
     stop: 'Stop',
     stoppedSharing: 'Stopped sharing',
 
+    otherTime: 'Other Time', // on a button next to Approve and Decline
     changeTime: 'Change Time',
-    moveMeeting: 'Move Meeting',
-    moveAnyway: 'Move Anyway',
-    moved: 'Moved. The member has been notified.',
-    keepTime: 'Keep the Time',
+    declineRequest: 'Decline Request',
+    declineQuestion: 'Decline This Request?',
     cancelMeeting: 'Cancel Meeting',
     cancelMeetingQuestion: 'Cancel This Meeting?',
     cancelMeetingText: 'The member gets your reason as a notification.',
@@ -398,6 +451,114 @@ export const en = {
     timePassed: 'This time has already passed. Choose another one.',
     memberTime: (name: string | null, city: string, time: string) => `${name ?? 'The member'}'s time (${city}): ${time}`,
     booking: (name: string | null, time: string) => `${name ?? 'A member'} ${time}`, // one of those that overlap
+  },
+
+  // The two people of a meeting agree on its time. `name` is what the other one is called.
+  meetingTime: {
+    title: 'Another Time',
+    soFar: 'Time So Far',
+    text: (name: string | null) => `${name ?? 'The other person'} has to confirm the new time. Until then, nothing changes.`,
+    message: 'Message',
+    messageField: 'Message (optional)',
+    send: 'Suggest This Time',
+    sendAnyway: 'Suggest Anyway',
+    sent: (name: string | null) => `Sent. ${name ?? 'The other person'} has to confirm it.`,
+    suggestAnother: 'Suggest Another Time',
+    yourSuggestion: 'Your Suggestion',
+    suggestionOf: (name: string | null) => (name ? `${name} Suggests` : 'Suggested Time'),
+    waiting: (name: string | null) => `Waiting for ${name ?? 'the other person'} to confirm this time.`,
+    waitingToMove: (name: string | null, time: string) =>
+      `Waiting for ${name ?? 'the other person'} to confirm this time. Until then, the meeting stays at ${time}.`,
+    insteadOf: 'Instead of',
+    takeBack: 'Withdraw Suggestion',
+    tookBack: 'Withdrawn', // the suggestion, or the wish for more time
+    confirm: 'Confirm This Time',
+    confirmed: 'Confirmed. The meeting is booked.',
+    keep: 'Keep the Time So Far',
+    keepQuestion: 'Keep the Time So Far?',
+    keepText: (time: string) => `The meeting stays at ${time}.`,
+    keepConfirm: 'Keep It',
+    kept: 'The meeting stays as it was.',
+    // In the history of a request, above a time and below it.
+    youSuggested: 'You suggested',
+    theySuggested: (name: string | null) => `${name ?? 'They'} suggested`,
+    answers: {
+      agreed: 'agreed',
+      declined: 'declined',
+      replaced: 'replaced',
+      taken_back: 'withdrawn',
+      closed: 'not answered',
+    },
+  },
+
+  // Before a meeting. `duration` is how long before.
+  reminders: {
+    title: 'Remind Me',
+    whenBooked: 'This phone reminds you once the meeting is confirmed.',
+    text: 'This phone reminds you, also while the app is closed.',
+    before: (duration: string) => `${duration} before`,
+    atStart: 'At the start',
+    none: 'None',
+    startsIn: (duration: string) => `Meeting in ${duration}`, // over the notification
+    startsNow: 'Meeting now',
+    channel: 'Meeting reminders', // in Android's settings
+    usual: 'Meeting Reminders',
+    usualText:
+      'This phone reminds you of every confirmed meeting, also while the app is closed. You can choose other times for a single meeting on its page.',
+  },
+
+  calendar: {
+    add: 'Add to Calendar',
+    text: 'This opens your calendar with everything filled in. If the meeting is moved later, change it there as well.',
+    none: 'There is no calendar app on this phone.',
+    event: (name: string | null) => (name ? `Meeting with ${name}` : 'Meeting'),
+  },
+
+  // A visit or a rental goes on for longer, if the owner approves.
+  moreTime: {
+    ask: 'Ask for More Time',
+    soFar: (time: string) => `So far until ${time}.`,
+    until: 'New end',
+    reason: 'Reason (optional)',
+    mustBeLater: 'The new end must be later than the one so far, and still to come.',
+    requested: 'More Time Requested',
+    waiting: 'You will be notified when the owner answers.',
+    takeBack: 'Withdraw',
+    more: (duration: string) => `${duration} more`,
+    untilText: 'You can also give less time than was asked for.',
+  },
+
+  // A visit or a rental is over before its time.
+  complete: {
+    visit: {
+      label: 'Complete Visit',
+      question: 'Complete This Visit?',
+      text: 'The owner is notified, and others can have the room from now on.',
+    },
+    rental: {
+      label: 'Complete Rental',
+      question: 'Complete This Rental?',
+      text: 'Only when you have given everything back. The owner is notified.',
+    },
+    confirm: 'Complete',
+    done: 'Completed. The owner has been notified.',
+    // The owner ends a visit.
+    end: {
+      label: 'End Visit Now',
+      question: 'End This Visit?',
+      text: 'The member is notified, and others can have the room from now on.',
+      confirm: 'End It',
+      done: 'Ended. The member has been notified.',
+    },
+    // The owner has not got the item back.
+    saidByMember: 'The member says that it is back.',
+    notBack: {
+      label: 'It Is Not Back Yet',
+      question: 'Not Back Yet?',
+      text: 'The rental goes on, and the member is notified.',
+      confirm: 'Not Back',
+      done: 'The rental goes on. The member has been notified.',
+    },
   },
 
   // --- The start pages -------------------------------------------------------------------------------
@@ -676,7 +837,7 @@ export const en = {
     nothingShared: 'Nothing Shared Yet',
     nothingSharedText: 'Files and folders the owner shares with you appear here.',
     sharedWithYou: 'Shared with You',
-    sharedWithYouText: 'Tap a file to open it.',
+    sharedWithYouText: 'Tap a file to open it. The owner sees when you download a file, and on which phone.',
     folderSharedUntil: (time: string) => `Shared until ${time}`,
     sharedUntil: (time: string) => `shared until ${time}`, // after the size and the date of a file
 
@@ -697,6 +858,8 @@ export const en = {
     newFolder: 'New folder',
     upload: 'Upload a file (up to 25 MB)',
     uploaded: (name: string) => `${name} uploaded. Share it to let members see it.`,
+    uploadHidden: 'Upload a file for chosen people only',
+    uploadedHidden: (name: string) => `${name} uploaded. Now choose who can see it.`,
     newFolderTitle: 'New Folder',
     folderName: 'Folder name',
     create: 'Create',
@@ -704,6 +867,12 @@ export const en = {
     open: 'Open',
     share: 'Share with members',
     send: 'Send to another app',
+    // A file in a shared folder that only some of the people can see.
+    hidden: 'Hidden',
+    hide: 'Hide',
+    nowHidden: 'Hidden. Now choose who can still see it.',
+    stopHiding: 'Stop hiding',
+    noLongerHidden: 'Everybody who can see the folder can see it again.',
     rename: 'Rename',
     renameFolder: 'Rename Folder',
     renameFile: 'Rename File',
@@ -729,7 +898,14 @@ export const en = {
   share: {
     title: (name: string) => `Share ${name}`.trim(),
     sharedWith: 'Shared With',
-    folderText: 'Sharing a folder shares everything in it, including what you add later and its subfolders.',
+    folderText:
+      'Sharing a folder shares everything in it, including what you add later and its subfolders, but not what is hidden.',
+    onlyThese: 'Only these people can see it.',
+    hiddenText: 'When it is hidden, only people you share it with directly can see it, not everybody who can see the folder.',
+    // People who see it because the folder around it is shared with them.
+    throughFolder: 'Seen Through a Folder',
+    hiddenFrom: 'Hidden From',
+    folder: (name: string) => `Folder: ${name}`,
     member: 'Member', // whose name is not known
     until: (time: string) => `Until ${time}`,
     ended: (time: string) => `Ended ${time}`,
@@ -754,9 +930,21 @@ export const en = {
     share: 'Share',
     shareWith: (n: number) => `Share with ${n} People`, // two or more
     shared: (n: number) => `Shared with ${count(n, 'person', 'people')}. They have been notified.`,
-    openedBy: 'Opened By',
-    nobodyOpened: 'Nobody has opened it yet.',
     someone: 'Someone', // whose account is deleted
+  },
+
+  // Who has downloaded which file: only the owner sees this.
+  downloads: {
+    title: 'Downloads',
+    text: 'Who has downloaded what, when and on which phone',
+    footer: 'A file that is still on a phone opens there without another download.',
+    none: 'No Downloads Yet',
+    noneText: 'When a member opens a shared file, it is listed here.',
+    person: 'Person',
+    everybody: 'Everybody',
+    phone: (phone: string | null) => phone ?? 'Unknown phone',
+    session: (time: string) => `Signed in on it since ${time}`,
+    broken: 'Not finished', // the download
   },
 
   // --- Messages from the owner -----------------------------------------------------------------------------
@@ -975,6 +1163,7 @@ export const en = {
     disabledPill: 'Disabled',
     notSignedIn: 'Not signed in',
     onPhone: (phone: string | null, seen: string) => `On ${phone ?? 'a phone'} · seen ${seen}`, // "seen 5 min ago"
+    appVersion: (version: string) => `version ${version}`, // of the app on that phone
 
     // Members to choose from.
     noMembers: 'No member accounts yet.',
@@ -1081,6 +1270,8 @@ export const en = {
     onlyOwner: 'Only the owner can do this.',
     functionOff: 'Your account cannot use this function.',
     name: 'Names are 1-80 characters.',
+    nickname: 'Nicknames are up to 40 characters.',
+    nameUsed: 'Somebody else already has this name.',
     noAccount: 'This account does not exist.',
     noMember: 'No member account with this id.',
     ownDevice: 'You cannot sign yourself out from here.',
@@ -1095,6 +1286,17 @@ export const en = {
     noRequest: 'This request does not exist.',
     decided: 'This request was already decided or cancelled.',
     requestOver: 'This request can no longer be cancelled.',
+    timeChanged: 'Another time has been suggested meanwhile.',
+    sameTime: 'This is the time that you already have. Please choose another one.',
+    otherSide: 'Only the other side can answer this.',
+    needsTime: 'Suggest another time, or end the request.',
+    notUpToDate: 'This is no longer up to date. Please look at it again.',
+    visitOver: 'This visit is already over. Please send a new request.',
+    rentalOver: 'This rental is already over. Please send a new request.',
+    laterEnd: 'The new end must be later than the old one.',
+    over: 'This is already over.',
+    notStarted: 'This has not started yet.',
+    notReturnedByMember: 'This item was not returned by the member.',
 
     noRoom: 'This room is not available.',
     visitPurpose: 'Please give the purpose of the visit.',
@@ -1122,6 +1324,7 @@ export const en = {
     meetBy: 'Choose how you want to meet.',
     meetingTopic: 'Please say what the meeting is about.',
     meetingsWaiting: 'You already have 5 meetings waiting for an answer.',
+    changedTooOften: 'This was changed very often already. Please start again with a new request.',
     timeTaken: 'This time is no longer free. Please choose another one.',
     timePassed: 'This time has already passed. Choose another one.',
     meetingTooFar: 'Meetings can be at most one year ahead.',
@@ -1208,6 +1411,17 @@ export const en = {
     meetingDeclined: 'Meeting request declined',
     meetingCancelled: 'Meeting cancelled',
     meetingSoon: 'Meeting soon',
+    meetingToMove: 'New time for a meeting',
+    meetingSuggestion: 'Another meeting time',
+    meetingConfirmed: 'Meeting confirmed',
+    meetingStays: 'Meeting time stays',
+    moreTime: 'More time requested',
+    extended: 'More time approved',
+    notExtended: 'Not extended',
+    visitCompleted: 'Visit completed',
+    visitEnded: 'Visit ended',
+    itemReturned: 'Item returned',
+    itemNotBack: 'Item not back yet',
     rentalRequest: 'Rental application',
     rentalApproved: 'Rental approved',
     rentalDeclined: 'Rental application declined',
@@ -1232,6 +1446,16 @@ export const en = {
     meetingMoved: 'With {name}: {time}. It was {time2}. {message}',
     meetingOtherTime: 'With {name}: {time}. You asked for {time2}. {message}',
     meetingCancelled: '{name} cancelled the meeting on {time}. {message}',
+    meetingToMove: '{name} would like to move the meeting from {time} to {time2}. {message}',
+    meetingSuggestion: '{name} suggests {time} instead of {time2}. {message}',
+    meetingStays: '{name} cannot move the meeting. It stays at {time}. {message}',
+    moreTime: '{name} · {what} · until {time} instead of {time2}. {message}',
+    extended: '{what}: until {time}. {message}',
+    notExtended: '{what}: it stays until {time}. {message}',
+    visitCompleted: '{name} has finished. {room} is free again. {message}',
+    visitEnded: '{name} has ended your visit: {room} is closed now. {message}',
+    itemReturned: '{name} says that {number} × {item} is back. {message}',
+    itemNotBack: '{name} says that {number} × {item} is not back yet. {message}',
     rentalRequest: '{name} · {number} × {item} · {time}',
     rentalApproved: '{number} × {item} · pick up {time}, return by {time2}. {message}',
     returnSoon: 'Please return {number} × {item} by {time}.',

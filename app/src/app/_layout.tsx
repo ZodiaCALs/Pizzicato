@@ -1,15 +1,16 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { NavigationBar } from 'expo-navigation-bar';
 import { Stack, ThemeProvider as NavigationThemeProvider, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { Lock } from '@/components/Lock';
 import { MessageGate } from '@/components/MessageGate';
+import { keys, listActive } from '@/lib/api';
 import { startBackgroundChecks } from '@/lib/background';
 import { IS_CONFIGURED } from '@/lib/config';
 import { useFontsReady } from '@/lib/fonts';
@@ -19,8 +20,11 @@ import { useMessagesToConfirm } from '@/lib/messages';
 import { setupNotifications, useNotificationTaps } from '@/lib/notify';
 import { usePhoneWatch } from '@/lib/phone-watch';
 import { queryClient } from '@/lib/query';
+import { useLeadChoices } from '@/lib/reminder-choices';
+import { planReminders } from '@/lib/reminders';
 import { SessionProvider, useSession } from '@/lib/session';
 import type { Role } from '@/lib/types';
+import { lookByItself } from '@/lib/update';
 import { t } from '@/text';
 import { Button, Empty, Loading, navigationTheme, OverlayHost, ThemeProvider, toast, ToastHost, useColors } from '@/ui';
 
@@ -37,6 +41,7 @@ export default function RootLayout() {
             <SessionProvider>
               <App />
               <PhoneWatch />
+              <UpdateWatch />
             </SessionProvider>
           </QueryClientProvider>
         </Themed>
@@ -139,6 +144,7 @@ function AppNavigator() {
     <>
       <SplashEnd />
       {signedIn && state.checked ? <Updates userId={state.profile.id} /> : null}
+      {signedIn ? <Reminders role={state.profile.role} /> : null}
       <Stack screenOptions={{ headerShown: false, animation: 'ios_from_right' }}>
         {/* The start page is never shown. The first screen takes its place before anything is drawn, so
             the splash screen gives way to a finished page, not to one that still fades in. */}
@@ -155,6 +161,7 @@ function AppNavigator() {
           <Stack.Screen name="meeting-hours" options={{ title: t.meetingHours.title, ...FORM }} />
           <Stack.Screen name="item-edit" options={{ title: t.items.item, ...FORM }} />
           <Stack.Screen name="share" options={{ title: t.share.share }} />
+          <Stack.Screen name="downloads" options={{ title: t.downloads.title }} />
           <Stack.Screen name="set-location" options={{ title: t.setLocation.title, ...FORM }} />
           <Stack.Screen name="location-share" options={{ title: t.shareLocation.title, ...FORM }} />
           <Stack.Screen name="location-ask" options={{ title: t.askLocation.title, ...FORM }} />
@@ -167,6 +174,7 @@ function AppNavigator() {
           <Stack.Screen name="member" options={{ title: t.tabs.home, animation: 'fade' }} />
           <Stack.Screen name="room-request" options={{ title: t.visit.title, ...FORM }} />
           <Stack.Screen name="meeting-request" options={{ title: t.meetings.book, ...FORM }} />
+          <Stack.Screen name="meeting-time" options={{ title: t.meetingTime.title, ...FORM }} />
           <Stack.Screen name="send-location" options={{ title: t.sendLocation.title, ...FORM }} />
         </Stack.Protected>
         <Stack.Protected guard={signedIn} redirectTo={home}>
@@ -181,6 +189,8 @@ function AppNavigator() {
           <Stack.Screen name="settings" options={{ title: t.settings.title }} />
           <Stack.Screen name="app-icon" options={{ title: t.appIcon.title }} />
           <Stack.Screen name="language" options={{ title: t.language.title }} />
+          <Stack.Screen name="reminders" options={{ title: t.reminders.usual }} />
+          <Stack.Screen name="update" options={{ title: t.update.title }} />
         </Stack.Protected>
       </Stack>
       {signedIn ? <NotificationTaps who={state.profile.role} /> : null}
@@ -255,6 +265,30 @@ function Updates({ userId }: { userId: string }) {
       if (allowed) void startBackgroundChecks();
     });
   }, [locked]);
+  return null;
+}
+
+// Keeps the phone's reminders in step with the meetings that are booked. It stays on whatever page is in front, and works
+// with the saved meetings when there is no connection.
+function Reminders({ role }: { role: Role }) {
+  const { data, dataUpdatedAt } = useQuery({ queryKey: keys.active('meeting'), queryFn: () => listActive('meeting') });
+  const choices = useLeadChoices();
+  // Also when the same meetings have come again: a reminder is planned in another way when its time comes near.
+  useEffect(() => {
+    if (data) void planReminders(data, role);
+  }, [data, dataUpdatedAt, role, choices]);
+  return null;
+}
+
+// Looks for a new version of the app, if that is wanted.
+function UpdateWatch() {
+  useEffect(() => {
+    void lookByItself();
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void lookByItself();
+    });
+    return () => subscription.remove();
+  }, []);
   return null;
 }
 

@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { HeaderActions } from '@/components/HeaderActions';
-import { deviceText, featureText } from '@/lib/account-text';
+import { accountText, deviceText, featureText, nameOf } from '@/lib/account-text';
 import { keys, listAccounts } from '@/lib/api';
 import { openScreen } from '@/lib/open-screen';
 import { useScreenQuery } from '@/lib/query';
@@ -37,7 +37,7 @@ export default function OwnerAccounts() {
         {(list) => {
           const members = list.filter((a) => a.role === 'member');
           const q = search.trim().toLowerCase();
-          const shown = members.filter((a) => `${a.display_name} ${a.username}`.toLowerCase().includes(q));
+          const shown = members.filter((a) => `${nameOf(a)} ${accountText(a)}`.toLowerCase().includes(q));
           return (
             <>
               <ListSection header={t.accounts.yours}>
@@ -46,10 +46,10 @@ export default function OwnerAccounts() {
                   .map((a) => (
                     <ListRow
                       key={a.id}
-                      title={a.display_name}
-                      subtitle={`@${a.username} · ${t.settings.owner}\n${deviceText(a)}`}
+                      title={nameOf(a)}
+                      subtitle={`${accountText(a)} · ${t.settings.owner}\n${deviceText(a)}`}
                       subtitleLines={6}
-                      leading={<Avatar name={a.display_name} size={44} />}
+                      leading={<Avatar name={nameOf(a)} size={44} />}
                       leadingWidth={44}
                       accessory="chevron"
                       onPress={() => openAccount(a)}
@@ -64,10 +64,10 @@ export default function OwnerAccounts() {
                   {shown.map((a) => (
                     <ListRow
                       key={a.id}
-                      title={a.display_name}
-                      subtitle={`@${a.username} · ${featureText(a)}\n${deviceText(a)}`}
+                      title={nameOf(a)}
+                      subtitle={`${accountText(a)} · ${featureText(a)}\n${deviceText(a)}`}
                       subtitleLines={6}
-                      leading={<Avatar name={a.display_name} size={44} dimmed={!a.is_active} />}
+                      leading={<Avatar name={nameOf(a)} size={44} dimmed={!a.is_active} />}
                       leadingWidth={44}
                       trailing={a.is_active ? undefined : <StatusPill label={t.accounts.disabledPill} tone="danger" />}
                       accessory="chevron"
